@@ -18,7 +18,6 @@ import Zaklad from '../layouts/Zaklad.astro';
 import Sledovat from '../components/Sledovat.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
 import OdberFormular from '../components/OdberFormular.astro';
-import UvodHero from '../components/UvodHero.astro';
 import Fotka from '../components/Fotka.astro';
 import JakMestoFunguje from '../components/JakMestoFunguje.astro';
 import { nactiJson } from '../lib/data';
@@ -275,15 +274,12 @@ for (const m of pole(sekceVydani('media')?.polozky).slice(0, 1)) {
 if (vetaJednani && !vTydnu(vetaJednani.kdy)) vety.push(vetaJednani);
 
 const vetyTydne = vety.slice(0, 5).map((v) => ({ ...v, veta: pevneMezery(v.veta.replace(/\.\.$/, '.')) }));
-/* Mřížka bez díry: 5 položek jako 2 + 3, 4 jako 2 + 2, 3 v řadě. Šířka
-   položky je v šestinách řádku. */
-const SIRKY: Record<number, number[]> = { 1: [6], 2: [3, 3], 3: [2, 2, 2], 4: [3, 3, 3, 3], 5: [3, 3, 2, 2, 2] };
-const sirkaVety = (i: number): number => SIRKY[vetyTydne.length]?.[i] ?? 2;
-
 /* ── Zprávy ───────────────────────────────────────────────────────────── */
 const zpravy = zZprav.data;
 const hlavniZprava = zpravy[0] ?? null;
-const dalsiZpravy = zpravy.slice(1, 7);
+/* Titulní strana: jedna hlavní, dvě vedlejší s perexem, zbytek jako řádky. */
+const vedlejsiZpravy = zpravy.slice(1, 4);
+const dalsiZpravy = zpravy.slice(4, 10);
 
 /* ── Kam šla moje tisícovka ─────────────────────────────────────────────
    Stejný výpočet jako /tisicovka: poslední uzavřený rok srovnání měst,
@@ -458,7 +454,90 @@ if (zpravy.length > 0) {
   popis={popis}
   jsonLd={jsonLd}
 >
-  <UvodHero slot="nad" />
+  {/* ── Titulní strana: zprávy týdne ────────────────────────────────── */}
+  <section class="titulni" aria-labelledby="titulni-nadpis" data-pagefind-ignore>
+    <header class="titulni__hlava">
+      <h1 id="titulni-nadpis">Co se stalo na radnici</h1>
+      <p class="titulni__obdobi">
+        Mariánské Lázně
+        {posledni && (
+          <span>{pevneMezery(obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum))}</span>
+        )}
+      </p>
+    </header>
+    {(zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />}
+    <div class:list={['titulni__mriz', { 'titulni__mriz--bez-zprav': !hlavniZprava }]}>
+      {hlavniZprava && (
+        <article class="titulni__hlavni">
+          <a class="titulni__fotka" href={`/zpravy/${hlavniZprava.id}`} tabindex="-1" aria-hidden="true">
+            <Fotka fotka={fotkaProZpravu(hlavniZprava.id, hlavniZprava.temata)} orez="hlavni" ilustracni hned />
+          </a>
+          <p class="titulni__datum"><time datetime={hlavniZprava.vydano}>{datumVydani(hlavniZprava)}</time></p>
+          <h2><a href={`/zpravy/${hlavniZprava.id}`}>{hlavniZprava.titulek}</a></h2>
+          {hlavniZprava.perex && <p class="titulni__perex">{hlavniZprava.perex}</p>}
+          <a class="titulni__cist" href={`/zpravy/${hlavniZprava.id}`}>Číst celou zprávu</a>
+        </article>
+      )}
+      {vedlejsiZpravy.length > 0 && (
+        <div class="titulni__vedlejsi">
+          {vedlejsiZpravy.map((z) => (
+            <article>
+              <p class="titulni__datum"><time datetime={z.vydano}>{datumVydani(z)}</time></p>
+              <h3><a href={`/zpravy/${z.id}`}>{z.titulek}</a></h3>
+              {z.perex && <p class="titulni__perex">{z.perex}</p>}
+            </article>
+          ))}
+        </div>
+      )}
+      {vetyTydne.length > 0 && (
+        <aside class="titulni__kratce" aria-labelledby="kratce-nadpis">
+          <h3 id="kratce-nadpis" class="titulni__rubrika">Krátce z týdne</h3>
+          <ol>
+            {vetyTydne.map((v) => (
+              <li>
+                <p class="titulni__stitek">
+                  {v.stitek}
+                  {v.kdy && <time datetime={v.kdy}>{pevneMezery(datumKratke(v.kdy))}</time>}
+                </p>
+                <p class="titulni__veta">{v.veta}</p>
+                {v.odkaz && (
+                  <a href={v.odkaz.href} rel={vnejsi(v.odkaz.href) ? 'noreferrer noopener' : undefined}>
+                    {v.odkaz.text}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ol>
+          {posledni && <a class="titulni__cist" href={`/vydani/${posledni.id}`}>Celé týdenní vydání</a>}
+        </aside>
+      )}
+      {dalsiZpravy.length > 0 && (
+        <div class="titulni__dalsi" id="zpravy">
+          <h3 class="titulni__rubrika">Další zprávy</h3>
+          <ol>
+            {dalsiZpravy.map((z) => (
+              <li>
+                <time datetime={z.vydano}>{datumVydani(z)}</time>
+                <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+    <p class="titulni__pata">
+      <a href="/zpravy">Všechny zprávy</a>
+      <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
+      {starsi.length > 0 && (
+        <span class="titulni__starsi">
+          Starší vydání
+          {starsi.map((v) => (
+            <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum).replace(/ \d{4}$/, '') : v.id}</a>
+          ))}
+        </span>
+      )}
+    </p>
+  </section>
 
   {/* ── Tento týden ─────────────────────────────────────────────────── */}
   <section class="tyden-pruh" aria-labelledby="tyden-nadpis" data-pagefind-ignore>
@@ -507,89 +586,6 @@ if (zpravy.length > 0) {
       )}
     </ul>
   </section>
-
-  {/* ── Za týden: věty ──────────────────────────────────────────────── */}
-  {
-    vetyTydne.length > 0 && (
-      <section class="za-tyden" aria-labelledby="za-tyden-nadpis">
-        <div class="za-tyden__hlava">
-          <h2 id="za-tyden-nadpis">Co se stalo za týden</h2>
-          {posledni && (
-            <p class="za-tyden__obdobi">
-              {pevneMezery(obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum))}
-            </p>
-          )}
-        </div>
-        <ol class="za-tyden__seznam">
-          {vetyTydne.map((v, i) => (
-            <li style={`--sirka:${sirkaVety(i)}`}>
-              <p class="za-tyden__stitek">
-                {v.stitek}
-                {v.kdy && <time datetime={v.kdy}>{pevneMezery(datumKratke(v.kdy))}</time>}
-              </p>
-              <p class="za-tyden__veta">{v.veta}</p>
-              {v.odkaz && (
-                <a
-                  class="za-tyden__odkaz"
-                  href={v.odkaz.href}
-                  rel={vnejsi(v.odkaz.href) ? 'noreferrer noopener' : undefined}
-                >
-                  {v.odkaz.text}
-                </a>
-              )}
-            </li>
-          ))}
-        </ol>
-        {posledni && (
-          <p class="za-tyden__pata">
-            <a href={`/vydani/${posledni.id}`}>Celé týdenní vydání</a>
-            {starsi.length > 0 && (
-              <span class="za-tyden__starsi">
-                Starší vydání
-                {starsi.map((v) => (
-                  <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum).replace(/ \d{4}$/, '') : v.id}</a>
-                ))}
-              </span>
-            )}
-          </p>
-        )}
-      </section>
-    )
-  }
-
-  {/* ── Zprávy ──────────────────────────────────────────────────────── */}
-  {(zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />}
-  {
-    hlavniZprava && (
-      <section class="titulka" id="zpravy" aria-labelledby="titulka-nadpis" data-pagefind-ignore>
-        <h2 id="titulka-nadpis">Zprávy z radnice</h2>
-        <div class="titulka__mriz">
-          <article class="titulka__hlavni">
-            <Fotka fotka={fotkaProZpravu(hlavniZprava.id, hlavniZprava.temata)} orez="hlavni" ilustracni />
-            <p class="titulka__datum"><time datetime={hlavniZprava.vydano}>{datumVydani(hlavniZprava)}</time></p>
-            <h3><a href={`/zpravy/${hlavniZprava.id}`}>{hlavniZprava.titulek}</a></h3>
-            {hlavniZprava.perex && <p class="titulka__perex">{hlavniZprava.perex}</p>}
-          </article>
-          <div class="titulka__dalsi">
-            {dalsiZpravy.length > 0 && (
-              <ol class="titulka__radky">
-                {dalsiZpravy.map((z) => (
-                  <li>
-                    <time datetime={z.vydano}>{datumVydani(z)}</time>
-                    <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <p class="titulka__odkazy">
-              <a href="/zpravy">Všechny zprávy</a>
-              <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
-            </p>
-          </div>
-        </div>
-      </section>
-    )
-  }
 
   {/* ── Tisícovka a sliby ───────────────────────────────────────────── */}
   {
@@ -868,6 +864,298 @@ if (zpravy.length > 0) {
   @media (max-width: 40rem) {
     .titulka__radky li:nth-child(n + 5) {
       display: none;
+    }
+  }
+
+  /* ── Titulní strana: novinová sazba ─────────────────────────────────
+     Hlavní zpráva vlevo přes půl šířky, vedle dvě menší, vpravo sloupek
+     „Krátce z týdne“. Sloupce dělí linka, pod nimi běží další titulky. */
+  .titulni {
+    margin: 1.25rem 0 2.5rem;
+  }
+  .titulni__hlava {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 1.5rem;
+    padding-bottom: 0.55rem;
+    margin-bottom: 1.4rem;
+    border-bottom: 3px double var(--ink);
+  }
+  .titulni__hlava h1 {
+    margin: 0;
+    font-size: clamp(1.7rem, 1.2rem + 1.8vw, 2.5rem);
+  }
+  .titulni__obdobi {
+    margin: 0;
+    display: flex;
+    gap: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .titulni__obdobi span {
+    color: var(--accent);
+  }
+  .titulni__mriz {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+  @media (min-width: 44rem) {
+    .titulni__mriz {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 2rem;
+    }
+    .titulni__hlavni {
+      grid-column: 1 / -1;
+      padding-bottom: 1.5rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    .titulni__kratce {
+      padding-left: 2rem;
+      border-left: 1px solid var(--rule);
+    }
+  }
+  @media (min-width: 68rem) {
+    .titulni__mriz {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 3.2fr) minmax(0, 3.2fr);
+      grid-template-areas:
+        'hlavni vedlejsi kratce'
+        'dalsi dalsi kratce';
+      grid-template-rows: auto 1fr;
+    }
+    .titulni__hlavni {
+      grid-area: hlavni;
+    }
+    .titulni__vedlejsi {
+      grid-area: vedlejsi;
+    }
+    .titulni__kratce {
+      grid-area: kratce;
+    }
+    .titulni__dalsi {
+      grid-area: dalsi;
+    }
+    .titulni__hlavni {
+      grid-column: auto;
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: 0;
+    }
+    .titulni__vedlejsi {
+      padding-left: 2rem;
+      border-left: 1px solid var(--rule);
+    }
+    .titulni__mriz--bez-zprav {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'kratce';
+    }
+    .titulni__mriz--bez-zprav .titulni__kratce {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+  .titulni__fotka {
+    display: block;
+  }
+  .titulni__fotka :global(.fotka--hlavni img) {
+    aspect-ratio: 16 / 9;
+  }
+  .titulni__datum {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .titulni__hlavni .titulni__datum {
+    margin-top: 0.9rem;
+  }
+  .titulni__hlavni h2 {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    border: 0;
+    font-size: clamp(2rem, 1.3rem + 2.4vw, 3.1rem);
+    line-height: 1;
+  }
+  .titulni__vedlejsi article + article {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+  }
+  .titulni__vedlejsi h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.5rem;
+    line-height: 1.05;
+  }
+  .titulni h2 a,
+  .titulni h3 a,
+  .titulni__dalsi a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .titulni h2 a:hover,
+  .titulni h2 a:focus-visible,
+  .titulni h3 a:hover,
+  .titulni h3 a:focus-visible,
+  .titulni__dalsi a:hover,
+  .titulni__dalsi a:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+  }
+  .titulni__perex {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.55;
+  }
+  .titulni__vedlejsi .titulni__perex {
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow: hidden;
+  }
+  .titulni__cist {
+    display: inline-block;
+    margin-top: 0.8rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .titulni__rubrika {
+    margin: 0 0 0.2rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 2px solid var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .titulni__kratce ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .titulni__kratce li {
+    padding: 0.75rem 0 0.8rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .titulni__kratce li a {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .titulni__stitek {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    margin: 0 0 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .titulni__stitek time {
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+  }
+  .titulni__veta {
+    margin: 0 0 0.25rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+  .titulni__dalsi {
+    margin-top: 2rem;
+  }
+  @media (min-width: 44rem) {
+    .titulni__dalsi {
+      grid-column: 1 / -1;
+    }
+  }
+  .titulni__dalsi ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 2rem;
+  }
+  @media (min-width: 44rem) {
+    .titulni__dalsi ol {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 68rem) {
+    .titulni__dalsi {
+      grid-column: 1 / 3;
+      align-self: end;
+    }
+    .titulni__dalsi ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .titulni__dalsi li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.75rem 0 0.85rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .titulni__dalsi time {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-soft);
+  }
+  .titulni__dalsi a {
+    font-weight: 600;
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+  .titulni__pata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.5rem;
+    margin: 1rem 0 0;
+    font-size: 0.92rem;
+  }
+  .titulni__pata > a {
+    font-weight: 600;
+  }
+  .titulni__starsi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    margin-inline-start: auto;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 43.99rem) {
+    .titulni {
+      margin-top: 0.75rem;
+    }
+    .titulni__vedlejsi,
+    .titulni__kratce {
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--rule);
+    }
+    .titulni__vedlejsi article:nth-child(n + 3),
+    .titulni__kratce li:nth-child(n + 4),
+    .titulni__dalsi li:nth-child(n + 5) {
+      display: none;
+    }
+    .titulni__starsi {
+      margin-inline-start: 0;
     }
   }
 

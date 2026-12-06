@@ -35,6 +35,11 @@ const NAZVY = [
   ['ODBĚROVÝ DIAGRAM', 'odběrový diagram'],
   ['UJEDNÁNÍ O CENĚ', 'ujednání o ceně'],
   ['PLATEBNÍ KALENDÁŘ', 'platební kalendář'],
+  // překlepy ve zdroji (názvy usnesení a smluv)
+  ['KArlovarsk', 'Karlovarsk'],
+  ['MAriánsk', 'Mariánsk'],
+  ['CHopina', 'Chopina'],
+  ['n apodporu', 'na podporu'],
 ];
 const VZOR = new RegExp(NAZVY.map(([z]) => z.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const MAPA = new Map(NAZVY);

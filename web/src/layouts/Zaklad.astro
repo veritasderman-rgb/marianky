@@ -239,15 +239,7 @@ const svgZnaku =
         <nav class="navigace" aria-label="Hlavní navigace">
           {
             polozkyNavigace.map((s) =>
-              s === null ? (
-                <a
-                  class="navigace__odkaz"
-                  href={odkazHledat.cesta}
-                  aria-current={aktivni === odkazHledat.klic ? 'page' : undefined}
-                >
-                  {odkazHledat.nazev}
-                </a>
-              ) : (
+              s === null ? null : (
                 <details
                   class:list={['navigace__skupina', { 'navigace__skupina--vedlejsi': s.vedlejsi }]}
                   data-nav-skupina
@@ -272,6 +264,18 @@ const svgZnaku =
             )
           }
         </nav>
+        {/* Hledání je v hlavičce na každé stránce. Na úzkém displeji zbude
+            jen lupa: odeslaný prázdný formulář otevře stránku hledání. */}
+        <form class="hledani-hlavicka" action={odkazHledat.cesta} method="get" role="search" data-pagefind-ignore>
+          <label class="vizualne-skryto" for="hledani-hlavicka-q">Hledat v přehledech</label>
+          <input id="hledani-hlavicka-q" name="q" type="search" placeholder="Hledat jméno, firmu, téma" autocomplete="off" />
+          <button type="submit" aria-label="Hledat">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="M13 13l5 5" />
+            </svg>
+          </button>
+        </form>
         <button
           type="button"
           class="prepinac-motivu"

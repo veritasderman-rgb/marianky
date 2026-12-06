@@ -57,6 +57,8 @@ from lib.core import (  # noqa: E402
     uloz,
 )
 
+from lib.oprava_textu import oprav_text  # noqa: E402
+
 PDF_DIR = DATA / "zpravodaj" / "pdf"
 TEXT_DIR = DATA / "zpravodaj" / "text"
 CLANKY_DIR = DATA / "zpravodaj" / "clanky"
@@ -897,6 +899,10 @@ def uloz_clanky(cislo: str, clanky: list[dict]) -> int:
         for stary in adresar.glob("*.json"):
             stary.unlink()
     for i, c in enumerate(clanky, 1):
+        # písmo bez mapy znaků: háčky vrátit, nečitelné úseky vyhodit
+        for pole in ("nadpis", "perex", "text"):
+            if isinstance(c.get(pole), str):
+                c[pole] = oprav_text(c[pole])
         uloz(f"zpravodaj/clanky/{cislo}/{i:03d}.json", c)
     return len(clanky)
 
