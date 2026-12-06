@@ -621,6 +621,63 @@ kbd,
   }
 }
 
+/* Hledání v hlavičce: pole a lupa v jednom rámečku. */
+.hledani-hlavicka {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--h-rule);
+}
+.hledani-hlavicka input {
+  width: 13.5rem;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--h-text);
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.3rem 0.6rem;
+}
+.hledani-hlavicka input::placeholder {
+  color: var(--h-text-tlumeny);
+  opacity: 1;
+}
+.hledani-hlavicka input:focus-visible {
+  outline: 2px solid var(--h-akcent);
+  outline-offset: -2px;
+}
+.hledani-hlavicka button {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--h-text-tlumeny);
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+}
+.hledani-hlavicka button:hover {
+  background: var(--h-hover);
+  color: var(--h-text);
+}
+@media (max-width: 51.99rem) {
+  .hledani-hlavicka {
+    order: 2;
+    margin-inline-start: auto;
+  }
+  .hledani-hlavicka input {
+    display: none;
+  }
+  .hledani-hlavicka + .prepinac-motivu {
+    margin-inline-start: 0;
+  }
+}
+@media (min-width: 52rem) and (max-width: 74rem) {
+  .hledani-hlavicka input {
+    width: 9rem;
+  }
+}
+
 .prepinac-motivu {
   display: inline-flex;
   align-items: center;
