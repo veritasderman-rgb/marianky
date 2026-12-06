@@ -72,6 +72,9 @@ import Zaklad from '../layouts/Zaklad.astro';
     const VYNECHAT = new Set(['a', 'i', 'k', 'o', 's', 'u', 'v', 'z', 'na', 'do', 'od', 'za', 've', 'se', 'si', 'ze', 'ke', 'po', 'pro', 'pri', 'nad', 'pod', 'pred', 'mezi', 'the']);
     const KONCOVKY = ['ami', 'emi', 'ymi', 'imi', 'ech', 'ich', 'ach', 'ych', 'ove', 'ovi', 'em', 'ou', 'um', 'ym', 'im', 'ho', 'mu'];
 
+    /* Nadpisy pododdílů, které samy nic neřeknou: přidáme k nim název stránky. */
+    const OBECNY_NADPIS = /^(hlavn[ií] údaje|kde je aktivn[ií]|časová osa.*|spojení s nízkou jistotou|zdroje.*|souhrn|přehled|podrobnosti|detail|odkazy|související.*|jak to počítáme|poznámky?)$/i;
+
     const formular = document.getElementById('hledani-formular');
     const pole = document.getElementById('hledani-pole');
     const vystup = document.getElementById('hledani-vysledky');
@@ -92,6 +95,25 @@ import Zaklad from '../layouts/Zaklad.astro';
       const bezSamohlasek = s.replace(/[aeiouy]+$/, '');
       if (bezSamohlasek.length >= 4) s = bezSamohlasek;
       return s;
+    }
+
+    /* Slova, která sama o sobě nic nedokládají („hlavní“ z perexu zpravodaje).
+       Částečná shoda jen na nich se nepočítá. */
+    const OBECNE_KMENY = new Set(['hlavní', 'město', 'městský', 'obec', 'nové', 'informace', 'rok'].map((w) => kmen(bezDiakritiky(w))));
+
+    /* Slova dotazu tak, jak je člověk napsal (s diakritikou), ve stejném pořadí
+       jako `dotaz.slova`. */
+    function puvodniSlova(text) {
+      return text
+        .replace(/["„“”]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => cisty(w))
+        .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''));
+    }
+
+    /* Titulek výsledku: u obecných podnadpisů s názvem stránky. */
+    function titulekPolozky(nadpis, stranka) {
+      return nadpis && stranka && nadpis !== stranka && OBECNY_NADPIS.test(nadpis.trim()) ? `${stranka}: ${nadpis.trim()}` : nadpis;
     }
 
     /* Části slova: štítky bez mezery („ParkováníDoprava“) a slova se spojovníkem
@@ -212,10 +234,15 @@ import Zaklad from '../layouts/Zaklad.astro';
       const titulekStranky = data.meta?.title || data.url;
       if (!mista.length) {
         const prvni = shody.length ? shody[0][0] : 0;
+        const nadpis = nadpisPro(nadpisy, prvni);
         return {
           uroven: 2,
           titulekStranky,
-          polozky: [{ titulek: titulekStranky, url: data.url, ukazka: shody.length ? ukazka(slova, prvni, prvni, terminy) : esc(data.excerpt || '') }],
+          polozky: [{
+            titulek: nadpis ? titulekPolozky(nadpis.text, titulekStranky) : titulekStranky,
+            url: nadpis ? `${data.url}#${nadpis.id}` : data.url,
+            ukazka: shody.length ? ukazka(slova, prvni, prvni, terminy) : esc(data.excerpt || ''),
+          }],
         };
       }
       /* Jedno místo na pododdíl; přesná fráze a kratší úsek mají přednost. */
@@ -230,7 +257,7 @@ import Zaklad from '../layouts/Zaklad.astro';
         .sort((a, b) => Number(b.m.presne) - Number(a.m.presne) || a.m.od - b.m.od)
         .slice(0, NA_STRANKU);
       const polozky = vybrane.map(({ m, n }) => ({
-        titulek: n ? n.text : titulekStranky,
+        titulek: n ? titulekPolozky(n.text, titulekStranky) : titulekStranky,
         url: n ? `${data.url}#${n.id}` : data.url,
         ukazka: ukazka(slova, m.od, m.do, terminy),
       }));
@@ -302,7 +329,7 @@ import Zaklad from '../layouts/Zaklad.astro';
       const nalezene = new Map();
       for (let t = 0; t < s.dotaz.terminy.length; t++) {
         const r = await pf.search(s.dotaz.terminy[t]);
-        for (const x of (r?.results ?? []).slice(0, 8)) {
+        for (const x of (r?.results ?? []).slice(0, 25)) {
           if (uz.has(x.id)) continue;
           const z = nalezene.get(x.id) || { x, ma: new Set(), score: 0 };
           z.ma.add(t);
@@ -310,16 +337,33 @@ import Zaklad from '../layouts/Zaklad.astro';
           nalezene.set(x.id, z);
         }
       }
-      const vybrane = [...nalezene.values()].sort((a, b) => b.ma.size - a.ma.size || b.score - a.score).slice(0, 8);
+      /* Aspoň polovina významných slov a aspoň jedno slovo, které není obecné. */
+      const potreba = Math.ceil(s.dotaz.terminy.length / 2);
+      const vybrane = [...nalezene.values()]
+        .filter((z) => z.ma.size >= potreba && [...z.ma].some((t) => !OBECNE_KMENY.has(s.dotaz.terminy[t])))
+        .sort((a, b) => b.ma.size - a.ma.size || b.score - a.score)
+        .slice(0, 8);
       const data = await Promise.all(vybrane.map((z) => z.x.data()));
+      const puvodni = puvodniSlova(s.dotaz.text);
       return data.map((d, i) => {
-        const chybi = s.dotaz.slova.filter((w, j) => !VYNECHAT.has(w) && ![...vybrane[i].ma].some((t) => kmen(w) === s.dotaz.terminy[t]));
-        return { titulek: d.meta?.title || d.url, url: d.url, ukazka: d.excerpt, chybi };
+        const chybi = [];
+        s.dotaz.slova.forEach((w, j) => {
+          if (VYNECHAT.has(w) || [...vybrane[i].ma].some((t) => kmen(w) === s.dotaz.terminy[t])) return;
+          chybi.push(puvodni[j] ?? w);
+        });
+        const nazev = d.meta?.title || d.url;
+        const dil = (d.sub_results || []).find((r) => r.title && r.title !== nazev && r.url);
+        return {
+          titulek: dil ? titulekPolozky(dil.title, nazev) : nazev,
+          url: dil ? dil.url : d.url,
+          ukazka: dil?.excerpt || d.excerpt,
+          chybi,
+        };
       });
     }
 
     function polozkaHtml(p, strana) {
-      const kontext = p.titulek !== strana ? `<span class="nalez__stranka">${esc(strana)}</span>` : '';
+      const kontext = p.titulek !== strana && !p.titulek.startsWith(`${strana}: `) ? `<span class="nalez__stranka">${esc(strana)}</span>` : '';
       return (
         `<li class="nalez"><a class="nalez__titulek" href="${esc(p.url)}">${esc(p.titulek)}</a>` +
         kontext +
@@ -469,6 +513,7 @@ import Zaklad from '../layouts/Zaklad.astro';
     margin-top: 0.15rem;
   }
   .hledani-vysledky :global(.nalez__ukazka) {
+    overflow-wrap: anywhere;
     margin: 0.35rem 0 0;
     font-size: 0.95rem;
   }

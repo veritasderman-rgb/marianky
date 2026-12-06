@@ -31,7 +31,7 @@ import {
 } from '../lib/rozpocet';
 import { grafVodorovny } from '../lib/grafy';
 import { grafRadaPoLetech, type BodRady } from '../lib/grafy_rady';
-import { cislo, datum, kc, kcZkraceno } from '../lib/format';
+import { cislo, datum, kc, kcZkraceno, sklonuj } from '../lib/format';
 import { jsonLdDataset, popisZDat } from '../lib/seo';
 
 const zOsy = nactiRozpocetPoLetech();
@@ -87,14 +87,32 @@ const skupinyTisicovky = (struktura?.skupiny ?? [])
     ],
   }));
 
-const oddilyTisicovky = (struktura?.oddily ?? [])
-  .filter((o) => o.skutecnost_bez_prevodu > 0)
-  .map((o) => ({
-    nazev: o.nazev ?? `oddíl ${o.kod}`,
-    hodnota: zTisicovky(o.skutecnost_bez_prevodu),
+/* Dva oddíly rozpočtové skladby (31 a 32) se jmenují stejně: „Vzdělávání
+   a školské služby“. V grafu by stály dva řádky téhož názvu s různou částkou,
+   a tak je spojujeme do jednoho a v názvu říkáme, které oddíly to jsou. */
+const oddilyPodleNazvu = new Map<string, { kody: string[]; castka: number }>();
+for (const o of struktura?.oddily ?? []) {
+  if (!(o.skutecnost_bez_prevodu > 0)) continue;
+  const nazev = o.nazev ?? `oddíl ${o.kod}`;
+  const zaznam = oddilyPodleNazvu.get(nazev) ?? { kody: [], castka: 0 };
+  zaznam.kody.push(String(o.kod));
+  zaznam.castka += o.skutecnost_bez_prevodu;
+  oddilyPodleNazvu.set(nazev, zaznam);
+}
+const spojeneOddily = [...oddilyPodleNazvu.entries()].filter(([, z]) => z.kody.length > 1);
+const oddilyTisicovky = [...oddilyPodleNazvu.entries()]
+  .map(([nazev, z]) => ({
+    nazev: z.kody.length > 1 ? `${nazev} (oddíly ${z.kody.join(' a ')})` : nazev,
+    hodnota: zTisicovky(z.castka),
+    castka: z.castka,
+  }))
+  .sort((a, b) => b.castka - a.castka)
+  .map(({ nazev, hodnota, castka }) => ({
+    nazev,
+    hodnota,
     doplnky: [
-      { l: 'Na obyvatele za rok', v: obyvatel ? kc(o.skutecnost_bez_prevodu / obyvatel) : '—' },
-      { l: 'Celkem', v: kcZkraceno(o.skutecnost_bez_prevodu, true) },
+      { l: 'Na obyvatele za rok', v: obyvatel ? kc(castka / obyvatel) : '—' },
+      { l: 'Celkem', v: kcZkraceno(castka, true) },
     ],
   }));
 
@@ -173,7 +191,7 @@ const variantyTisicovky: Varianta[] = maData
         graf: (() => {
           const g = grafVodorovny(skupinyTisicovky, `Z každé tisícovky výdajů ${rok}`, kcCele);
           g.poznamky.push(
-            '„Služby pro fyzické osoby“ jsou školy, kultura, sport a bydlení dohromady. Podrobnější členění najdete v přepínači vedle. Po najetí na sloupec a v tabulce je i částka na obyvatele za rok.',
+            'Z tohoto členění na hlavní oblasti vychází i věta nahoře. „Služby pro fyzické osoby“ jsou školy, kultura, sport a bydlení dohromady. Podrobnější členění najdete v přepínači vedle. Po najetí na sloupec a v tabulce je i částka na obyvatele za rok.',
           );
           return g;
         })(),
@@ -183,7 +201,13 @@ const variantyTisicovky: Varianta[] = maData
         popisek: 'Podrobněji',
         graf: (() => {
           const g = grafVodorovny(oddilyTisicovky, `Z každé tisícovky výdajů ${rok} po oddílech`, kcCele);
-          g.poznamky.push(`Všech ${cislo(oddilyTisicovky.length)} oddílů rozpočtové skladby s výdaji, bez převodů vlastním fondům.`);
+          g.poznamky.push(
+            `Podrobné členění ukazuje všech ${cislo(oddilyTisicovky.length)} ${sklonuj(oddilyTisicovky.length, 'řádek', 'řádky', 'řádků')} rozpočtové skladby s výdaji, bez převodů vlastním fondům.${
+              spojeneOddily.length > 0
+                ? ` Oddíly, které mají v rozpočtové skladbě stejný název, jsme spojili do jednoho řádku: ${spojeneOddily.map(([n, z]) => `${n} (oddíly ${z.kody.join(' a ')})`).join(', ')}.`
+                : ''
+            }`,
+          );
           return g;
         })(),
       },

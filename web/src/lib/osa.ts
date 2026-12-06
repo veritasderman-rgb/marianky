@@ -22,7 +22,7 @@
 import { nactiJson, type Nacteno } from './data';
 import { escSvg, tipAtribut, type LegendaPolozka, type Tabulka, type TipRadek } from './grafy';
 import { cssBarvaSlotu, MAX_KATEGORII } from './barvy';
-import { cislo, datumKratke, kc, nazevZdroje, orez } from './format';
+import { cislo, datumKratke, kc, nazevZdroje, orez, sklonuj } from './format';
 import { cis, jeObjekt, texty, txt, type Zaznam } from './tolerantni';
 
 /* ─────────────────────────────  Událost  ───────────────────────────── */
@@ -558,7 +558,7 @@ export function grafCasovaOsa(
   const poznamky: string[] = [];
   if (pruhySeShluky.length > 0) {
     poznamky.push(
-      `Pruh ${pruhySeShluky.map((n) => `„${n}"`).join(' a ')} má tolik událostí, že by se jednotlivé značky překryly. Kreslí se proto po shlucích: jedna značka je několik událostí ze stejného okamžiku osy a její velikost roste s jejich počtem. Přesný počet i výčet je v bublince a v tabulce.`,
+      `Pruh ${pruhySeShluky.map((n) => `„${n}“`).join(' a ')} má tolik událostí, že by se jednotlivé značky překryly. Kreslí se proto po shlucích: jedna značka je několik událostí ze stejného okamžiku osy a její velikost roste s jejich počtem. Přesný počet i výčet je v bublince a v tabulce.`,
     );
   }
   if (prekryvu > 0) {
@@ -578,7 +578,7 @@ export function grafCasovaOsa(
   return {
     svg:
       `<svg class="graf-svg osa-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ` +
-      `preserveAspectRatio="xMinYMin meet" role="group" aria-label="${escSvg(`${nazev}: časová osa, ${platne.length} událostí, roky ${rokOd}–${rokDo}`)}">` +
+      `preserveAspectRatio="xMinYMin meet" role="group" aria-label="${escSvg(`${nazev}: časová osa, ${platne.length} ${sklonuj(platne.length, 'událost', 'události', 'událostí')}, roky ${rokOd}–${rokDo}`)}">` +
       casti.join('') +
       '</svg>',
     sirka: W,
@@ -667,10 +667,10 @@ function shlukyPruhu(
 
     const popis =
       `${od.datum === doo.datum ? popisDatumu(od) : `${popisDatumu(od)} – ${popisDatumu(doo)}`}: ` +
-      `${cislo(n)} událostí${odhadu > 0 ? `, z toho ${cislo(odhadu)} odhadů` : ''}`;
+      `${cislo(n)} ${sklonuj(n, 'událost', 'události', 'událostí')}${odhadu > 0 ? `, z toho ${cislo(odhadu)} odhadů` : ''}`;
 
     casti.push(
-      `<g ${tipAtribut(`Shluk ${cislo(n)} událostí`, radky, vseOdhad ? undefined : barva, false)} tabindex="-1" aria-hidden="true" class="${tridy.join(' ')}">` +
+      `<g ${tipAtribut(`Shluk: ${cislo(n)} ${sklonuj(n, 'událost', 'události', 'událostí')}`, radky, vseOdhad ? undefined : barva, false)} tabindex="-1" aria-hidden="true" class="${tridy.join(' ')}">` +
         `<title>${escSvg(popis)}</title>` +
         `<circle cx="${px.toFixed(1)}" cy="${stred.toFixed(1)}" r="${r.toFixed(1)}" fill="${vseOdhad ? 'var(--surface)' : barva}"${vseOdhad ? ` stroke="${barva}"` : ''}/>` +
         `</g>`,

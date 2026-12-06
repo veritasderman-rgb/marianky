@@ -2,7 +2,7 @@
 import Zaklad from '../../layouts/Zaklad.astro';
 import VydaniKarta from '../../components/Vydani.astro';
 import { nactiVydani, type Vydani } from '../../lib/data';
-import { datum, obdobiText } from '../../lib/format';
+import { datum } from '../../lib/format';
 import { jsonLdClanek } from '../../lib/seo';
 import { souhrnVydani } from '../../lib/vydani-souhrn';
 
@@ -41,9 +41,7 @@ function popisek(x: Vydani): string {
   titulek={`Týdenní přehled ${souhrn.obdobi ?? v.id}`}
   aktivni="vydani"
   nadpis={souhrn.nadpis}
-  uvod={obdobiText(v.obdobi_od ?? null, v.obdobi_do ?? null)
-    ? `${stitek} ${obdobiText(v.obdobi_od ?? null, v.obdobi_do ?? null)}.`
-    : stitek}
+  uvod={`${stitek}${v.datum ? ` Vyšlo ${datum(v.datum)}.` : ''} Shrnuje, co radnice a město za týden zveřejnily: usnesení, smlouvy, úřední desku, akce a zpravodaj.`}
   popis={souhrn.popis}
   drobecky={[
     { nazev: 'Týdenní přehledy', cesta: '/' },

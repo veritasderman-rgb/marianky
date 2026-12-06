@@ -19,6 +19,7 @@ import {
   nactiOsobyFirmy,
   nactiProfily,
   nactiVazbyHlasovani,
+  popisDaru,
   popisOvereni,
   popisVztahu,
   procenta,
@@ -58,7 +59,30 @@ export async function getStaticPaths() {
   return cesty;
 }
 
-const { osoba, maProfil } = Astro.props;
+const { osoba: osobaZDat, maProfil } = Astro.props;
+
+/* Funkce ve vedení města se mění a přehled osobností ji někdy drží ve dvou
+   podobách naráz (třeba „1. místostarosta“ i „2. místostarosta“ bez konce).
+   Co město uvádí dnes, říká složení rady. Starší místostarostovská funkce
+   bez data konce, která tomu odporuje, se tu proto nezobrazuje. */
+const zRadyMesta = jednou('rada-mesta', () =>
+  nactiJson<{ clenove?: { id: string; funkce?: string | null }[] }>('mesto/rada.json', {}),
+);
+const funkceVRade = zRadyMesta.data?.clenove?.find((c) => c.id === osobaZDat.id)?.funkce?.trim() ?? null;
+const jeMistostarosta = (n: string) => /místostarosta/i.test(n);
+const osoba: Osobnost =
+  funkceVRade && jeMistostarosta(funkceVRade)
+    ? {
+        ...osobaZDat,
+        funkce: (osobaZDat.funkce ?? []).filter(
+          (f) => !(jeMistostarosta(f.nazev) && !f.do && f.nazev.trim().toLowerCase() !== funkceVRade.toLowerCase()),
+        ),
+        popis: osobaZDat.popis?.replace(
+          /Web města ho uvádí jako \d\. místostarostu/,
+          `Web města ho uvádí jako ${funkceVRade.replace(/a$/, 'u')}`,
+        ),
+      }
+    : osobaZDat;
 
 interface ClenstviVKomisi {
   komise: string;
@@ -754,10 +778,10 @@ const jsonLdProfil = {
     firmy.length > 0 && (
       <section class="karta">
         <p class="karta__podnadpis">
-          Firmy, ve kterých je člověk uvedený, včetně těch, které s městem neobchodují.
+          Firmy, ve kterých je člověk uvedený, včetně těch, které s městem nemají smlouvu.
           Z {cislo(firmy.length)} {sklonuj(firmy.length, 'firmy', 'firem', 'firem')}
-          {' '}je {cislo(mestskych)} organizace města, {cislo(obchodujicich)} obchoduje s městem
-          zvenčí a {cislo(bezVazby)} s městem neobchoduje.
+          {' '}je {cislo(mestskych)} organizace města, {cislo(obchodujicich)} má smlouvy s městem
+          a {cislo(bezVazby)} smlouvu s městem v registru nemá.
         </p>
 
         <div class="tabulka-obal">
@@ -766,8 +790,8 @@ const jsonLdProfil = {
               <tr>
                 <th scope="col">Firma</th>
                 <th scope="col">Vztah k městu</th>
-                <th scope="col" class="cislo">Od města</th>
-                <th scope="col" class="cislo">Městu</th>
+                <th scope="col" class="cislo">Hodnota smluv od města</th>
+                <th scope="col" class="cislo">Hodnota smluv městu</th>
                 <th scope="col" class="cislo">Smluv</th>
               </tr>
             </thead>
@@ -801,8 +825,8 @@ const jsonLdProfil = {
 
         <p class="graf-poznamka">
           Zápisy o firmách přebíráme z Hlídače státu. V jaké roli a od kdy do kdy je člověk
-          ve firmě uvedený, v datech není. Sloupec „Od města“ je součet smluv v registru smluv,
-          kde město nebo jeho organizace firmě platí. Příjem člověka to není.
+          ve firmě uvedený, v datech není. Částka je součet hodnoty smluv v registru smluv,
+          kde město nebo jeho organizace firmě platí. Nejde o zaplacené peníze ani o příjem člověka.
           {zaznamOsoby?.hlidacUrl && (
             <>
               {' '}
@@ -818,15 +842,16 @@ const jsonLdProfil = {
   {
     sponzoring !== null && (
       <section class="karta">
-        <h2 class="karta__nadpis">Sponzoring politických stran</h2>
+        <h2 class="karta__nadpis">Dary politickým stranám</h2>
         <p class="karta__podnadpis">
-          Dary a příspěvky politickým stranám podle Hlídače státu.
+          Dary politickým stranám podle Hlídače státu. Dar přiřazujeme člověku podle shody jména
+          a dalších údajů{zaznamOsoby?.overeni.stav && zaznamOsoby.overeni.stav !== 'potvrzeno' ? `, a protože platí „${popisOvereni(zaznamOsoby.overeni.stav)}“, může jít o jinou osobu stejného jména` : ''}.
           {sponzoring.uplne === false && ' Seznam nemusí být úplný, upozorňuje na to sám zdroj.'}
         </p>
 
         {sponzoring.zaznamy.length === 0 ? (
           <p>
-            U tohoto člověka se sponzoring prověřoval a žádný záznam se nenašel
+            U tohoto člověka se dary politickým stranám prověřovaly a žádný záznam se nenašel
             {sponzoring.zaznamu !== null && <> (záznamů: {cislo(sponzoring.zaznamu)})</>}.
           </p>
         ) : (
@@ -835,7 +860,7 @@ const jsonLdProfil = {
               <thead>
                 <tr>
                   <th scope="col">Strana</th>
-                  <th scope="col">Druh</th>
+                  <th scope="col">Druh daru</th>
                   <th scope="col" class="cislo">Částka</th>
                   <th scope="col" class="cislo">Rok</th>
                 </tr>
@@ -844,7 +869,7 @@ const jsonLdProfil = {
                 {sponzoring.zaznamy.map((s) => (
                   <tr>
                     <td>{s.strana ?? '—'}</td>
-                    <td>{s.druh ?? '—'}</td>
+                    <td>{popisDaru(s.druh)}</td>
                     <td class="cislo">{s.castka_czk === null ? '—' : kc(s.castka_czk)}</td>
                     <td class="cislo">{s.rok ?? '—'}</td>
                   </tr>

@@ -5,7 +5,7 @@ import { nactiCisla, nactiClanky } from '../../lib/data';
 import Odpoved from '../../components/Odpoved.astro';
 import { cislo, sklonuj } from '../../lib/format';
 import { jsonLdDataset, popisZDat } from '../../lib/seo';
-import { hlavniTitulky, oznaceniCisla } from '../../lib/zpravodaj';
+import { hlavniTitulky, oznaceniCisla, stavArchivu } from '../../lib/zpravodaj';
 
 const zCisel = nactiCisla();
 const zClanku = nactiClanky();
@@ -55,7 +55,7 @@ const popis = popisZDat(
     klicovaSlova: ['Městský zpravodaj', 'Mariánské Lázně'],
   })}
 >
-  {veta && <Odpoved veta={veta} />}
+  {veta && <Odpoved veta={veta} stavK={stavArchivu()} />}
 
   <StavDat
     stav={zCisel.stav}

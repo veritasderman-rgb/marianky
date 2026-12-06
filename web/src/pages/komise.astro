@@ -19,7 +19,8 @@ import JakPocitame from '../components/JakPocitame.astro';
 import Odpoved from '../components/Odpoved.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiJson } from '../lib/data';
-import { cislo, sklonuj } from '../lib/format';
+import { cislo, datum, sklonuj } from '../lib/format';
+import { nactiZastupitele } from '../lib/volby';
 import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 interface Osoba {
@@ -113,6 +114,31 @@ const stavK =
     .sort()
     .pop() ?? null;
 
+/* Názvy z webu města i ze zápisů zkracují „cestovní ruch“ na „CR“. Čtenáři to nic neříká. */
+const jmenoOrganu = (n: string) => n.replace(/\bCR\b/g, 'cestovního ruchu');
+
+/* Popis činnosti z webu města. Za větou o tom, čím se komise zabývá, následuje
+   pozvánka pro návštěvníky a odkaz na usnesení rady, což se na stránce říká zvlášť. */
+function ocistiCinnost(t: string | null): string | null {
+  if (!t) return null;
+  const kus = t.split(/Jednání komisí jsou veřejná/)[0];
+  const cisty = kus
+    .replace(/\s+([.,;:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cisty.length > 0 ? cisty : null;
+}
+
+/* Kdy se naposledy volilo. Docházka z dřívějších jednání neukazuje nové složení. */
+const volbyKv = (nactiZastupitele().data ?? []).filter((z) => z.cyklus.startsWith('kv') && z.datum);
+const datumVoleb = volbyKv.map((z) => z.datum as string).sort().pop() ?? null;
+const zapisyPredVolbami = Boolean(stavK && datumVoleb && stavK < datumVoleb);
+const znameKrestni = organy
+  .flatMap((o) => o.osoby)
+  .map((os) => os.jmeno.split(/\s+/).filter((t) => !/[.,]$/.test(t)))
+  .filter((t) => t.length >= 2)
+  .map((t) => t[0]);
+
 const dlazdice: Polozka[] = [
   { popisek: 'Komisí rady', hodnota: cislo(komiseRady.length), doplnek: `${cislo(sZapisy.length)} z nich zveřejňuje zápisy` },
   { popisek: 'Výborů zastupitelstva', hodnota: cislo(vybory.length), doplnek: 'kontrolní a finanční' },
@@ -122,6 +148,7 @@ const dlazdice: Polozka[] = [
 
 const vetaKomise = `Město má ${cislo(komiseRady.length)} ${sklonuj(komiseRady.length, 'komisi', 'komise', 'komisí')} rady a ${cislo(vybory.length)} ${sklonuj(vybory.length, 'výbor', 'výbory', 'výborů')} zastupitelstva, zápisy zveřejňuje ${cislo(sZapisy.length)} z komisí.`;
 const uvod = 'Kdo sedí v komisích rady a ve výborech zastupitelstva, jak chodí na jednání a které komise zveřejňují zápisy.';
+const poznamkaKCasu = `Složení je podle webu města v době posledního stažení dat.${stavK ? ` Poslední zápis je z ${datum(stavK)}.` : ''}${zapisyPredVolbami ? ' Docházka je tedy z doby před komunálními volbami 2026 a po volbách se složení komisí může změnit.' : ''}`;
 const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy z jednání.`);
 ---
 
@@ -164,6 +191,7 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
   {organy.length > 0 && <Odpoved veta={vetaKomise} stavK={stavK} zdroj="web města, zápisy z jednání" />}
 
   {organy.length > 0 && <Dlazdice polozky={dlazdice} />}
+  {organy.length > 0 && <p class="graf-poznamka">{poznamkaKCasu}</p>}
 
   {
     Object.keys(ucast).length > 0 && (
@@ -172,6 +200,7 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
         zapisuPouzito={zUcasti.data?.zapisu_pouzito ?? 0}
         zapisuCelkem={zUcasti.data?.zapisu_celkem ?? 0}
         stopy={stopy}
+        znameKrestni={znameKrestni}
       />
     )
   }
@@ -179,25 +208,22 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
   {
     bezZapisu.length > 0 && (
       <section class="karta">
-        <h2 class="karta__nadpis">Které komise zápisy nezveřejňují</h2>
-        <p class="karta__podnadpis">Komise, které mezi dokumenty města nemají žádný zápis.</p>
+        <h2 class="karta__nadpis">Kde zápisy nezveřejňují</h2>
+        <p class="karta__podnadpis">Komise a výbory, které mezi dokumenty města nemají žádný zápis.</p>
         <p>
-          {bezZapisu.map((o, i) => (
-            <>
-              {i > 0 ? ', ' : ''}
-              <strong>{o.nazev}</strong>
-            </>
-          ))}{' '}
+          <strong>{bezZapisu.map((o) => jmenoOrganu(o.nazev)).join(', ')}</strong>{' '}
           {sklonuj(bezZapisu.length, 'nemá', 'nemají', 'nemá')} v rejstříku dokumentů ani
-          jeden zápis. Scházet se můžou, jednání komisí jsou podle usnesení
+          jeden zápis. Scházet se můžou, jednání komisí rady jsou podle usnesení
           rady č. RM/555/16 veřejná. Bez zápisů se ale nedá zjistit,
           <strong> co projednaly, co doporučily radě a kdo tam byl.</strong>
         </p>
         <p>
-          Ostatní komise zápisy zveřejňují, i když v různém počtu.
-          {[...zapisuKomise.entries()].sort(([, x], [, y]) => y - x).map(([n, c], i, arr) => (
-            <>{i === 0 ? ' ' : ''}{n}: {cislo(c)}{i < arr.length - 1 ? ', ' : '.'}</>
-          ))}
+          {'Ostatní komise zápisy zveřejňují, i když v různém počtu. ' +
+            [...zapisuKomise.entries()]
+              .sort(([, x], [, y]) => y - x)
+              .map(([n, c]) => `${jmenoOrganu(n)}: ${cislo(c)}`)
+              .join('; ') +
+            '.'}
         </p>
       </section>
     )
@@ -224,9 +250,9 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
               {komiseRady.map((o) => (
                 <tr>
                   <td>
-                    <a href={o.url} rel="noreferrer noopener">{o.nazev}</a>
+                    <a href={o.url} rel="noreferrer noopener">{jmenoOrganu(o.nazev)}</a>
                   </td>
-                  <td>{o.cinnost ?? 'web města neuvádí'}</td>
+                  <td>{ocistiCinnost(o.cinnost) ?? 'web města neuvádí'}</td>
                   <td class="cislo">{o.osoby.length > 0 ? cislo(o.osoby.length) : '—'}</td>
                   <td class="cislo">
                     {zapisuKomise.get(o.nazev)
@@ -259,9 +285,9 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
               {vybory.map((o) => (
                 <tr>
                   <td>
-                    <a href={o.url} rel="noreferrer noopener">{o.nazev}</a>
+                    <a href={o.url} rel="noreferrer noopener">{jmenoOrganu(o.nazev)}</a>
                   </td>
-                  <td>{o.cinnost ?? 'web města neuvádí'}</td>
+                  <td>{ocistiCinnost(o.cinnost) ?? 'web města neuvádí'}</td>
                   <td class="cislo">{o.osoby.length > 0 ? cislo(o.osoby.length) : '—'}</td>
                 </tr>
               ))}
@@ -292,7 +318,7 @@ const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy
               {organy.flatMap((o) =>
                 o.osoby.map((os) => (
                   <tr>
-                    <td>{o.nazev}</td>
+                    <td>{jmenoOrganu(o.nazev)}</td>
                     <td>
                       <a href={os.url} rel="noreferrer noopener">{os.jmeno}</a>
                     </td>

@@ -26,7 +26,8 @@ export const POPIS_WEBU =
 export const JAK_VZNIKA_OBSAH =
   'Data sbírá program z veřejných zdrojů. Krátké zprávy z nich píše jazykový model ' +
   'a každé číslo v nich před vydáním strojově porovnáme s podkladem. ' +
-  'Přehledy, tabulky a grafy jsou přímo z dat.';
+  'Přehledy, tabulky a grafy jsou přímo z dat. ' +
+  'Výjimkou je vysvědčení koalice, to hodnotíme ručně.';
 
 /** Tým, který web dělá. Jde do JSON-LD jako vydavatel. */
 export const VYDAVATEL = { nazev: 'Za lepší Mariánské Lázně', url: 'https://lepsiml.cz' };
@@ -84,10 +85,30 @@ export function popisZDat(text: string | null | undefined, max = 155): string {
     .replace(/\s+/g, ' ')
     .trim();
   if (t.length <= max) return t;
+  // Nejdřív celé věty, které se vejdou. Uprostřed věty se nesekává.
+  let konecVety = 0;
+  for (const m of t.matchAll(/[.!?…](?=\s+["„(]?[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ])/g)) {
+    const kde = (m.index ?? 0) + 1;
+    if (kde > max) break;
+    if (m[0] === '.' && jeZkratka(t.slice(0, kde - 1))) continue;
+    konecVety = kde;
+  }
+  if (konecVety > 0) return t.slice(0, konecVety).trim();
+  // Nevejde se ani první věta: zkrátit na celé slovo a přidat „…“.
   t = t.slice(0, max - 1);
   const mezera = t.lastIndexOf(' ');
-  if (mezera > max * 0.6) t = t.slice(0, mezera);
+  if (mezera > 0) t = t.slice(0, mezera);
   return t.replace(/[\s,;:–—-]+$/, '') + '…';
+}
+
+/** Zkratky, za kterými tečka nekončí větu („6,4 mil. Kč“, „F. Chopina“, „s.r.o.“). */
+const ZKRATKY = new Set(['mil', 'mld', 'tis', 'č', 'čj', 'čp', 'odst', 'písm', 'ul', 'nám', 'tzv', 'tj', 'resp', 'např', 'sv', 'st', 'p', 'pí', 'ing', 'mgr', 'mudr', 'judr', 'bc', 'phdr', 'rndr', 'doc', 'prof']);
+function jeZkratka(predTeckou: string): boolean {
+  const slovo = predTeckou.match(/(\S+)$/)?.[1] ?? '';
+  if (!slovo) return false;
+  if (slovo.includes('.')) return true; // s.r.o, a.s, z.s
+  if (/^\p{Lu}$/u.test(slovo)) return true; // iniciála jména
+  return ZKRATKY.has(slovo.toLowerCase());
 }
 
 /* ───────────────────────────────  JSON-LD  ──────────────────────────────── */

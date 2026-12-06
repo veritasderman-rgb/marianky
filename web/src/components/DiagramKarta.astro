@@ -26,6 +26,32 @@ const kresba = kresliDiagram(diagram);
 const tabulka = diagram ? tabulkaDiagramu(diagram) : null;
 const Nadpis = uroven;
 const id = diagram?.id ?? 'diagram';
+
+/* Odkud schéma je, lidskými slovy. V datech je zdroj zapsaný jako cesta
+   k souboru; čtenáři řekne víc název veřejného zdroje. Každý kus cesty se
+   přeloží zvlášť a opakující se názvy se sloučí. */
+const ZDROJE_LIDSKY: [RegExp, string][] = [
+  [/data\/penize\//, 'registr smluv (přes Hlídač státu)'],
+  [/data\/mesto\//, 'web města Mariánské Lázně'],
+  [/data\/komise\//, 'zápisy z jednání komisí na webu města'],
+  [/data\/retez\/komise_rada/, 'usnesení rady (spojení s doporučením komise odhadujeme sami)'],
+  [/data\/retez\//, 'portál usnesení města a registr smluv, spojení odhadujeme sami'],
+  [/data\/propojeni\//, 'Hlídač státu (zápisy osob ve firmách)'],
+  [/data\/usneseni/, 'portál usnesení města'],
+  [/config\/tagy/, 'náš číselník témat'],
+  [/config\//, 'náš vlastní popis webu'],
+  [/run_tyden/, 'náš program pro týdenní sběr dat'],
+];
+function zdrojLidsky(zdroj: string): string {
+  const nazvy: string[] = [];
+  for (const kus of zdroj.split(/\s*[,+]\s*/)) {
+    const nalez = ZDROJE_LIDSKY.find(([vzor]) => vzor.test(kus));
+    const nazev = nalez ? nalez[1] : '';
+    if (nazev && !nazvy.includes(nazev)) nazvy.push(nazev);
+  }
+  return nazvy.join('; ');
+}
+const zdrojProCtenare = diagram ? zdrojLidsky(diagram.zdroj) : '';
 ---
 
 {
@@ -38,7 +64,7 @@ const id = diagram?.id ?? 'diagram';
         <p class="stav-dat stav-dat--chybi">
           <strong class="stav-dat__nadpis">Schéma zatím nejde nakreslit</strong>
           {diagram.popis}
-          <span class="stav-dat__zdroj">{diagram.zdroj}</span>
+          {zdrojProCtenare && <span class="stav-dat__zdroj">Zdroj: {zdrojProCtenare}</span>}
         </p>
       )}
 
@@ -112,9 +138,7 @@ const id = diagram?.id ?? 'diagram';
         </details>
       )}
 
-      <p class="diagram__zdroj">
-        Zdroj dat: <span class="mono">{diagram.zdroj}</span>
-      </p>
+      {zdrojProCtenare && <p class="diagram__zdroj">Zdroj dat: {zdrojProCtenare}</p>}
     </section>
   )
 }

@@ -58,6 +58,21 @@ const stav = prehledStavuSekci({
   zpravy: zZprav.data[0] ? `vydáno ${datumKratke(zZprav.data[0].den)}` : null,
 });
 
+/* Zprávy nemají znak sekce, a tak by je tabulka vedla jako „soubor chybí“,
+   i když vycházejí. Jestli data máme, tu rozhodují vydané zprávy samotné. */
+if (zZprav.stav === 'ok' && zZprav.data.length > 0) {
+  for (const sk of stav.skupiny) {
+    for (const r of sk.radky) {
+      if (r.sekce.klic !== 'zpravy' || r.data.stav === 'ok') continue;
+      const n = zZprav.data.length;
+      r.data = { ...r.data, stav: 'ok' };
+      r.pocet = `${cislo(n)} ${sklonuj(n, 'zpráva', 'zprávy', 'zpráv')}`;
+      stav.souhrn.dataOk += 1;
+      stav.souhrn.dataChybi = Math.max(0, stav.souhrn.dataChybi - 1);
+    }
+  }
+}
+
 const beh = stav.beh.data;
 const behSouhrn = beh ? souhrnBehu(beh) : null;
 

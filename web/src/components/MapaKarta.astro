@@ -303,7 +303,7 @@ const legendy = prepinatelne
   {
     vrstvy.map((v) => (
       <details class="tabulkovy-pohled">
-        <summary>Zobrazit jako tabulku ({v.nazev.toLowerCase()})</summary>
+        <summary>Zobrazit jako tabulku ({v.nazev})</summary>
         {v.popis && <p class="graf-poznamka">{v.popis}</p>}
         <div class="tabulka-obal">
           <table>
@@ -332,7 +332,7 @@ const legendy = prepinatelne
   {
     doprovod && (
       <details class="tabulkovy-pohled">
-        <summary>Zobrazit jako tabulku ({doprovod.nadpis.toLowerCase()})</summary>
+        <summary>Zobrazit jako tabulku ({doprovod.nadpis})</summary>
         <div class="tabulka-obal">
           <table>
             <thead>
@@ -491,8 +491,13 @@ const legendy = prepinatelne
      třídou karty mapy, nic mimo ni nezasáhnou. */
   .mapa-ramec {
     position: relative;
-    width: fit-content;
+    width: 100%;
     max-width: 100%;
+  }
+  /* Mapa vyplní celou šířku karty, výška se dopočítá z poměru stran. */
+  .mapa-ramec .mapa-svg {
+    width: 100%;
+    height: auto;
   }
   /* Nad podkladovou mapou stačí slabší výplň, ať jsou vidět ulice. */
   .mapa-ramec[data-mapa-podklad] .mapa-plocha--pruhledna {

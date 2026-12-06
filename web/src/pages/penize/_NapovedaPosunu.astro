@@ -1,0 +1,23 @@
+---
+/**
+ * Krátká nápověda nad širokou tabulkou. Na telefonu se tabulka posouvá do
+ * strany a bez upozornění čtenář nepozná, že sloupce vpravo existují.
+ * Na širokém displeji se nezobrazuje.
+ */
+---
+
+<p class="napoveda-posunu">Tabulka je širší než displej. Posuňte ji prstem do strany, vpravo jsou další sloupce.</p>
+
+<style>
+  .napoveda-posunu {
+    display: none;
+    margin: 0 0 0.4rem;
+    font-size: 0.85rem;
+    color: var(--ink-soft, inherit);
+  }
+  @media (max-width: 720px) {
+    .napoveda-posunu {
+      display: block;
+    }
+  }
+</style>

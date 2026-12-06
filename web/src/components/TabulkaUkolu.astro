@@ -1,0 +1,83 @@
+---
+/**
+ * Tabulka úkolů z usnesení (slibník). Prvních několik řádků je vidět hned,
+ * zbytek je schovaný v rozbalovací části, aby se stránka s desítkami
+ * a stovkami úkolů nepotřebovala dlouze rolovat.
+ */
+import { cislo, datumKratke, nazevOrganu, sklonuj } from '../lib/format';
+import type { Ukol } from '../lib/radnice';
+
+export interface Props {
+  radky: Ukol[];
+  /** Kolik řádků ukázat rovnou. */
+  limit?: number;
+}
+
+const { radky, limit = 20 } = Astro.props;
+
+const NAZVY_STAVU: Record<string, string> = {
+  bezi: 'termín běží',
+  termin_uplynul: 'termín uplynul, výsledek není veřejný',
+  bez_terminu: 'bez termínu',
+};
+
+const casti = [radky.slice(0, limit), radky.slice(limit)].filter((c) => c.length > 0);
+---
+
+{
+  casti.map((cast, i) => {
+    const tabulka = (
+      <div class="tabulka-obal">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Uloženo</th>
+              <th scope="col">Úkol</th>
+              <th scope="col">Komu</th>
+              <th scope="col" class="cislo">Termín</th>
+              <th scope="col">Stav</th>
+              <th scope="col">Navazující usnesení</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cast.map((u) => (
+              <tr>
+                <td class="cislo">
+                  {datumKratke(u.datum_ulozeni)}
+                  <br />
+                  <span class="stav-dat__zdroj">{nazevOrganu(u.organ ?? '')}</span>
+                </td>
+                <td>
+                  {u.url ? <a href={u.url} rel="noopener">{u.nazev ?? u.cislo_usneseni}</a> : (u.nazev ?? u.cislo_usneseni)}
+                  <br />
+                  <span class="stav-dat__zdroj">{u.citace.slice(0, 180)}{u.citace.length > 180 ? '…' : ''}</span>
+                </td>
+                <td>{u.adresat_typ}</td>
+                <td class="cislo">{datumKratke(u.termin)}</td>
+                <td>{NAZVY_STAVU[u.stav] ?? u.stav}</td>
+                <td>
+                  {u.navazujici.length === 0
+                    ? '—'
+                    : u.navazujici.map((n, j) => (
+                        <>
+                          {j > 0 && ', '}
+                          {n.url ? <a href={n.url} rel="noopener">{n.cislo_usneseni ?? datumKratke(n.datum)}</a> : (n.cislo_usneseni ?? datumKratke(n.datum))}
+                        </>
+                      ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+    return i === 0 ? (
+      tabulka
+    ) : (
+      <details class="tabulkovy-pohled">
+        <summary>{`Zobrazit zbývající úkoly (${cislo(cast.length)})`}</summary>
+        {tabulka}
+      </details>
+    );
+  })
+}

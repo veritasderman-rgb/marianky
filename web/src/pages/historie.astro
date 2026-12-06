@@ -25,7 +25,7 @@ import { nactiLidi, spojStavy } from '../lib/data';
 import { historieNaOsu, nactiPrehledHistorie, nactiUdalostiHistorie, type Zdroj } from '../lib/historie';
 import { jeSporne, nactiOsuMesta, popisDatumu, popisekJistoty, slucUdalosti } from '../lib/osa';
 import Odpoved from '../components/Odpoved.astro';
-import { cislo, polidstiData, sklonuj } from '../lib/format';
+import { cislo, sklonuj } from '../lib/format';
 import { nactiJson } from '../lib/data';
 import { jsonLdDataset, popisZDat } from '../lib/seo';
 import { jeObjekt, txt } from '../lib/tolerantni';
@@ -114,6 +114,23 @@ const popis = popisZDat(
     : 'Dějiny Mariánských Lázní po obdobích, s časovou osou a zdroji.',
 );
 
+/* Kdo nemá profil, vystupuje jen pod označením z podkladů. Čtenáři se ukáže jako jméno. */
+const jmenoZId = (id: string) =>
+  id
+    .split('-')
+    .filter((x) => x && !/^\d+$/.test(x))
+    .map((x) => x.charAt(0).toLocaleUpperCase('cs') + x.slice(1))
+    .join(' ');
+
+/* Počet na ose je vyšší než počet událostí: kromě nich jsou na ose i celá období. */
+const nadObdobi = naOse.length - udalosti.length - obdobi.length;
+const popisOsy =
+  `Období jsou vodorovné pruhy, jednotlivé události značky. Na ose je ${cislo(naOse.length)} záznamů: ` +
+  `${cislo(udalosti.length)} ${sklonuj(udalosti.length, 'událost', 'události', 'událostí')} a ` +
+  `${cislo(obdobi.length)} ${sklonuj(obdobi.length, 'období', 'období', 'období')}` +
+  (nadObdobi > 0 ? ` a ${cislo(nadObdobi)} dalších ze souhrnné osy města` : '') +
+  '. Staletí, ze kterých žádný záznam nemáme, jsou na ose vidět jako prázdné místo.';
+
 function odkazyZdroju(ids: string[]) {
   return ids.map((id) => zdroje.get(id) ?? { id, nazev: id, url: null, typ: null });
 }
@@ -165,7 +182,7 @@ function odkazyZdroju(ids: string[]) {
             id="osa-historie"
             nadpis="Časová osa dějin města"
             udalosti={naOse}
-            popis="Období jsou vodorovné pruhy, jednotlivé události značky. Staletí, ze kterých žádný záznam nemáme, jsou na ose vidět jako prázdné místo."
+            popis={popisOsy}
             zdroje={['přehled dějin města', 'soupis historických událostí', 'jednotná časová osa města']}
             neuplnost="Na ose je jen to, co se nám o dějinách města podařilo zaznamenat. Kde je záznamů málo, nemusí to znamenat, že se nic nedělo."
           />
@@ -192,7 +209,7 @@ function odkazyZdroju(ids: string[]) {
                   {o.osobnosti.map((id, i) => (
                     <>
                       {i > 0 && ', '}
-                      {lide.has(id) ? <a href={`/lide/${id}`}>{lide.get(id)?.jmeno ?? id}</a> : <span class="mono">{id}</span>}
+                      {lide.has(id) ? <a href={`/lide/${id}`}>{lide.get(id)?.jmeno ?? id}</a> : <span>{jmenoZId(id)}</span>}
                     </>
                   ))}
                 </p>
@@ -233,7 +250,7 @@ function odkazyZdroju(ids: string[]) {
                               : u.osoby.map((id, i) => (
                                   <>
                                     {i > 0 && ', '}
-                                    {lide.has(id) ? <a href={`/lide/${id}`}>{lide.get(id)?.jmeno ?? id}</a> : id}
+                                    {lide.has(id) ? <a href={`/lide/${id}`}>{lide.get(id)?.jmeno ?? jmenoZId(id)}</a> : jmenoZId(id)}
                                   </>
                                 ))}
                           </td>
@@ -304,7 +321,7 @@ function odkazyZdroju(ids: string[]) {
             <ul class="seznam-temat">
               {propojeneOsobnosti.map((o) => (
                 <li class="seznam-temat__polozka">
-                  {o.osoba ? <a href={`/lide/${o.id}`}>{o.osoba.jmeno}</a> : <span class="mono">{o.id}</span>}
+                  {o.osoba ? <a href={`/lide/${o.id}`}>{o.osoba.jmeno}</a> : <span>{jmenoZId(o.id)}</span>}
                   <span class="seznam-temat__pocet">
                     {cislo(o.pocet)}× {sklonuj(o.pocet, 'zmínka', 'zmínky', 'zmínek')}
                   </span>
@@ -329,17 +346,35 @@ function odkazyZdroju(ids: string[]) {
         )}
         {zPrehledu.data.metodika.length > 0 && (
           <JakPocitame stavK={stavK}>
-            <p>
-              Následující popis postupu přebíráme z podkladů k dějinám města, podle kterých
-              záznamy vznikly. Letopočty ani souvislosti si nedomýšlíme.
-            </p>
             <dl class="metodika">
-              {zPrehledu.data.metodika.map((m) => (
-                <>
-                  <dt>{m.klic.replace(/_/g, ' ')}</dt>
-                  <dd>{polidstiData(m.text)}</dd>
-                </>
-              ))}
+              <dt>Co to je</dt>
+              <dd>Přehled dějin města po obdobích a k tomu seznam datovaných událostí.</dd>
+              <dt>Fakta a hodnocení</dt>
+              <dd>
+                Uvádíme jen to, co se dá doložit. Hodnocení do textů nepatří. Kde hodnotí sám zdroj,
+                píšeme „podle přehledu města“.
+              </dd>
+              <dt>Zdroje</dt>
+              <dd>Ke každému období i události je uvedený zdroj. Údaj bez zdroje nepoužíváme.</dd>
+              <dt>Nejistota</dt>
+              <dd>
+                Údaj je buď doložený (použité prameny se shodují), nebo nejistý (prameny se
+                rozcházejí). U nejistých záznamů píšeme, v čem se rozcházejí. Nejistý údaj nikdy
+                nevydáváme za doložený.
+              </dd>
+              <dt>Přesnost data</dt>
+              <dd>
+                Událost je datovaná na den, měsíc, rok nebo období. Přesnost si nedomýšlíme: z roku
+                se nikdy nestane 1. leden.
+              </dd>
+              <dt>Osobnosti</dt>
+              <dd>Odkazujeme jen na lidi, které máme v přehledu osobností.</dd>
+              <dt>Kam dějiny sahají</dt>
+              <dd>
+                Přehled končí u současnosti. Od roku 2012 sledujeme město z primárních dat
+                (usnesení, hlasování, smlouvy, zpravodaj), proto tu pro novější dobu uvádíme jen
+                zlomové události.
+              </dd>
             </dl>
           </JakPocitame>
         )}

@@ -138,6 +138,13 @@ function typVoleb(druh: string | null): { typ: TypVoleb; nazev: string } {
 
 /* ────────────────────────────  Rozbor cyklu  ───────────────────────── */
 
+/** Kandidátka s nejvíc hlasy. Pořadí ve zdroji je podle čísla listiny, ne podle výsledku. */
+export function nejviceHlasu<T extends { hlasy: number | null }>(strany: T[]): T | null {
+  let nej: T | null = null;
+  for (const s of strany) if (s.hlasy !== null && (nej === null || s.hlasy > (nej.hlasy ?? -1))) nej = s;
+  return nej;
+}
+
 function stranyCelkem(v: Zaznam): VysledekStrany[] {
   return objekty(v, 'strany')
     .map((s) => {

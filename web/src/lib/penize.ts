@@ -6,13 +6,97 @@
  * z `data/penize/smlouvy/*.json`, pokud existují. Když ne, do UI se napíše
  * „v datech není". Nic se nedohaduje.
  */
-import { klicProtistrany as klicZ, type Protistrana, type SmlouvySubjektu } from './data';
+import {
+  klicProtistrany as klicZ,
+  nactiProtistrany,
+  nactiSmlouvy,
+  type AgregaceProtistran,
+  type Nacteno,
+  type Protistrana,
+  type Smlouva,
+  type SmlouvySubjektu,
+} from './data';
 import { souvisleRoky, type RadekHeatmapy, type SerieSkladana } from './grafy';
 import { sestavRegistr, type RegistrBarev } from './barvy';
 import { rokZData } from './format';
 import { bezVerzalek } from './text';
 
 export type Smer = 'vydaj' | 'prijem';
+
+/**
+ * Název příjemce z registru smluv. Některé zápisy mají místo mezery doslovné
+ * „\\n" (zpětné lomítko a n) nebo skutečný konec řádku. Na webu to nemá být
+ * vidět, a tak se obojí nahradí mezerou už při načtení.
+ */
+export function cistyNazev(nazev: string | null | undefined): string {
+  if (!nazev) return '';
+  return nazev.replace(/\\+n/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Název příjemce tak, jak se ukazuje v nadpisech: bez verzálek a bez mezery před čárkou. */
+export const hezkyNazev = (nazev: string) => bezVerzalek(nazev).replace(/\s+,/g, ',');
+
+/** Role příjemce slovy. */
+export const roleSlovo = (smer: string) =>
+  smer === 'prijem' ? 'odběratel' : smer === 'neurcen' ? 'směr peněz neurčen' : 'dodavatel';
+
+/** Agregace protistran s uklizenými názvy. Klíč do adresy zůstává stejný jako v datech. */
+export function nactiProtistranyCiste(): Nacteno<AgregaceProtistran> {
+  const v = nactiProtistrany();
+  if (v.stav !== 'ok') return v;
+  return {
+    ...v,
+    data: {
+      ...v.data,
+      protistrany: (v.data.protistrany ?? []).map((p) => ({ ...p, nazev: cistyNazev(p.nazev) })),
+    },
+  };
+}
+
+/** Jednotlivé smlouvy s uklizenými názvy protistran. */
+export function nactiSmlouvyCiste(): Nacteno<SmlouvySubjektu[]> {
+  const v = nactiSmlouvy();
+  if (v.stav !== 'ok' || !Array.isArray(v.data)) return v;
+  return {
+    ...v,
+    data: v.data.map((soubor) => ({
+      ...soubor,
+      smlouvy: (soubor?.smlouvy ?? []).map((s) => ({ ...s, protistrana: cistyNazev(s.protistrana) || s.protistrana })),
+    })),
+  };
+}
+
+/**
+ * Směr smlouvy tak, jak ho počítá agregace: smlouva, u které zdroj směr
+ * peněz nedokládá, patří do „neurčen" a do výdajů ani příjmů nevstupuje.
+ */
+export function smerSmlouvy(s: Pick<Smlouva, 'smer'> & { smer_jistota?: string | null }): string {
+  return s.smer_jistota === 'neprukazne' ? 'neurcen' : String(s.smer ?? '');
+}
+
+/** Klíč, pod kterým se smlouvy protistrany počítají. Bez přípony `-2`, `-3` z adresy stránky. */
+export const zakladniKlic = (p: Pick<Protistrana, 'ico' | 'nazev'>) => klicZ(p.ico, p.nazev);
+
+/** Texty z dat, které se na webu nesmí ukázat v původní podobě (verzálky, odborné slovo). */
+const NAHRADY_TEXTU: [RegExp, string][] = [
+  [/Vlastnicky již NEPATŘÍ městu\./g, 'Vlastnicky už městu nepatří.'],
+  [/Vlastnicky již NEPATŘÍ městu/g, 'Vlastnicky už městu nepatří'],
+  [/\bstatutár(?![\p{L}])/gu, 'člen statutárního orgánu'],
+];
+
+export function uhladText(t: string): string {
+  return NAHRADY_TEXTU.reduce((acc, [vzor, nahrada]) => acc.replace(vzor, nahrada), t);
+}
+
+/** Projde celé schéma a uhladí v něm všechny texty. Původní objekt nechává být. */
+export function uhladSchema<T>(v: T): T {
+  if (typeof v === 'string') return uhladText(v) as unknown as T;
+  if (Array.isArray(v)) return v.map((x) => uhladSchema(x)) as unknown as T;
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, uhladSchema(x)])) as T;
+  }
+  return v;
+}
 
 export const MAX_RADKU_HEATMAPY = 40;
 
@@ -48,11 +132,11 @@ export function indexujSmlouvy(soubory: SmlouvySubjektu[]): IndexSmluv {
       const rok = rokZData(s?.datum);
       if (rok === null) continue;
       videno++;
-      const smer = String(s.smer ?? '');
+      const smer = smerSmlouvy(s);
       smery.add(smer);
       poRoce.set(klicRoku(smer, rok), (poRoce.get(klicRoku(smer, rok)) ?? 0) + 1);
       // Klíč se počítá stejně jako v agregaci, aby seděl i u smluv bez IČO.
-      const k = klicBunky(smer, klicZ(s.protistrana_ico, s.protistrana), rok);
+      const k = klicBunky(smer, klicZ(s.protistrana_ico, cistyNazev(s.protistrana)), rok);
       poProtistrane.set(k, (poProtistrane.get(k) ?? 0) + 1);
     }
   }
@@ -67,11 +151,11 @@ export function smluvZaRok(index: IndexSmluv, smer: Smer, rok: number): number |
 export function smluvProtistranyZaRok(
   index: IndexSmluv,
   smer: Smer,
-  protistrana: Pick<Protistrana, 'klic'>,
+  protistrana: Pick<Protistrana, 'ico' | 'nazev'>,
   rok: number,
 ): number | null {
   if (!index.dostupny || !index.smery.has(smer)) return null;
-  return index.poProtistrane.get(klicBunky(smer, protistrana.klic, rok)) ?? 0;
+  return index.poProtistrane.get(klicBunky(smer, zakladniKlic(protistrana), rok)) ?? 0;
 }
 
 /** Roky, které se mají objevit na ose. Chybějící rok uvnitř rozsahu = nula, ne díra. */
@@ -86,6 +170,21 @@ export function rokyZProtistran(ps: Protistrana[]): number[] {
     if (Number.isFinite(p.posledni_rok)) roky.push(p.posledni_rok);
   }
   return souvisleRoky(roky);
+}
+
+/**
+ * Roky pro jeden směr: od prvního do posledního roku, ve kterém je nějaká
+ * hodnota smluv. Roky na začátku a na konci bez jediné smlouvy se nekreslí,
+ * rok uprostřed řady bez smlouvy zůstává jako nula.
+ */
+export function rokyZNenuloveHodnoty(ps: Protistrana[]): number[] {
+  const roky = rokyZProtistran(ps);
+  const maHodnotu = (r: number) => ps.some((p) => vRoce(p, r) !== 0);
+  const od = roky.findIndex(maHodnotu);
+  if (od === -1) return roky;
+  let doo = roky.length - 1;
+  while (doo > od && !maHodnotu(roky[doo])) doo--;
+  return roky.slice(od, doo + 1);
 }
 
 export function vRoce(p: Protistrana, rok: number): number {

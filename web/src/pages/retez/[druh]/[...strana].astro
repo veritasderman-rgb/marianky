@@ -13,6 +13,7 @@ import { jsonLdDataset, popisZDat } from '../../../lib/seo';
 import {
   DRUHY,
   NADPISY,
+  NAZEV_STRANKY,
   RADKU,
   VYSVETLENI,
   adresaDruhu,
@@ -81,7 +82,7 @@ const titulek = strana === 1 ? nadpis : `${nadpis}, strana ${strana}`;
   nadpis={nadpis}
   popis={popis}
   drobecky={[
-    { nazev: 'Usnesení, smlouvy a peníze', cesta: '/retez' },
+    { nazev: NAZEV_STRANKY, cesta: '/retez' },
     { nazev: strana === 1 ? nadpis : `${nadpis}, strana ${strana}` },
   ]}
   jsonLd={jsonLdDataset({
@@ -118,7 +119,7 @@ const titulek = strana === 1 ? nadpis : `${nadpis}, strana ${strana}`;
     <p>
       Párování usnesení a smluv skládáme z nepřímých indicií a nemusí být správné. Jak jisté
       spojení je a podle čeho jsme ho vytvořili, je popsané na stránce
-      <a href="/retez#jak-pocitame"> Od usnesení ke smlouvě a k penězům</a>.
+      <a href="/retez#jak-pocitame"> {NAZEV_STRANKY}</a>.
     </p>
   </JakPocitame>
 </Zaklad>

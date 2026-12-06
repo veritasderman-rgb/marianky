@@ -9,16 +9,23 @@ import JakPocitame from '../../components/JakPocitame.astro';
 import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
 import type { Polozka } from '../../components/Dlazdice.astro';
-import { nactiProtistrany, nactiSouhrn, nactiSmlouvy, posledniKindex, spojStavy, type Protistrana, type Smlouva } from '../../lib/data';
+import { nactiSouhrn, posledniKindex, spojStavy, type Protistrana, type Smlouva } from '../../lib/data';
+import NapovedaPosunu from './_NapovedaPosunu.astro';
 import { dodavateleZOsob, nactiDodavatelePolitiky, nactiOsobyFirmy } from '../../lib/vazby';
 import { grafObjemPoLetech, grafSkladany, type BodObjemu } from '../../lib/grafy';
 import {
   celkem,
+  cistyNazev,
   indexujSmlouvy,
+  nactiProtistranyCiste,
+  nactiSmlouvyCiste,
   podleSmeru,
   RADKU_NA_STRANU,
   registrProSmer,
+  rokyZNenuloveHodnoty,
   rokyZProtistran,
+  uhladSchema,
+  uhladText,
   serieTop,
   smluvZaRok,
   urovenKindexu,
@@ -29,9 +36,9 @@ import { cislo, datum, kc, kcZkraceno, sklonuj } from '../../lib/format';
 import { jsonLdDataset, popisZDat } from '../../lib/seo';
 import { bezVerzalek } from '../../lib/text';
 
-const zProtistran = nactiProtistrany();
+const zProtistran = nactiProtistranyCiste();
 const zSouhrnu = nactiSouhrn();
-const zSmluv = nactiSmlouvy();
+const zSmluv = nactiSmlouvyCiste();
 const { poznamky } = spojStavy(zProtistran, zSmluv);
 
 const protistrany = zProtistran.data.protistrany ?? [];
@@ -39,10 +46,17 @@ const souhrn = zSouhrnu.data ?? {};
 const indexSmluv = indexujSmlouvy(zSmluv.data ?? []);
 
 const maData = protistrany.length > 0;
-const roky = maData ? rokyZProtistran(protistrany) : [];
 
 const vydaje = podleSmeru(protistrany, 'vydaj');
 const prijmy = podleSmeru(protistrany, 'prijem');
+const neurcene = protistrany.filter((p) => (p.smer as string) === 'neurcen');
+
+/* Každý směr má vlastní osu. Roky na začátku a na konci bez jediné smlouvy se
+   nekreslí, aby tabulka pod grafem nezačínala řádky samých nul. */
+const rokyVydaj = maData ? rokyZNenuloveHodnoty(vydaje) : [];
+const rokyPrijem = maData ? rokyZNenuloveHodnoty(prijmy) : [];
+const rokyDe = (smer: Smer) => (smer === 'vydaj' ? rokyVydaj : rokyPrijem);
+const roky = rokyVydaj;
 
 /* ── Dlaždice ─────────────────────────────────────────────────────────── */
 
@@ -51,6 +65,7 @@ const celkovyObjem = souhrn.celkem?.vydaj_czk ?? souhrn.celkem_czk ?? celkem(vyd
 const aktivnich = protistrany.filter((p) => p.aktivni).length;
 const dodavatelu = vydaje.length;
 const odberatelu = prijmy.length;
+const nejasnych = neurcene.length;
 const bezIca = protistrany.filter((p) => p.ico === null).length;
 const kindexZaznam = posledniKindex(souhrn);
 const kindex = urovenKindexu(kindexZaznam?.stupen ?? null);
@@ -64,14 +79,14 @@ const vadnych = souhrn.celkem?.vadnych ?? null;
 const dlazdice: Polozka[] = maData
   ? [
       {
-        popisek: 'Platby města celkem',
+        popisek: 'Hodnota smluv s dodavateli',
         hodnota: kcZkraceno(celkovyObjem, true),
-        doplnek: roky.length ? `za období ${roky[0]}–${roky[roky.length - 1]}` : undefined,
+        doplnek: roky.length ? `smlouvy podepsané v letech ${roky[0]}–${roky[roky.length - 1]}` : undefined,
       },
       {
         popisek: 'Firem a organizací',
         hodnota: cislo(protistrany.length),
-        doplnek: `${cislo(dodavatelu)} ${sklonuj(dodavatelu, 'dodavatel', 'dodavatelé', 'dodavatelů')} · ${cislo(odberatelu)} ${sklonuj(odberatelu, 'odběratel', 'odběratelé', 'odběratelů')}`,
+        doplnek: `${cislo(dodavatelu)} ${sklonuj(dodavatelu, 'dodavatel', 'dodavatelé', 'dodavatelů')} · ${cislo(odberatelu)} ${sklonuj(odberatelu, 'odběratel', 'odběratelé', 'odběratelů')}${nejasnych > 0 ? ` · ${cislo(nejasnych)} se směrem peněz neurčeným` : ''}`,
       },
       {
         popisek: 'Z toho aktivních',
@@ -91,7 +106,7 @@ const dlazdice: Polozka[] = maData
 
 function bodyObjemu(smer: Smer): BodObjemu[] {
   const mnozina = smer === 'vydaj' ? vydaje : prijmy;
-  return roky.map((rok) => ({
+  return rokyDe(smer).map((rok) => ({
     rok,
     castka: mnozina.reduce((s, p) => s + vRoce(p, rok), 0),
     smluv: smluvZaRok(indexSmluv, smer, rok),
@@ -110,8 +125,8 @@ function variantaObjem(smer: Smer, popisek: string, titulek: string): Varianta {
 
 const variantyObjem: Varianta[] = maData
   ? [
-      variantaObjem('vydaj', 'Co město zaplatilo', 'Platby města po letech'),
-      variantaObjem('prijem', 'Co město dostalo', 'Příjmy města po letech'),
+      variantaObjem('vydaj', 'Smlouvy s dodavateli', 'Hodnota smluv města s dodavateli po letech'),
+      variantaObjem('prijem', 'Smlouvy s odběrateli', 'Hodnota smluv města s odběrateli po letech'),
     ]
   : [];
 
@@ -123,11 +138,12 @@ const registrPrijem = registrProSmer(protistrany, 'prijem');
 function variantaSkladana(smer: Smer, popisek: string): Varianta {
   const mnozina = smer === 'vydaj' ? vydaje : prijmy;
   const registr = smer === 'vydaj' ? registrVydaj : registrPrijem;
-  const { serie, pocetOstatnich } = serieTop(mnozina, roky, registr);
-  const graf = grafSkladany(roky, serie, popisek);
+  const rokyVarianty = rokyDe(smer);
+  const { serie, pocetOstatnich } = serieTop(mnozina, rokyVarianty, registr);
+  const graf = grafSkladany(rokyVarianty, serie, popisek);
   if (pocetOstatnich > 0) {
     graf.poznamky.push(
-      `Šest největších firem má vlastní barvu. Zbylých ${cislo(pocetOstatnich)} jsme sloučili do „Ostatní". Jejich částky najdete v tabulce pod grafem.`,
+      `Šest největších firem má vlastní barvu. Zbylých ${cislo(pocetOstatnich)} jsme sloučili do „Ostatní“. Jejich částky najdete v tabulce pod grafem.`,
     );
   }
   return { klic: smer, popisek, graf };
@@ -155,6 +171,19 @@ const protistranyPodleIca = new Map(
   protistrany.filter((p) => p.ico).map((p) => [p.ico as string, p]),
 );
 
+/* Firmy, které městu už nepatří (třeba nemocnice), nejsou městský subjekt,
+   i když je zdroj vede jako městské. Jinak by jedna tabulka psala „organizace
+   města“ a jiná „městu už nepatří“. */
+const mimoHoldingIca = new Set<string>(
+  ((souhrn as { mimo_holding?: { ico?: string }[] }).mimo_holding ?? [])
+    .map((x) => x?.ico)
+    .filter((x): x is string => typeof x === 'string'),
+);
+const jeMestsky = (d: { ico: string | null; mestsky: boolean | null }) =>
+  d.mestsky === true && !(d.ico && mimoHoldingIca.has(d.ico));
+const jeBezpriznaku = (d: { ico: string | null }) => !!d.ico && mimoHoldingIca.has(d.ico);
+const popisRole = (r: string) => uhladText(r);
+
 const spojeniDodavatele = dodavateleVazby
   .map((d) => ({ d, p: d.ico ? (protistranyPodleIca.get(d.ico) ?? null) : null }))
   .sort(
@@ -164,11 +193,11 @@ const spojeniDodavatele = dodavateleVazby
 
 const vAgregaci = spojeniDodavatele.filter((x) => x.p !== null);
 const objemVazeb = vAgregaci.reduce((s, x) => s + (x.p?.celkem_czk ?? 0), 0);
-const mestskychVazeb = spojeniDodavatele.filter((x) => x.d.mestsky === true).length;
+const mestskychVazeb = spojeniDodavatele.filter((x) => jeMestsky(x.d)).length;
 
 /**
  * Dva pohledy: se všemi firmami a jen s těmi mimo město. Bez toho druhého by
- * součet vypadal jako „miliarda firmám politiků", zatímco většinu tvoří platby
+ * součet vypadal jako „miliarda firmám politiků“, zatímco většinu tvoří platby
  * města vlastním organizacím.
  */
 function variantaVazeb(
@@ -187,7 +216,7 @@ function variantaVazeb(
       castka: vyber.reduce((s, x) => s + (x.p ? vRoce(x.p, rok) : 0), 0),
       smluv: null,
     })),
-    `Platby po letech, ${popisek.toLowerCase()}`,
+    `Hodnota smluv po letech, ${popisek.toLowerCase()}`,
   );
   g.poznamky.push(poznamka);
   g.poznamky.push(
@@ -196,7 +225,7 @@ function variantaVazeb(
   return { klic, popisek, graf: g };
 }
 
-const mimoMesto = vAgregaci.filter((x) => x.d.mestsky !== true);
+const mimoMesto = vAgregaci.filter((x) => !jeMestsky(x.d));
 
 const variantyVazby: Varianta[] = [
   variantaVazeb(
@@ -209,7 +238,7 @@ const variantyVazby: Varianta[] = [
     'mimo',
     'Jen firmy mimo město',
     mimoMesto,
-    'Jen firmy, které nejsou organizací města. Odpovídá to otázce „kolik od města dostaly cizí firmy, ve kterých je někdo ze samosprávy uvedený".',
+    'Jen firmy, které nejsou organizací města. Odpovídá to otázce „kolik od města dostaly cizí firmy, ve kterých je někdo ze samosprávy uvedený“.',
   ),
 ].filter((v): v is Varianta => v !== null);
 
@@ -254,7 +283,7 @@ const popis = popisZDat(
 );
 
 /* Schéma k této sekci. Kompletní sada je na /diagramy. */
-const schemaHolding = nactiDiagram('holding').data;
+const schemaHolding = uhladSchema(nactiDiagram('holding').data);
 ---
 
 <Zaklad
@@ -275,7 +304,7 @@ const schemaHolding = nactiDiagram('holding').data;
   <StavDat
     stav={zProtistran.stav}
     zdroj={zProtistran.zdroj}
-    co="Přehled plateb města"
+    co="Přehled smluv města"
     prazdno={zProtistran.stav === 'ok' && protistrany.length === 0}
     modul="A3 Peníze"
     poznamky={poznamky.filter((p) => p !== zProtistran.poznamka)}
@@ -316,6 +345,7 @@ const schemaHolding = nactiDiagram('holding').data;
             Deset dodavatelů s největší hodnotou smluv za celou dobu, kterou registr pokrývá.
             Všechny najdete v <a href="/penize/seznam">úplném seznamu</a>.
           </p>
+          <NapovedaPosunu />
           <div class="tabulka-obal">
             <table>
               <thead>
@@ -344,8 +374,8 @@ const schemaHolding = nactiDiagram('holding').data;
 
         <GrafKarta
           id="objem"
-          nadpis="Platby po letech"
-          popis="Součet všech částek za rok. Rok, ve kterém město nic nezaplatilo, je v grafu jako nula. Z osy ho nevypouštíme, aby řada nevypadala kratší, než je."
+          nadpis="Hodnota smluv po letech"
+          popis="Součet hodnot smluv podepsaných v daném roce. Rok uprostřed řady, ve kterém nebyla podepsaná žádná smlouva, je v grafu jako nula. Roky na začátku a na konci bez jediné smlouvy nekreslíme."
           varianty={variantyObjem}
         />
 
@@ -415,12 +445,13 @@ const schemaHolding = nactiDiagram('holding').data;
               {variantyVazby.length > 0 && (
                 <GrafKarta
                   id="vazby-objem"
-                  nadpis="Platby firmám s vazbou na politiky"
-                  popis="Součet plateb firmám ze seznamu níže, po letech. Částky bereme z registru smluv. Propojení s politiky jen určuje, které firmy do součtu patří. Přepínačem oddělíte organizace města od firem mimo město."
+                  nadpis="Smlouvy s firmami s vazbou na politiky"
+                  popis="Součet hodnot smluv s firmami ze seznamu níže, po letech. Částky bereme z registru smluv. Propojení s politiky jen určuje, které firmy do součtu patří. Přepínačem oddělíte organizace města od firem mimo město."
                   varianty={variantyVazby}
                 />
               )}
 
+              <NapovedaPosunu />
               <div class="tabulka-obal">
                 <table>
                   <thead>
@@ -436,10 +467,12 @@ const schemaHolding = nactiDiagram('holding').data;
                   <tbody>
                     {spojeniDodavatele.map(({ d, p }) => (
                       <tr>
-                        <td>{p ? <a href={`/penize/${p.klic}`}>{bezVerzalek(p.nazev)}</a> : bezVerzalek(d.nazev)}</td>
+                        <td>{p ? <a href={`/penize/${p.klic}`}>{bezVerzalek(p.nazev)}</a> : bezVerzalek(cistyNazev(d.nazev))}</td>
                         <td class="mono">{d.ico ?? 'bez IČO'}</td>
                         <td>
-                          {d.mestsky === true
+                          {jeBezpriznaku(d)
+                            ? 'městu už nepatří'
+                            : d.mestsky === true
                             ? 'organizace města'
                             : d.mestsky === false
                               ? 'mimo město'
@@ -465,7 +498,7 @@ const schemaHolding = nactiDiagram('holding').data;
                                     (o.jmeno ?? 'neuvedeno')
                                   )}
                                   {o.role.length > 0 && (
-                                    <span class="stav-dat__zdroj"> ({o.role.join(', ')})</span>
+                                    <span class="stav-dat__zdroj"> ({o.role.map(popisRole).join(', ')})</span>
                                   )}
                                 </>
                               ))}
@@ -531,7 +564,7 @@ const schemaHolding = nactiDiagram('holding').data;
   {
     schemaHolding && (
       <section>
-        <h2>Kdo do „města" patří</h2>
+        <h2>Kdo do „města“ patří</h2>
         <p class="uvod">
           Schéma vychází ze stejných dat jako grafy výše.
           <a href="/diagramy">Všechna schémata</a>.

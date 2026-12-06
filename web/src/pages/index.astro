@@ -38,6 +38,7 @@ import { nactiSrovnaniMest, nactiVydajeStrukturu, uzavreneRoky } from '../lib/ro
 import { nactiVysvedceni } from '../lib/vysvedceni';
 import { absolutniUrl, popisZDat, type JsonLd } from '../lib/seo';
 import { bezVerzalek } from '../lib/text';
+import { celyNazev, ciziUrad, pevneMezery, protistranaJeSama } from '../lib/vydani-souhrn';
 import {
   cislo,
   datum,
@@ -58,8 +59,6 @@ const pole = (v: unknown): Zaznam[] =>
   Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Zaznam[]) : [];
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-/** Ořízne a zajistí, že věta nekončí dvěma tečkami. */
-const kratce = (s: string, max: number): string => orez(bezVerzalek(s), max).replace(/[.\s]+$/, '');
 const vnejsi = (u: string | null): boolean => Boolean(u && /^https?:/.test(u));
 
 const zVydani = nactiVydani();
@@ -97,24 +96,38 @@ const smlouvyTydne = pole(sekceVydani('penize')?.polozky)
   .sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0));
 const nejvetsiSmlouva = smlouvyTydne[0] ?? null;
 
-/* Akce: kino se vynechává (denně tři filmy by zabraly celý pruh) a stejně
-   tak celoroční nabídky, které nemají den konání. */
+/* Akce: tři nejbližší, každá v jiný den. Kino se vynechává (denně tři
+   filmy by zabraly celý pruh), stejně tak výstavy a vícedenní nabídky, které
+   nemají jeden den konání. Název jde do pruhu jen celý. Pruh se staví
+   jednou týdně, proto se berou čtyři: kdyby první mezitím proběhla, skript
+   na konci stránky ji schová a zbudou tři. */
 const zAkci = nactiJson<Zaznam>('mesto/akce.json', {});
-const akce = pole(zAkci.data.akce)
-  .map((a) => ({
-    nazev: text(a.nazev) ?? '',
-    od: text(a.datum_od) ?? '',
-    do_: text(a.datum_do) ?? '',
-    typ: text(a.typ),
-    url: text(a.url),
-  }))
-  .filter((a) => a.nazev && a.od >= dnes && a.od === a.do_ && a.typ !== 'Kino')
-  .sort((a, b) => a.od.localeCompare(b.od))
-  .slice(0, 2);
+const akce: { nazev: string; od: string; url: string | null }[] = [];
+{
+  const dny = new Set<string>();
+  const kandidati = pole(zAkci.data.akce)
+    .map((a) => ({
+      nazev: celyNazev(text(a.nazev), 60) ?? '',
+      od: text(a.datum_od) ?? '',
+      do_: text(a.datum_do) ?? '',
+      typ: text(a.typ),
+      url: text(a.url),
+    }))
+    .filter((a) => a.nazev && a.od >= dnes && a.od === a.do_ && a.typ !== 'Kino' && a.typ !== 'Výstava')
+    .sort((a, b) => a.od.localeCompare(b.od));
+  for (const a of kandidati) {
+    if (dny.has(a.od)) continue;
+    dny.add(a.od);
+    akce.push({ nazev: a.nazev, od: a.od, url: a.url });
+    if (akce.length >= 4) break;
+  }
+}
 
 /* ── Za týden: věty z dat ───────────────────────────────────────────────
-   Každá věta říká kdo, co a za kolik a končí odkazem na podklad. Největší
-   smlouva je už v pruhu, proto věta o smlouvách jmenuje druhou největší. */
+   Každá věta říká kdo, co a za kolik a končí odkazem na podklad. Pravidla:
+   věta nezačíná počtem, názvy se necitují useknuté (dlouhý název se
+   vynechá a věta se řekne bez něj) a do týdne patří jen to, co se v něm
+   stalo. Jednání rady před začátkem týdne se uvede až na konci a s datem. */
 interface Veta {
   stitek: string;
   kdy: string | null;
@@ -122,62 +135,80 @@ interface Veta {
   odkaz: { href: string; text: string } | null;
 }
 const vety: Veta[] = [];
+const tydenOd = posledni?.obdobi_od ?? null;
+const tydenDo = posledni?.obdobi_do ?? dnes;
+const vTydnu = (d: string | null | undefined): boolean =>
+  Boolean(d) && (!tydenOd || d! >= tydenOd) && d! <= tydenDo;
 
+/** Jednání rady nebo zastupitelstva: věta podle toho, jestli bylo v týdnu. */
+let vetaJednani: Veta | null = null;
 if (posledniJednani) {
   const den = posledniJednani.datum;
   const body = usneseni.filter((u) => u.datum === den && u.organ === posledniJednani.organ);
-  const sCastkou = body
-    .filter((b) => (b.castka_czk ?? 0) > 0)
-    .sort((a, b) => (b.castka_czk ?? 0) - (a.castka_czk ?? 0))[0];
   const rada = posledniJednani.organ === 'rada';
-  vety.push({
-    stitek: nazevOrganu(posledniJednani.organ),
-    kdy: null,
-    veta:
-      `${nazevOrganu(posledniJednani.organ)} ${datumVolne(den)} ${rada ? 'přijala' : 'přijalo'} ` +
-      `${cislo(body.length)} usnesení.` +
-      (sCastkou
-        ? ` Nejvyšší částka, ${kc(sCastkou.castka_czk)}, je u bodu „${kratce(sCastkou.nazev, 110)}“.`
-        : ''),
-    odkaz: { href: '/usneseni', text: 'Co schválili' },
-  });
+  const organ = nazevOrganu(posledniJednani.organ);
+  const pocet = `${cislo(body.length)} ${sklonuj(body.length, 'usnesení', 'usnesení', 'usnesení')}`;
+  if (vTydnu(den)) {
+    const bod = body.find((b) => celyNazev(b.nazev, 100));
+    vetaJednani = {
+      stitek: organ,
+      kdy: den,
+      veta:
+        `${organ} ${rada ? 'zasedala' : 'zasedalo'} ${datumVolne(den)} a ${rada ? 'přijala' : 'přijalo'} ${pocet}.` +
+        (bod ? ` Mezi nimi je bod „${celyNazev(bod.nazev, 100)}“.` : ''),
+      odkaz: { href: '/usneseni', text: 'Co schválili' },
+    };
+  } else if (tydenOd && den < tydenOd) {
+    vetaJednani = {
+      stitek: organ,
+      kdy: den,
+      veta:
+        `Z tohoto týdne zatím nemáme žádné usnesení ${rada ? 'rady' : 'zastupitelstva'}. ` +
+        `Naposledy ${rada ? 'jednala' : 'jednalo'} ${datumVolne(den)}, tedy ještě před ním, a ${rada ? 'přijala' : 'přijalo'} ${pocet}.`,
+      odkaz: { href: '/usneseni', text: 'Co schválili' },
+    };
+  }
 }
+if (vetaJednani && vTydnu(vetaJednani.kdy)) vety.push(vetaJednani);
 
-if (smlouvyTydne.length > 1) {
+if (smlouvyTydne.length > 0) {
   const soucet = smlouvyTydne.reduce((n, s) => n + (s.castka ?? 0), 0);
-  const druha = smlouvyTydne[1];
+  const bezCeny = smlouvyTydne.filter((s) => s.castka === null).length;
+  /* Největší smlouva je v pruhu nahoře. Tady se jmenuje další, a tak, aby
+     věta dávala smysl i bez pruhu. */
+  const dalsi = smlouvyTydne
+    .slice(1)
+    .find((s) => s.castka && celyNazev(s.predmet, 110) && s.protistrana && !protistranaJeSama(s.subjekt, s.protistrana));
   vety.push({
     stitek: 'Smlouvy',
     kdy: null,
     veta:
-      `Za týden přibylo v registru ${cislo(smlouvyTydne.length)} ` +
-      `${sklonuj(smlouvyTydne.length, 'smlouva', 'smlouvy', 'smluv')} města a jeho organizací za ${kcZkraceno(soucet, true)}.` +
-      (druha.castka
-        ? ` Druhá největší: ${kratce(druha.predmet, 90)}, ${kc(druha.castka)}` +
-          (druha.protistrana ? `, dodavatel ${kratce(druha.protistrana, 60)}.` : '.')
+      `Město a jeho organizace zveřejnily v registru ${cislo(smlouvyTydne.length)} ` +
+      `${sklonuj(smlouvyTydne.length, 'novou smlouvu', 'nové smlouvy', 'nových smluv')} v hodnotě ${kcZkraceno(soucet, true)}` +
+      (bezCeny > 0 ? `, u ${bezCeny === 1 ? 'jedné' : cislo(bezCeny)} cena v registru chybí.` : '.') +
+      (dalsi
+        ? ` Mezi nimi je „${celyNazev(dalsi.predmet, 110)}“ za ${kc(dalsi.castka)}, druhou stranou je ${bezVerzalek(dalsi.protistrana)}.`
         : ''),
     odkaz: { href: '/penize', text: 'Všechny smlouvy' },
   });
 }
 
-/* Hlasování jen tehdy, když je čerstvé (do měsíce před koncem týdne). */
+/* Hlasování jen tehdy, když proběhlo v tomto týdnu a není to totéž jednání. */
 {
   const posledniDen = hlasovani[0]?.datum ?? null;
-  const hranice = posledni?.obdobi_do
-    ? new Date(new Date(posledni.obdobi_do).getTime() - 31 * 864e5).toISOString().slice(0, 10)
-    : dnes;
   const stejneJednani =
     posledniJednani && hlasovani[0] && hlasovani[0].datum === posledniJednani.datum && hlasovani[0].organ === posledniJednani.organ;
-  if (posledniDen && posledniDen >= hranice && !stejneJednani) {
+  if (posledniDen && vTydnu(posledniDen) && !stejneJednani) {
     const den = hlasovani.filter((h) => h.datum === posledniDen && h.pro + h.proti + h.zdrzel > 0);
     const tesne = [...den].sort((a, b) => Math.abs(a.pro - a.proti - a.zdrzel) - Math.abs(b.pro - b.proti - b.zdrzel))[0];
     if (tesne) {
+      const nazev = celyNazev(tesne.nazev, 100);
       vety.push({
         stitek: 'Hlasování',
-        kdy: null,
+        kdy: posledniDen,
         veta:
-          `${nazevOrganu(tesne.organ)} ${datumVolne(posledniDen)} ${tesne.organ === 'rada' ? 'hlasovala' : 'hlasovalo'} ${cislo(den.length)}krát. ` +
-          `Nejtěsněji to bylo u bodu „${kratce(tesne.nazev, 100)}“: pro ${tesne.pro}, proti ${tesne.proti}, ` +
+          `Nejtěsněji ${tesne.organ === 'rada' ? 'rada' : 'zastupitelstvo'} ${datumVolne(posledniDen)} ${tesne.organ === 'rada' ? 'hlasovala' : 'hlasovalo'} ` +
+          `${nazev ? `u bodu „${nazev}“` : 'u jednoho z bodů'}: pro ${tesne.pro}, proti ${tesne.proti}, ` +
           `zdrželo se ${tesne.zdrzel} (${nazevVysledku(tesne.vysledek).toLowerCase()}).`,
         odkaz: { href: '/hlasovani', text: 'Kdo jak hlasoval' },
       });
@@ -186,18 +217,22 @@ if (smlouvyTydne.length > 1) {
 }
 
 {
+  /* Z desky se jmenuje oznámení města, ne dokument kraje nebo svazku obcí,
+     a jen takové, jehož název se vejde celý. */
   const deska = pole(sekceVydani('uredni-deska')?.polozky);
-  const prvniZaznam = deska.find((d) => text(d.nazev)) ?? null;
-  const prvni = prvniZaznam ? text(prvniZaznam.nazev) : null;
-  const urlDesky = prvniZaznam ? text(prvniZaznam.url) : null;
-  if (deska.length > 0 && prvni) {
+  const vybrany =
+    deska.find((d) => !ciziUrad(d) && text(d.kategorie) !== 'Ztráty a nálezy' && celyNazev(text(d.nazev), 90)) ?? null;
+  if (deska.length > 0) {
+    const nazev = vybrany ? celyNazev(text(vybrany.nazev), 90) : null;
+    const urlDesky = vybrany ? text(vybrany.url) : null;
+    const pocet = `${cislo(deska.length)} ${sklonuj(deska.length, 'nové oznámení', 'nová oznámení', 'nových oznámení')}`;
     vety.push({
       stitek: 'Úřední deska',
       kdy: null,
-      veta:
-        `Na úřední desce přibylo ${cislo(deska.length)} oznámení, ` +
-        `mezi nimi „${kratce(prvni, 90)}“.`,
-      odkaz: urlDesky ? { href: urlDesky, text: 'Oznámení na desce' } : null,
+      veta: nazev
+        ? `Na úřední desce nově visí mimo jiné „${nazev}“. Celkem jich za týden přibylo ${cislo(deska.length)}.`
+        : `Na úřední desce je ${pocet}.`,
+      odkaz: urlDesky ? { href: urlDesky, text: 'Oznámení na desce' } : { href: 'https://www.muml.cz/urad/uredni-deska/', text: 'Úřední deska' },
     });
   }
 }
@@ -206,39 +241,49 @@ for (const z of pole(sekceVydani('zpravodaj')?.polozky).slice(0, 1)) {
   const c = text(z.cislo);
   const nazev = text(z.nazev);
   const stran = num(z.stran);
-  const cl = pole(z.clanky).find((x) => (num(x.strana) ?? 0) > 1) ?? pole(z.clanky)[0];
-  const nadpis = cl ? text(cl.nadpis) : null;
+  const clanky = pole(z.clanky);
+  const cl =
+    clanky.find((x) => (num(x.strana) ?? 0) > 1 && celyNazev(text(x.nadpis), 90)) ??
+    clanky.find((x) => celyNazev(text(x.nadpis), 90));
+  const nadpis = cl ? celyNazev(text(cl.nadpis), 90) : null;
   if (c && nazev) {
     vety.push({
       stitek: 'Zpravodaj',
       kdy: null,
       veta:
         `Vyšel ${nazev}${stran ? ` na ${cislo(stran)} stranách` : ''}.` +
-        (nadpis ? ` Mezi články je „${kratce(nadpis, 90)}“.` : ''),
+        (nadpis ? ` Mezi články je „${nadpis}“.` : ''),
       odkaz: { href: `/zpravodaj/${c}`, text: 'Obsah čísla' },
     });
   }
 }
 
 for (const m of pole(sekceVydani('media')?.polozky).slice(0, 1)) {
-  const t = text(m.titulek);
+  const t = celyNazev(text(m.titulek), 120);
   const url = text(m.url);
-  if (t) {
+  const zdroj = text(m.zdroj);
+  if (t && vTydnu(text(m.datum) ?? tydenDo)) {
     vety.push({
       stitek: 'Psali o nás',
       kdy: text(m.datum),
-      veta: `Vyšel článek „${kratce(t, 110)}“${text(m.zdroj) ? ` (${text(m.zdroj)})` : ''}.`,
+      veta: `O městě vyšel článek „${t}“${zdroj ? ` (${zdroj})` : ''}.`,
       odkaz: url ? { href: url, text: 'Číst článek' } : null,
     });
   }
 }
 
-const vetyTydne = vety.slice(0, 5);
+if (vetaJednani && !vTydnu(vetaJednani.kdy)) vety.push(vetaJednani);
+
+const vetyTydne = vety.slice(0, 5).map((v) => ({ ...v, veta: pevneMezery(v.veta.replace(/\.\.$/, '.')) }));
+/* Mřížka bez díry: 5 položek jako 2 + 3, 4 jako 2 + 2, 3 v řadě. Šířka
+   položky je v šestinách řádku. */
+const SIRKY: Record<number, number[]> = { 1: [6], 2: [3, 3], 3: [2, 2, 2], 4: [3, 3, 3, 3], 5: [3, 3, 2, 2, 2] };
+const sirkaVety = (i: number): number => SIRKY[vetyTydne.length]?.[i] ?? 2;
 
 /* ── Zprávy ───────────────────────────────────────────────────────────── */
 const zpravy = zZprav.data;
 const hlavniZprava = zpravy[0] ?? null;
-const dalsiZpravy = zpravy.slice(1, 5);
+const dalsiZpravy = zpravy.slice(1, 7);
 
 /* ── Kam šla moje tisícovka ─────────────────────────────────────────────
    Stejný výpočet jako /tisicovka: poslední uzavřený rok srovnání měst,
@@ -253,27 +298,40 @@ const struktura =
   rokTisicovky !== null ? (uzavreneRoky(zStruktury.data.roky ?? []).find((s) => s.rok === rokTisicovky) ?? null) : null;
 const zakladna = struktura?.bez_prevodu_vlastnim_fondum.skutecnost ?? 0;
 
-/* Krátké názvy oddílů rozpočtové skladby. Plný název je v title. */
+/* Členění je stejné jako v první větě na /tisicovka: hlavní oblasti
+   (skupiny rozpočtové skladby) s úředními názvy. Pod každou oblastí stojí
+   oddíly, na které z ní šlo nejvíc, krátkými názvy. */
 const KRATKE_ODDILY: Record<string, string> = {
-  '61': 'Úřad a samospráva',
-  '22': 'Doprava',
-  '36': 'Komunální služby a rozvoj',
-  '33': 'Kultura',
-  '37': 'Životní prostředí',
-  '43': 'Sociální služby',
-  '34': 'Sport',
-  '31': 'Školy',
-  '53': 'Bezpečnost',
-  '35': 'Zdravotnictví',
+  '61': 'úřad a samospráva',
+  '63': 'finanční operace',
+  '21': 'průmysl a obchod',
+  '32': 'školy',
+  '22': 'doprava',
+  '36': 'bydlení a komunální služby',
+  '33': 'kultura',
+  '37': 'životní prostředí',
+  '43': 'sociální služby',
+  '34': 'sport',
+  '31': 'školy',
+  '53': 'bezpečnost',
+  '35': 'zdravotnictví',
 };
 const tisicovka = zakladna
-  ? (struktura?.oddily ?? [])
-      .filter((o) => o.skutecnost_bez_prevodu > 0)
-      .map((o) => ({
-        nazev: KRATKE_ODDILY[String(o.kod)] ?? (o.nazev ?? '').split(',')[0],
-        plny: o.nazev ?? '',
-        kc: (o.skutecnost_bez_prevodu / zakladna) * 1000,
-      }))
+  ? (struktura?.skupiny ?? [])
+      .filter((sk) => sk.skutecnost_bez_prevodu > 0)
+      .map((sk) => {
+        const zeSkupiny = (struktura?.oddily ?? [])
+          .filter((o) => String(o.kod)[0] === String(sk.kod) && o.skutecnost_bez_prevodu > 0)
+          .sort((a, b) => b.skutecnost_bez_prevodu - a.skutecnost_bez_prevodu)
+          .map((o) => KRATKE_ODDILY[String(o.kod)] ?? (o.nazev ?? '').split(',')[0].toLowerCase())
+          .filter((n, i, vse) => n && vse.indexOf(n) === i)
+          .slice(0, 3);
+        return {
+          nazev: sk.nazev ?? `skupina ${sk.kod}`,
+          hlavne: zeSkupiny,
+          kc: (sk.skutecnost_bez_prevodu / zakladna) * 1000,
+        };
+      })
       .sort((a, b) => b.kc - a.kc)
       .slice(0, 4)
   : [];
@@ -409,14 +467,14 @@ if (zpravy.length > 0) {
       {pristiZasedani ? (
         <li data-plati-do={pristiZasedani.datum}>
           <span class="tyden-pruh__stitek">Zastupitelstvo</span>
-          <strong>{datumVolne(pristiZasedani.datum)}{pristiZasedani.cas ? ` v ${pristiZasedani.cas}` : ''}</strong>
+          <strong>{pevneMezery(datumVolne(pristiZasedani.datum))}{pristiZasedani.cas ? ` v ${pristiZasedani.cas}` : ''}</strong>
           <span>Zasedání je veřejné, přijít může kdokoli. <a href="/hlasovani">Jak hlasovali minule</a></span>
         </li>
       ) : (
         posledniJednani && (
           <li>
             <span class="tyden-pruh__stitek">Poslední jednání</span>
-            <strong>{datumVolne(posledniJednani.datum)}</strong>
+            <strong>{pevneMezery(datumVolne(posledniJednani.datum))}</strong>
             <span>{nazevOrganu(posledniJednani.organ)}. <a href="/usneseni">Co schválili</a></span>
           </li>
         )
@@ -424,9 +482,10 @@ if (zpravy.length > 0) {
       {nejvetsiSmlouva && (
         <li>
           <span class="tyden-pruh__stitek">Největší nová smlouva</span>
-          <strong>{nejvetsiSmlouva.castka !== null ? kc(nejvetsiSmlouva.castka) : 'bez uvedené ceny'}</strong>
+          <strong>{nejvetsiSmlouva.castka !== null ? pevneMezery(kc(nejvetsiSmlouva.castka)) : 'bez uvedené ceny'}</strong>
           <span>
-            {kratce(nejvetsiSmlouva.predmet, 80)}.{' '}
+            {`${celyNazev(nejvetsiSmlouva.predmet, 110) ??
+              (nejvetsiSmlouva.subjekt ? `Smlouvu uzavírá ${nejvetsiSmlouva.subjekt}` : 'Název je v registru')}.`.replace(/\.\.$/, '.')}{' '}
             {nejvetsiSmlouva.url ? (
               <a href={nejvetsiSmlouva.url} rel="noreferrer noopener">Smlouva v registru</a>
             ) : (
@@ -438,10 +497,10 @@ if (zpravy.length > 0) {
       {akce.length > 0 && (
         <li>
           <span class="tyden-pruh__stitek">Kam vyrazit</span>
-          {akce.map((a) => (
-            <span class="tyden-pruh__akce" data-plati-do={a.od}>
-              <b>{datumKratke(a.od)}</b>{' '}
-              {a.url ? <a href={a.url} rel="noreferrer noopener">{kratce(a.nazev, 60)}</a> : kratce(a.nazev, 60)}
+          {akce.map((a, i) => (
+            <span class="tyden-pruh__akce" data-plati-do={a.od} data-akce-poradi={i} hidden={i >= 3}>
+              <b>{pevneMezery(datumKratke(a.od))}</b>{' '}
+              {a.url ? <a href={a.url} rel="noreferrer noopener">{a.nazev}</a> : a.nazev}
             </span>
           ))}
         </li>
@@ -457,16 +516,16 @@ if (zpravy.length > 0) {
           <h2 id="za-tyden-nadpis">Co se stalo za týden</h2>
           {posledni && (
             <p class="za-tyden__obdobi">
-              {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}
+              {pevneMezery(obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum))}
             </p>
           )}
         </div>
         <ol class="za-tyden__seznam">
-          {vetyTydne.map((v) => (
-            <li>
+          {vetyTydne.map((v, i) => (
+            <li style={`--sirka:${sirkaVety(i)}`}>
               <p class="za-tyden__stitek">
                 {v.stitek}
-                {v.kdy && <time datetime={v.kdy}>{datumKratke(v.kdy)}</time>}
+                {v.kdy && <time datetime={v.kdy}>{pevneMezery(datumKratke(v.kdy))}</time>}
               </p>
               <p class="za-tyden__veta">{v.veta}</p>
               {v.odkaz && (
@@ -540,18 +599,21 @@ if (zpravy.length > 0) {
           <section class="blok blok--tisicovka" aria-labelledby="tisicovka-nadpis">
             <h2 id="tisicovka-nadpis">Kam šla moje tisícovka</h2>
             <p class="blok__velke">
-              <strong>{cislo(Math.round(naObyvatele ?? 0))} Kč</strong>
+              <strong>{cislo(Math.round(naObyvatele ?? 0))}&nbsp;Kč</strong>
               <span>utratilo město v roce {rokTisicovky} na jednoho obyvatele</span>
             </p>
-            <p class="blok__mezititulek">Z každé tisícovky výdajů šlo na</p>
+            <p class="blok__mezititulek">Z každé tisícovky výdajů šlo na oblast</p>
             <ul class="tisicovka">
               {tisicovka.map((t) => (
-                <li title={t.plny}>
-                  <span class="tisicovka__nazev">{t.nazev}</span>
+                <li>
+                  <span class="tisicovka__nazev">
+                    {t.nazev}
+                    {t.hlavne.length > 0 && <small>hlavně {t.hlavne.join(', ')}</small>}
+                  </span>
                   <span class="tisicovka__pruh" aria-hidden="true">
                     <span style={`width:${Math.min(100, (t.kc / tisicovka[0].kc) * 100).toFixed(1)}%`} />
                   </span>
-                  <b>{cislo(Math.round(t.kc))} Kč</b>
+                  <b>{cislo(Math.round(t.kc))}&nbsp;Kč</b>
                 </li>
               ))}
             </ul>
@@ -564,6 +626,9 @@ if (zpravy.length > 0) {
         {maSliby && (
           <section class="blok blok--sliby" aria-labelledby="sliby-nadpis">
             <h2 id="sliby-nadpis">Jak koalice plní sliby</h2>
+            {audit.hodnoceno_k && (
+              <p class="blok__stav">Stav k {pevneMezery(datum(audit.hodnoceno_k))}</p>
+            )}
             <p class="blok__velke">
               <strong>{cislo(plneni.find((p) => p.klic === 'splneno')?.pocet ?? 0)} z {cislo(sz.projektu)}</strong>
               <span>projektů koalice {audit.volebni_obdobi} je podle našeho hodnocení splněno</span>
@@ -582,10 +647,11 @@ if (zpravy.length > 0) {
               ))}
             </ul>
             <p class="blok__vyhrada">
-              Projekty z městského portálu jsme porovnali se smlouvami, zakázkami a dotacemi
-              {audit.hodnoceno_k ? ` k ${datum(audit.hodnoceno_k)}` : ''}. Známka je naše hodnocení.
+              {`Hodnotíme ${cislo(sz.projektu)} ${sklonuj(sz.projektu, 'projekt', 'projekty', 'projektů')}, které koalice vede na městském portálu. ` +
+                `Porovnali jsme je se smlouvami, zakázkami a dotacemi. Známka je naše hodnocení.`}
               {sz.slibu > 0 &&
-                ` U ${cislo(sz.slibu_nedohledanych)} z ${cislo(sz.slibu)} slibů programového prohlášení jsme veřejný doklad nenašli.`}
+                ` Programové prohlášení je jiný seznam: má ${cislo(sz.slibu)} ${sklonuj(sz.slibu, 'slib', 'sliby', 'slibů')}. ` +
+                  `U ${cislo(sz.slibu_nedohledanych)} z nich jsme veřejný doklad nenašli.`}
             </p>
             <a class="blok__tlacitko" href="/vysvedceni">Projít vysvědčení</a>
           </section>
@@ -656,11 +722,10 @@ if (zpravy.length > 0) {
       <>
         <span class={`stav-znacka stav-znacka--${behSouhrn.selhalo > 0 ? 'vazne' : 'dobre'}`}>
           <span class="stav-znacka__tecka" aria-hidden="true" />
-          <span>Data jsme naposledy stahovali {datum(beh.datum)}</span>
+          <span>{`Data jsme naposledy stahovali ${pevneMezery(datum(beh.datum))}${behSouhrn.selhalo > 0 ? '.' : ' a všechno proběhlo v pořádku.'}`}</span>
         </span>
-        {behSouhrn.selhalo > 0
-          ? `. ${cislo(behSouhrn.selhalo)} z ${cislo(behSouhrn.kroku)} částí se stáhnout nepovedlo, u nich ukazujeme starší data.`
-          : ' a všechno proběhlo v pořádku.'}
+        {behSouhrn.selhalo > 0 &&
+          ` Nepodařilo se stáhnout ${cislo(behSouhrn.selhalo)} z ${cislo(behSouhrn.kroku)} částí, u ${behSouhrn.selhalo === 1 ? 'ní' : 'nich'} ukazujeme starší data.`}
       </>
     ) : (
       <>Nevíme, kdy se data naposledy stahovala.</>
@@ -689,14 +754,24 @@ if (zpravy.length > 0) {
     font-size: 0.78rem;
     color: var(--ink-soft);
   }
+  /* Na šířku je řádek rozdělený na šestiny a každá věta ví, kolik jich
+     zabere (--sirka): pět vět se tak složí 2 + 3, čtyři 2 + 2, bez díry. */
   .za-tyden__seznam {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0 2.25rem;
     counter-reset: veta;
+  }
+  @media (min-width: 60rem) {
+    .za-tyden__seznam {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .za-tyden__seznam li {
+      grid-column: span var(--sirka, 2);
+    }
   }
   .za-tyden__seznam li {
     counter-increment: veta;
@@ -757,6 +832,45 @@ if (zpravy.length > 0) {
     color: var(--ink-soft);
   }
 
+  /* ── Úvodní fotka nižší: první věc týdne má být vidět bez posouvání.
+     Výchozí styl hero je společný (global.css), tady se jen zmenšuje. ── */
+  :global(.uvod-hero .fotka--hero img) {
+    max-height: 19rem;
+    min-height: 9rem;
+  }
+  @media (max-width: 40rem) {
+    :global(.uvod-hero .fotka--hero img) {
+      max-height: 10rem;
+      min-height: 0;
+    }
+    :global(.uvod-hero .uvod-hero__panel) {
+      padding-top: 0.8rem;
+      padding-bottom: 0.6rem;
+    }
+  }
+
+  /* ── Zprávy z radnice: sloupec vpravo sahá stejně daleko jako hlavní
+     zpráva. Fotka je nižší a odkazy jsou dole ve sloupci. ── */
+  .titulka__mriz {
+    align-items: stretch;
+  }
+  .titulka__hlavni :global(.fotka--hlavni img) {
+    aspect-ratio: 3 / 2;
+  }
+  .titulka__dalsi {
+    display: flex;
+    flex-direction: column;
+  }
+  .titulka__dalsi .titulka__odkazy {
+    margin-top: auto;
+    padding-top: 0.9rem;
+  }
+  @media (max-width: 40rem) {
+    .titulka__radky li:nth-child(n + 5) {
+      display: none;
+    }
+  }
+
   /* ── Dva velké bloky ── */
   .dva-bloky {
     display: grid;
@@ -780,6 +894,12 @@ if (zpravy.length > 0) {
   }
   .blok__velke {
     margin: 0 0 1rem;
+  }
+  .blok__stav {
+    margin: -0.4rem 0 0.8rem;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-soft);
   }
   .blok__velke strong {
     display: block;
@@ -811,16 +931,17 @@ if (zpravy.length > 0) {
   }
   .tisicovka li {
     display: grid;
-    grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+    grid-template-columns: minmax(8rem, 15rem) 1fr auto;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.35rem 0;
+    padding: 0.4rem 0;
     font-size: 0.95rem;
+    line-height: 1.3;
   }
-  .tisicovka__nazev {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .tisicovka__nazev small {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
   }
   .tisicovka__pruh {
     height: 0.7rem;
@@ -962,6 +1083,13 @@ if (zpravy.length > 0) {
     var dnes = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     document.querySelectorAll('[data-plati-do]').forEach(function (el) {
       if (el.getAttribute('data-plati-do') < dnes) el.hidden = true;
+    });
+    /* Z akcí zůstanou nejvýš tři nejbližší. */
+    var vidno = 0;
+    document.querySelectorAll('[data-akce-poradi]').forEach(function (el) {
+      if (el.getAttribute('data-plati-do') < dnes) return;
+      vidno += 1;
+      el.hidden = vidno > 3;
     });
   })();
 </script>

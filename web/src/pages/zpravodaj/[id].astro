@@ -8,7 +8,7 @@ import { jmenaLidiSeStrankou } from '../../lib/lide_stranky';
 import Odpoved from '../../components/Odpoved.astro';
 import { cislo, orez, sklonuj } from '../../lib/format';
 import { absolutniUrl, popisZDat } from '../../lib/seo';
-import { hlavniTitulky, jeTitulka, oznaceniCisla, rozsahCisla, rubrikaClanku, spojTitulky } from '../../lib/zpravodaj';
+import { hlavniTitulky, jeTitulka, stavArchivu, oznaceniCisla, rozsahCisla, rubrikaClanku, spojTitulky } from '../../lib/zpravodaj';
 
 export async function getStaticPaths() {
   const { data: cisla } = nactiCisla();
@@ -42,8 +42,9 @@ const oznaceni = oznaceniCisla(c);
 const hlavni = hlavniTitulky(clanky);
 const rozsah = rozsahCisla(c, serazene.length);
 const veta =
-  `Číslo ${oznaceni} má ${rozsah || 'zatím nerozebrané články'}.` +
-  (hlavni.length > 0 ? ` Mezi hlavními jsou ${spojTitulky(hlavni.map((t) => `„${t}“`))}.` : '');
+  hlavni.length > 0
+    ? `V čísle ${oznaceni} najdete mimo jiné články ${spojTitulky(hlavni.map((t) => `„${t}“`))}. ${rozsah ? `Číslo má ${rozsah}.` : ''}`.trim()
+    : `Číslo ${oznaceni} má ${rozsah || 'zatím nerozebrané články'}.`;
 const popis = popisZDat(
   `Městský zpravodaj Mariánské Lázně ${oznaceni}: ${rozsah ? `${rozsah}. ` : ''}` +
     (hlavni.length > 0 ? `Hlavní titulky: ${hlavni.join('; ')}.` : 'Odkaz na originální PDF.'),
@@ -75,7 +76,7 @@ const jsonLd = {
   drobecky={[{ nazev: 'Zpravodaj', cesta: '/zpravodaj' }, { nazev: c.nazev }]}
   jsonLd={jsonLd}
 >
-  <Odpoved veta={veta} />
+  <Odpoved veta={veta} stavK={stavArchivu()} />
 
   <p class="uvod">
     {c.stran ? `${cislo(c.stran)} ${sklonuj(c.stran, 'strana', 'strany', 'stran')}` : ''}

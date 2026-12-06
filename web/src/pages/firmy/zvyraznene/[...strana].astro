@@ -1,0 +1,85 @@
+---
+/**
+ * Úplný seznam firem s doloženým vztahem k městu, po stránkách.
+ *
+ * Přehled /firmy ukazuje jen prvních několik desítek, aby stránka zůstala
+ * lehká. Tady jsou všechny, řazené stejně. `/firmy/zvyraznene` je první
+ * stránka, další jsou `/firmy/zvyraznene/2` a dál.
+ */
+import Zaklad from '../../../layouts/Zaklad.astro';
+import StavDat from '../../../components/StavDat.astro';
+import Odpoved from '../../../components/Odpoved.astro';
+import TabulkaDulezitych from '../_TabulkaDulezitych.astro';
+import { jednou } from '../../../lib/cache';
+import { nactiDulezite, nactiMestoAFirmy, seradDulezite, ZVYRAZNENYCH_NA_STRANU } from '../../../lib/firmy';
+import { cislo, kc } from '../../../lib/format';
+import { popisZDat } from '../../../lib/seo';
+
+export async function getStaticPaths() {
+  const zDulezitych = jednou('firmy-dulezite', () => nactiDulezite(kc, cislo));
+  const serazene = seradDulezite(zDulezitych.data.firmy ?? []);
+  const stran = Math.max(1, Math.ceil(serazene.length / ZVYRAZNENYCH_NA_STRANU));
+  return Array.from({ length: stran }, (_, i) => ({
+    params: { strana: i === 0 ? undefined : String(i + 1) },
+    props: {
+      cisloStrany: i + 1,
+      stran,
+      celkem: serazene.length,
+      firmy: serazene.slice(i * ZVYRAZNENYCH_NA_STRANU, (i + 1) * ZVYRAZNENYCH_NA_STRANU),
+    },
+  }));
+}
+
+const { cisloStrany, stran, celkem, firmy } = Astro.props;
+const zMesta = jednou('firmy-mesto', nactiMestoAFirmy);
+const stavK = zMesta.data.generovano;
+
+const od = (cisloStrany - 1) * ZVYRAZNENYCH_NA_STRANU + 1;
+const po = od + firmy.length - 1;
+const adresa = (n: number) => (n === 1 ? '/firmy/zvyraznene' : `/firmy/zvyraznene/${n}`);
+
+const veta = `Firem s doloženým vztahem k městu je ${cislo(celkem)}. Na téhle stránce jsou místa ${cislo(od)} až ${cislo(po)}, řazená podle hodnoty smluv s městem.`;
+const popis = popisZDat(`Úplný seznam firem s doloženým vztahem k městu Mariánské Lázně, strana ${cisloStrany} z ${stran}. ${veta}`);
+---
+
+<Zaklad
+  titulek={cisloStrany === 1 ? 'Všechny zvýrazněné firmy ve městě' : `Všechny zvýrazněné firmy ve městě, strana ${cisloStrany}`}
+  aktivni="firmy"
+  nadpis="Všechny zvýrazněné firmy ve městě"
+  popis={popis}
+  drobecky={[
+    { nazev: 'Firmy', cesta: '/firmy' },
+    { nazev: cisloStrany === 1 ? 'Všechny zvýrazněné firmy' : `Všechny zvýrazněné firmy, strana ${cisloStrany}` },
+  ]}
+>
+  <StavDat stav={zMesta.stav} zdroj={zMesta.zdroj} co="Firmy se vztahem k městu" modul="firmy z ARES" />
+
+  <Odpoved veta={veta} stavK={stavK} zdroj="registr smluv a rejstřík ARES" />
+
+  <p>
+    Hodnota smluv je částka podle registru smluv, ne zaplacené peníze. U každé firmy píšeme, podle čeho
+    jsme ji vybrali. Souhrn je na stránce <a href="/firmy#vybrane">Firmy ve městě</a>.
+  </p>
+
+  <TabulkaDulezitych firmy={firmy} />
+
+  <nav class="strankovani" aria-label="Strany seznamu">
+    {cisloStrany > 1 && <a href={adresa(cisloStrany - 1)} rel="prev">← Předchozí strana</a>}
+    <span>Strana {cisloStrany} z {stran}</span>
+    {cisloStrany < stran && <a href={adresa(cisloStrany + 1)} rel="next">Další strana →</a>}
+  </nav>
+  <p><a href="/firmy">← Zpět na přehled firem</a></p>
+</Zaklad>
+
+<style>
+  .strankovani {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    margin: 1.25rem 0;
+  }
+  .strankovani span {
+    color: var(--ink-soft);
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+/**
+ * Tabulka zvýrazněných firem: firma, IČO, podle čeho je vybraná, hodnota smluv
+ * s městem a komu patří. Sdílí ji přehled /firmy a stránky úplného seznamu.
+ */
+import { bezVerzalek } from '../../lib/text';
+import { kc } from '../../lib/format';
+import type { DuleziaFirma } from '../../lib/firmy';
+import NapovedaPosunu from '../penize/_NapovedaPosunu.astro';
+
+interface Props {
+  firmy: DuleziaFirma[];
+}
+const { firmy } = Astro.props;
+---
+
+<NapovedaPosunu />
+<div class="tabulka-obal">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Firma</th>
+        <th scope="col">IČO</th>
+        <th scope="col">Podle čeho je vybraná</th>
+        <th scope="col" class="cislo">Hodnota smluv s městem</th>
+        <th scope="col">Komu patří</th>
+      </tr>
+    </thead>
+    <tbody>
+      {firmy.map((f) => (
+        <tr>
+          <td>
+            <a href={`/firmy/${f.klic}`}>{bezVerzalek(f.nazev)}</a>
+          </td>
+          <td class="mono">{f.ico ?? 'bez IČO'}</td>
+          <td>
+            <ul class="duvody">
+              {f.kriteria.map((k) => (
+                <li>
+                  <span class="duvod__nazev">{k.nazev}</span>
+                  {k.detail && <span class="duvod__detail">: {k.detail}</span>}
+                </li>
+              ))}
+            </ul>
+          </td>
+          <td class="cislo">{f.odMesta === null ? '—' : kc(f.odMesta)}</td>
+          <td>
+            {f.mestskyHolding ? 'organizace města' : f.odMesta !== null ? 'mimo město' : '—'}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
