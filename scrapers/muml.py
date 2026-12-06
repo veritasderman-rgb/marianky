@@ -286,7 +286,19 @@ USKUPENI_NAZVY = {
 }
 
 
-def _uskupeni(raw: str) -> str:
+# U těchhle zastupitelů web města uskupení neuvádí (prosinec 2026). Doplněno
+# ručně podle správce přehledu; `uskupeni_zdroj` zůstává prázdné, aby bylo
+# vidět, že údaj nepochází z webu města. Až ho web doplní, má přednost on.
+USKUPENI_DOPLNENA = {
+    "cerny-vladimir": "ANO 2011",
+    "hamar-jan": "ANO 2011",
+    "rakos-tomas": "STAN",
+}
+
+
+def _uskupeni(raw: str, osoba: str | None = None) -> str:
+    if not raw and osoba in USKUPENI_DOPLNENA:
+        return USKUPENI_DOPLNENA[osoba]
     return USKUPENI_NAZVY.get(core.slug(raw).replace("-", " "), raw)
 
 
@@ -969,7 +981,7 @@ def zastupitele() -> dict:
         out.append({
             "id": o["id"],
             "jmeno": o["jmeno"],
-            "uskupeni": _uskupeni(o["uskupeni_zdroj"] or ""),
+            "uskupeni": _uskupeni(o["uskupeni_zdroj"] or "", o["id"]),
             "uskupeni_zdroj": o["uskupeni_zdroj"],
             "funkce": o["funkce"],
             "funkce_historie": hist,
@@ -1041,7 +1053,7 @@ def rada() -> dict:
         "id": o["id"],
         "jmeno": o["jmeno"],
         "funkce": o["funkce"],
-        "uskupeni": _uskupeni(o["uskupeni_zdroj"] or ""),
+        "uskupeni": _uskupeni(o["uskupeni_zdroj"] or "", o["id"]),
         "uskupeni_zdroj": o["uskupeni_zdroj"],
         "url": o["url"],
     } for o in osoby]
