@@ -72,6 +72,7 @@ Pro občana, který se zajímá o dění ve městě, ale nemá čas si sám proc
 |---|---|
 | [`docs/PROVOZ.md`](docs/PROVOZ.md) | **Začni tady.** Co spustit, co dělat při selhání, na co si dát pozor v datech |
 | [`ZADANI.md`](ZADANI.md) | Funkční zadání |
+| [`docs/ZPRAVY.md`](docs/ZPRAVY.md) | Zprávy z dat: jak je model píše, co je hlídá, denní vydávání, napojení Facebooku a newsletteru (Brevo) |
 | [`docs/PLAN.md`](docs/PLAN.md) | Kontrakt datových formátů |
 | [`docs/datove-zdroje.md`](docs/datove-zdroje.md) | Inventář zdrojů — co funguje, co ne a proč |
 | [`web/DESIGN.md`](web/DESIGN.md) | Vzhled a pravidla grafů |

@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { SEKCE_HLEDAT, SEKCE_UVOD, SKUPINY, skupinaSekce } from '../lib/sekce';
+import { SEKCE_HLEDAT, SEKCE_UVOD, SEKCE_ZPRAVY, SKUPINY, skupinaSekce } from '../lib/sekce';
 import { kresliZnak, nactiZnaky } from '../lib/znaky';
 import Znacka from '../components/Znacka.astro';
 import Analytics from '@vercel/analytics/astro';
@@ -20,9 +20,28 @@ export interface Props {
   bezNadpisu?: boolean;
   /** Nekreslit znak sekce u nadpisu (úvodní stránka má celý rozcestník). */
   bezZnaku?: boolean;
+  /** Druh obsahu pro náhled při sdílení. Výchozí je `website`, zprávy jsou `article`. */
+  ogTyp?: 'website' | 'article';
+  /** Kdy článek vyšel (ISO) — jde do `article:published_time`. Jen u `article`. */
+  publikovano?: string;
+  /** Kanály RSS, které stránka nabízí čtečkám. */
+  rss?: { titulek: string; cesta: string }[];
+  /** Obrázek pro náhled při sdílení (cesta v `public/`). Výchozí je společný. */
+  ogObrazek?: string;
 }
 
-const { titulek, uvod, aktivni, nadpis, bezNadpisu = false, bezZnaku = false } = Astro.props;
+const {
+  titulek,
+  uvod,
+  aktivni,
+  nadpis,
+  bezNadpisu = false,
+  bezZnaku = false,
+  ogTyp = 'website',
+  publikovano,
+  rss = [],
+  ogObrazek = '/og-obrazek.png',
+} = Astro.props;
 
 /* Popis pro vyhledávače a náhledy při sdílení. Bere se úvodní odstavec
    stránky — je psaný pro čtenáře, takže funguje i tady. Když stránka úvod
@@ -39,6 +58,13 @@ const NAZEV_WEBU = 'Naše Mariánky v přehledech';
 const ogNadpis = nadpis ?? titulek;
 const ogTitulek = ogNadpis === NAZEV_WEBU ? ogNadpis : `${ogNadpis} — ${NAZEV_WEBU}`;
 
+/* Absolutní adresa stránky a obrázku. Facebook ani čtečky relativní adresy
+   nevezmou; `site` v astro.config.mjs je proto potřeba. Lomítko na konci se
+   zahazuje, aby `/zpravy` a `/zpravy/` nebyly dvě různé adresy. */
+const cestaStranky = Astro.url.pathname.replace(/(.)\/+$/, '$1');
+const ogUrl = new URL(cestaStranky, Astro.site).href;
+const ogObrazekUrl = new URL(ogObrazek, Astro.site).href;
+
 /* ── Navigace ─────────────────────────────────────────────────────────────
    Odkazy jsou seskupené podle toho, čeho se týkají — čtrnáct rovnocenných
    položek v jedné řadě se nedalo přečíst. Popisky mluví o obsahu, ne
@@ -50,6 +76,7 @@ const ogTitulek = ogNadpis === NAZEV_WEBU ? ogNadpis : `${ogNadpis} — ${NAZEV_
 
 const skupinyNavigace = SKUPINY;
 const odkazUvod = SEKCE_UVOD;
+const odkazZpravy = SEKCE_ZPRAVY;
 const odkazHledat = SEKCE_HLEDAT;
 
 /** Ve které skupině leží právě otevřená stránka — ta se označí. */
@@ -80,10 +107,20 @@ const svgZnaku =
     <meta property="og:site_name" content="Naše Mariánky v přehledech" />
     <meta property="og:title" content={ogTitulek} />
     <meta property="og:description" content={popisStranky} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogTyp} />
+    <meta property="og:url" content={ogUrl} />
     <meta property="og:locale" content="cs_CZ" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogObrazekUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Naše Mariánky v přehledech — veřejný přehled dění v Mariánských Lázních" />
+    {ogTyp === 'article' && publikovano && <meta property="article:published_time" content={publikovano} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitulek} />
+    <meta name="twitter:description" content={popisStranky} />
+    <meta name="twitter:image" content={ogObrazekUrl} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {rss.map((r) => <link rel="alternate" type="application/rss+xml" title={r.titulek} href={new URL(r.cesta, Astro.site).href} />)}
 
     <!-- Google Fonts — stejný stack jako lepsiml.cz (Bebas Neue, Inter,
          JetBrains Mono), aby oba weby mluvily jednou vizuální řečí. -->
@@ -145,6 +182,14 @@ const svgZnaku =
             aria-current={aktivni === odkazUvod.klic ? 'page' : undefined}
           >
             {odkazUvod.nazev}
+          </a>
+
+          <a
+            class="navigace__odkaz"
+            href={odkazZpravy.cesta}
+            aria-current={aktivni === odkazZpravy.klic ? 'page' : undefined}
+          >
+            {odkazZpravy.nazev}
           </a>
 
           {
@@ -226,6 +271,7 @@ const svgZnaku =
           <div>
             <strong>Týdenní přehled</strong>
             <a href="/">Poslední vydání</a>
+            <a href={odkazZpravy.cesta}>{odkazZpravy.nazev}</a>
           </div>
           {
             skupinyNavigace.map((s) => (

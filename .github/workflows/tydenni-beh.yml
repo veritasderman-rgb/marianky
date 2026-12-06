@@ -71,6 +71,9 @@ jobs:
       - name: Týdenní běh
         env:
           HLIDAC_TOKEN: ${{ secrets.HLIDAC_TOKEN }}
+          # Zprávy z dat píše model. Bez klíče se krok `pipeline.zpravy`
+          # přeskočí a zbytek běhu tím netrpí.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ "${{ inputs.bez_sberu }}" = "true" ]; then
             python3 run_tyden.py --bez-sberu

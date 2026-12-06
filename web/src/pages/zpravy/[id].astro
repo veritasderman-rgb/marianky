@@ -1,0 +1,135 @@
+---
+import Zaklad from '../../layouts/Zaklad.astro';
+import { nactiCiselnikTagu, type Tag } from '../../lib/data';
+import { mapaTagu } from '../../lib/prehledy';
+import { bezpecnyOdkaz, datumVydani, nactiZpravy, type Zprava } from '../../lib/zpravy';
+
+export async function getStaticPaths() {
+  return nactiZpravy().data.map((z) => ({ params: { id: z.id }, props: { zprava: z } }));
+}
+
+interface Props {
+  zprava: Zprava;
+}
+
+const { zprava: z } = Astro.props as Props;
+const ciselnik = mapaTagu(nactiCiselnikTagu().data?.tagy ?? []);
+const temata = z.temata.map((t) => ciselnik.get(t)).filter((t): t is Tag => Boolean(t));
+
+const DRUHY: Record<string, string> = {
+  smlouva: 'Ze smlouvy',
+  zpravodaj: 'Ze zpravodaje',
+  usneseni: 'Z usnesení',
+  archiv: 'Z archivu',
+};
+
+/* Zdroj bez názvu se jmenuje svou adresou — odkaz bez textu by čtečka přečetla
+   jako „odkaz" a nikdo by nevěděl, kam vede. */
+function jmenoZdroje(nazev: string, url: string): string {
+  if (nazev) return nazev;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+---
+
+<Zaklad
+  titulek={z.titulek}
+  aktivni="zpravy"
+  bezZnaku
+  nadpis={z.titulek}
+  uvod={z.perex || undefined}
+  ogTyp="article"
+  publikovano={z.vydano}
+  rss={[{ titulek: 'Zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' }]}
+>
+  <article class="zprava">
+    <p class="zprava__hlava">
+      <time datetime={z.vydano}>{datumVydani(z)}</time>
+      {DRUHY[z.typ] && <span>{DRUHY[z.typ]}</span>}
+    </p>
+
+    <p class="zprava__puvod">
+      <strong>Sestavil jazykový model</strong> z veřejných zdrojů uvedených níže; čísla jsou
+      porovnaná s daty ve zdroji. <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
+    </p>
+
+    {
+      z.fakta.length > 0 && (
+        <aside class="karta zprava__fakta" aria-labelledby="zprava-fakta-nadpis">
+          <h2 id="zprava-fakta-nadpis" class="zprava__fakta-nadpis">Hlavní údaje</h2>
+          <dl class="zprava__fakta-seznam">
+            {z.fakta.map((f) => {
+              const odkaz = bezpecnyOdkaz(f.url);
+              return (
+                <div class="zprava__fakt">
+                  <dt>{f.popis}</dt>
+                  <dd>
+                    {odkaz ? (
+                      <a href={odkaz.href} rel={odkaz.vnejsi ? 'noreferrer noopener' : undefined}>{f.hodnota}</a>
+                    ) : (
+                      f.hodnota
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </aside>
+      )
+    }
+
+    <div class="zprava__text">
+      {
+        z.odstavce.map((o) => (
+          <>
+            {o.mezititulek && <h2>{o.mezititulek}</h2>}
+            <p>{o.text}</p>
+          </>
+        ))
+      }
+    </div>
+
+    {
+      z.zdroje.length > 0 && (
+        <section class="zprava__zdroje">
+          <h2>Zdroje</h2>
+          <ul>
+            {z.zdroje.map((zd) => {
+              const odkaz = bezpecnyOdkaz(zd.url);
+              return (
+                <li>
+                  {odkaz ? (
+                    <a href={odkaz.href} rel={odkaz.vnejsi ? 'noreferrer noopener' : undefined}>
+                      {jmenoZdroje(zd.nazev, zd.url)}
+                    </a>
+                  ) : (
+                    jmenoZdroje(zd.nazev, zd.url)
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      temata.length > 0 && (
+        <div class="zprava__temata">
+          <span class="znacky">
+            {temata.map((t) => (
+              <a class="znacka" href={`/zpravy/tema/${t.id}`} data-pagefind-filter={`téma:${t.nazev}`}>
+                {t.nazev}
+              </a>
+            ))}
+          </span>
+        </div>
+      )
+    }
+  </article>
+
+  <p><a href="/zpravy">← Všechny zprávy</a></p>
+</Zaklad>

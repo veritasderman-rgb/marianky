@@ -43,7 +43,9 @@ import json
 import math
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -418,6 +420,50 @@ def znak_informace() -> dict:
               + (f" Rejstřík úřadu jich vede {_mezerou(v_rejstriku)}."
                  if v_rejstriku else "")),
         zdroj="data/informace106/prehled.json",
+    )
+
+
+def znak_zpravy() -> dict:
+    """Zprávy — kolik jich vyšlo v kterém měsíci.
+
+    Počítají se jen zprávy z rejstříku vydaných (`zpravy/vydano.json`), u kterých
+    existuje i soubor článku — tedy přesně ty, které web ukáže. Článek, který
+    je vygenerovaný a čeká na svůj den, se nepočítá. Měsíc se určuje v pražském
+    čase, stejně jako datum na webu (web/src/lib/zpravy.ts).
+
+    Měsíční sloupce, ne denní: vychází jedna zpráva denně, takže denní řada by
+    byla samé jedničky a znak by kreslil konstantu.
+    """
+    rejstrik = nacti("zpravy/vydano.json")
+    if not rejstrik:
+        return _chybi("zpravy", "data/zpravy/vydano.json", "Zatím nevyšla žádná zpráva.")
+
+    praha = ZoneInfo("Europe/Prague")
+    poc: Counter[str] = Counter()
+    videno: set[str] = set()
+    for z in rejstrik.get("vydano") or []:
+        id_ = str((z or {}).get("id") or "")
+        if not id_ or id_ in videno or not (DATA / "zpravy" / "clanky" / f"{id_}.json").exists():
+            continue
+        videno.add(id_)
+        try:
+            kdy = datetime.fromisoformat(str(z.get("vydano")))
+        except ValueError:
+            continue
+        if kdy.tzinfo is None:
+            kdy = kdy.replace(tzinfo=ZoneInfo("UTC"))
+        poc[kdy.astimezone(praha).strftime("%Y-%m")] += 1
+    if not poc:
+        return _chybi("zpravy", "data/zpravy/vydano.json", "Zatím nevyšla žádná zpráva.")
+
+    celkem = sum(poc.values())
+    return _sloupce_z_let(
+        poc,
+        hodnota=_mezerou(celkem),
+        jednotka="vydaných zpráv",
+        veta="Sloupec je jeden měsíc; vychází jedna zpráva denně.",
+        zdroj="data/zpravy/vydano.json",
+        pocet=celkem,
     )
 
 
@@ -962,6 +1008,7 @@ def main() -> None:
     znaky: dict[str, dict] = {}
     stavitele = [
         ("vydani", znak_vydani),
+        ("zpravy", znak_zpravy),
         ("usneseni", znak_usneseni),
         ("hlasovani", znak_hlasovani),
         ("slibnik", znak_slibnik),

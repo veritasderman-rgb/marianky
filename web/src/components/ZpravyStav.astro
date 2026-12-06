@@ -1,0 +1,44 @@
+---
+/**
+ * Hláška o stavu zpráv.
+ *
+ * Tři situace, které nesmějí vypadat stejně:
+ *   – rejstřík vydaných zpráv ještě neexistuje (první běh se nekonal),
+ *   – rejstřík existuje a je prázdný (nic zatím nevyšlo),
+ *   – něco se nepodařilo přečíst (porucha).
+ * První dvě znamenají totéž pro čtenáře — zatím nic nevyšlo — a říkají to
+ * na rovinu. Třetí je porucha a je to na ní vidět.
+ */
+import StavDat from './StavDat.astro';
+import type { ZpravyNactene } from '../lib/zpravy';
+
+export interface Props {
+  nactene: ZpravyNactene;
+}
+
+const { nactene } = Astro.props;
+const zadna = nactene.stav !== 'chyba' && nactene.data.length === 0 && nactene.nenactene.length === 0;
+---
+
+{
+  nactene.stav === 'chyba' ? (
+    <StavDat stav="chyba" zdroj={nactene.zdroj} co="Zprávy" modul="vydané zprávy" poznamky={nactene.poznamka ? [nactene.poznamka] : []} />
+  ) : zadna ? (
+    <div class={`stav-dat stav-dat--${nactene.stav === 'chybi' ? 'chybi' : 'prazdno'}`}>
+      <strong class="stav-dat__nadpis">Zatím nevyšla žádná zpráva</strong>
+      <span>
+        Zprávy se začnou objevovat po prvním automatickém běhu, vždy jedna denně.
+        Zatím žádná nevyšla — není to porucha, jen se na ni čeká.
+      </span>
+    </div>
+  ) : nactene.nenactene.length > 0 ? (
+    <div class="stav-dat stav-dat--chyba" role="alert">
+      <strong class="stav-dat__nadpis">Některé zprávy se nepodařilo přečíst</strong>
+      <span>
+        {nactene.nenactene.length} vydaných zpráv v seznamu chybí, protože jejich soubor je
+        vadný nebo chybí. To je porucha, ne rozhodnutí je nezveřejnit.
+      </span>
+      <span class="stav-dat__zdroj"> {nactene.nenactene.join(', ')}</span>
+    </div>
+  ) : null
+}

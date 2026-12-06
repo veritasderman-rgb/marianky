@@ -1,0 +1,77 @@
+name: Denní vydání zpráv
+
+# Každé ráno pustí ven zprávy, na které přišla řada, a pošle je dál
+# (Facebook, jednou týdně souhrn přes Brevo). Zprávy samotné píše týdenní běh;
+# tady se nic nesbírá ani nepíše, takže běh trvá pár minut.
+#
+# 5:30 UTC = 7:30 v létě, 6:30 v zimě.
+on:
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+# Stejná skupina jako týdenní běh: oba zapisují do data/ a pushují. V neděli
+# tak denní vydání počká, až týdenní běh doběhne, místo aby se s ním pralo.
+concurrency:
+  group: tydenni-beh
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  vydani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Závislosti
+        run: pip install -r requirements.txt
+
+      - name: Podpis commitů
+        run: |
+          git config user.name "Denní vydání"
+          git config user.email "actions@github.com"
+
+      # Krok 1: zapsat dnešní zprávy mezi vydané. Commit přestaví web.
+      - name: Uvolnit dnešní zprávy
+        run: python3 -m pipeline.vydavani --uvolnit
+
+      # Než cokoliv odejde ven, projde to stejnou kontrolou jako týdenní data.
+      - name: Kontrola dat
+        run: python3 kontrola.py --bez-dom
+
+      - name: Uložit vydané
+        run: |
+          git add data/zpravy data/logy
+          if git diff --staged --quiet; then
+            echo "Dnes nevyšla žádná nová zpráva."
+          else
+            git commit -m "Denní vydání $(date +%Y-%m-%d)"
+            git push
+          fi
+
+      # Krok 2: až je zpráva na webu vidět, poslat ji dál. Modul si sám počká,
+      # až ji nasazený web začne vracet — Facebook si náhled stahuje hned.
+      # Kanál bez přístupových údajů se jen zapíše jako nenastavený.
+      - name: Rozeslat do kanálů
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+        run: python3 -m pipeline.vydavani --kanaly
+
+      - name: Uložit stav kanálů
+        if: always()
+        run: |
+          git add data/zpravy data/logy
+          if ! git diff --staged --quiet; then
+            git commit -m "Denní vydání $(date +%Y-%m-%d): kanály"
+            git push
+          fi

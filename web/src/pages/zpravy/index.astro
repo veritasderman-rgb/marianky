@@ -1,0 +1,99 @@
+---
+import Zaklad from '../../layouts/Zaklad.astro';
+import ZpravyStav from '../../components/ZpravyStav.astro';
+import CastiPoCastech from '../../components/CastiPoCastech.astro';
+import { nactiCiselnikTagu } from '../../lib/data';
+import { mapaTagu } from '../../lib/prehledy';
+import { cislo, datum, sklonuj } from '../../lib/format';
+import { mesicniCasti, nactiZpravy, pocetPoTematech } from '../../lib/zpravy';
+
+const zZprav = nactiZpravy();
+const zpravy = zZprav.data;
+const ciselnik = mapaTagu(nactiCiselnikTagu().data?.tagy ?? []);
+
+/* Témata, ve kterých něco vyšlo — jen tahle mají vlastní stránku. */
+const poctyTemat = pocetPoTematech(zpravy);
+const temata = [...poctyTemat.entries()]
+  .map(([id, pocet]) => ({ tag: ciselnik.get(id), pocet }))
+  .filter((t): t is { tag: NonNullable<typeof t.tag>; pocet: number } => Boolean(t.tag))
+  .sort((a, b) => b.pocet - a.pocet || a.tag.nazev.localeCompare(b.tag.nazev, 'cs'));
+
+const casti = mesicniCasti(zpravy, ciselnik);
+const nejnovejsi = zpravy[0];
+---
+
+<Zaklad
+  titulek="Zprávy"
+  aktivni="zpravy"
+  nadpis="Zprávy"
+  uvod="Krátké zprávy ze smluv, usnesení a zpravodaje města, jedna každý den. Text skládá jazykový model z veřejných dat; čísla v něm se před vydáním porovnávají se zdrojem."
+  rss={[{ titulek: 'Zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' }]}
+>
+  <ZpravyStav nactene={zZprav} />
+
+  {
+    zpravy.length > 0 && (
+      <>
+        <p class="pocet-vysledku">
+          {cislo(zpravy.length)} {sklonuj(zpravy.length, 'zpráva', 'zprávy', 'zpráv')}
+          {nejnovejsi && ` · poslední z ${datum(nejnovejsi.den)}`}
+          {' · '}
+          <a href="/zpravy/rss.xml">RSS</a>
+          {' · '}
+          <a href="#jak-vznikaji">Jak zprávy vznikají</a>
+        </p>
+
+        {
+          temata.length > 0 && (
+            <section class="zpravy-temata" aria-labelledby="zpravy-temata-nadpis">
+              <h2 id="zpravy-temata-nadpis" class="zpravy-temata__nadpis">Podle tématu</h2>
+              <span class="znacky">
+                {temata.map(({ tag, pocet }) => (
+                  <a class="znacka" href={`/zpravy/tema/${tag.id}`}>
+                    {tag.nazev} <span class="znacka__pocet">{cislo(pocet)}</span>
+                  </a>
+                ))}
+              </span>
+            </section>
+          )
+        }
+
+        {/* Výpis se do vyhledávání nedává: každá zpráva tam je jednou, svou
+            stránkou. Seznam by ji nabízel podruhé. */}
+        <div data-pagefind-ignore>
+          <CastiPoCastech casti={casti} id="zpravy-mesice" poCastech={3} jednotka="měsíců" />
+        </div>
+      </>
+    )
+  }
+
+  <section class="karta zpravy-postup" id="jak-vznikaji">
+    <h2 class="karta__nadpis">Jak zprávy vznikají</h2>
+    <p class="karta__podnadpis">Zprávy píše jazykový model. Tohle jsou pravidla, kterými se řídí, než se zpráva vydá.</p>
+    <ul>
+      <li>
+        <strong>Model píše ze strukturovaných dat.</strong> Dostane záznam z registru smluv,
+        bod usnesení rady nebo zastupitelstva, nebo rozebraný článek ze zpravodaje — ne volný
+        text z internetu. Z těch údajů složí krátkou zprávu a pod ni uvede zdroje.
+      </li>
+      <li>
+        <strong>Každé číslo musí souhlasit se zdrojem.</strong> Částky, data a počty v textu se
+        porovnávají s daty, ze kterých model vycházel. Nesouhlasí-li jediné, zpráva se nevydá.
+      </li>
+      <li>
+        <strong>Smysl kontroluje druhý, nezávislý model.</strong> Číslo může sedět a věta přesto
+        říkat něco jiného než zdroj. Druhý model proto text čte zvlášť a hlídá, že tvrzení
+        odpovídá tomu, co ve zdroji stojí.
+      </li>
+      <li>
+        <strong>Jedna zpráva denně.</strong> Hotové zprávy čekají a vydává se po jedné; web
+        ukazuje jen ty, které už vyšly.
+      </li>
+    </ul>
+    <p>
+      Zprávy nejsou oficiální sdělení města ani redakční text. Jsou to strojově sestavené
+      shrnutí veřejných dokumentů a vždy se dají ověřit v odkazovaných zdrojích.
+      <a href="/zdroje">Odkud data jsou</a> a kdo za přehledem stojí, popisuje vlastní stránka.
+    </p>
+  </section>
+</Zaklad>

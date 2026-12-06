@@ -2698,3 +2698,135 @@ th.cislo {
   border-radius: 0;
   color: var(--ink);
 }
+
+/* ═══════════════════════════════  Zprávy  ═══════════════════════════════
+ *
+ * Krátké články skládané modelem z dat. Seznam používá stávající
+ * `.seznam` / `.polozka`; tady je jen to, co je zprávám vlastní: perex
+ * v seznamu, čtecí šířka článku, rámeček s hlavními údaji a věta o tom,
+ * že text psal model. Barvy jsou jen tokeny, takže drží v obou motivech.
+ */
+
+.polozka__perex {
+  margin: 0 0 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.znacka__pocet {
+  margin-left: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.zpravy-temata {
+  margin: 0 0 1.5rem;
+}
+.zpravy-temata__nadpis {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border-bottom: 0;
+  font-size: 1.15rem;
+}
+
+.zpravy-uvod {
+  margin: 0 0 2rem;
+}
+.zpravy-uvod__odkazy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0.85rem 0 0;
+  font-size: 0.92rem;
+}
+
+.zpravy-postup {
+  margin-top: 2.5rem;
+}
+.zpravy-postup ul {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+.zpravy-postup li + li {
+  margin-top: 0.5rem;
+}
+
+/* Článek: čtecí šířka, ne šířka celého obalu. */
+.zprava {
+  max-width: 44rem;
+}
+.zprava__hlava {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  margin: 0 0 0.85rem;
+  color: var(--ink-faint);
+  font-size: 0.88rem;
+}
+
+/* Věta o původu textu: vidět, ale bez křiku — tenká linka, ne výstražný pruh. */
+.zprava__puvod {
+  margin: 0 0 1.5rem;
+  padding: 0.5rem 0.85rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.zprava__fakta {
+  margin: 0 0 1.5rem;
+  padding: 0.9rem 1.1rem;
+}
+.zprava__fakta-nadpis {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border-bottom: 0;
+  font-size: 1.15rem;
+}
+.zprava__fakta-seznam {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0;
+}
+.zprava__fakt dt {
+  color: var(--ink-faint);
+  font-size: 0.82rem;
+}
+.zprava__fakt dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.zprava__text h2 {
+  font-size: 1.5rem;
+  margin-top: 1.75rem;
+}
+.zprava__text p {
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.zprava__zdroje {
+  margin: 2rem 0 1rem;
+}
+.zprava__zdroje h2 {
+  font-size: 1.3rem;
+  margin-top: 0;
+}
+.zprava__zdroje ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.zprava__zdroje li {
+  overflow-wrap: anywhere;
+}
+
+.zprava__temata {
+  margin: 1rem 0 1.5rem;
+}

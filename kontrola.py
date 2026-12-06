@@ -651,6 +651,63 @@ def kontrola_vysvedceni(v: Vysledek) -> None:
                  f"{len(nedohledane)} slibů vedeno jako nedohledané, ne nesplněné")
 
 
+def kontrola_zprav(v: Vysledek) -> None:
+    """Zprávy psané modelem: žádné číslo mimo podklad, žádná bez zdroje.
+
+    Totéž síto, kterým zpráva prošla při psaní (`lib.zpravy_kontrola`), se tu
+    pouští znovu nad uloženým textem. Kdyby někdo text v repozitáři upravil
+    ručně nebo se rozešel s podkladem, nevyjde.
+    """
+    from lib.zpravy_kontrola import zkontroluj
+
+    soubory = sorted(glob.glob(str(DATA / "zpravy" / "clanky" / "*.json")))
+    if not soubory:
+        v.projde("zprávy z dat zatím nevznikly — není co kontrolovat")
+        return
+
+    koren = Path(__file__).parent / "config"
+    platne = {t["id"] for t in json.loads((koren / "tagy.json").read_text(encoding="utf-8"))["tagy"]}
+    nastaveni = json.loads((koren / "zpravy.json").read_text(encoding="utf-8"))["text"]
+
+    vadne: list[str] = []
+    znama_id: set[str] = set()
+    for f in soubory:
+        z = json.loads(Path(f).read_text(encoding="utf-8"))
+        znama_id.add(z.get("id"))
+        problemy = list(zkontroluj(z, z.get("podklad") or {}, nastaveni))
+        if not z.get("podklad"):
+            problemy.append("chybí podklad, proti kterému se text ověřuje")
+        if not [x for x in z.get("zdroje") or [] if str(x.get("url") or "").startswith("http")]:
+            problemy.append("nemá žádný odkaz na zdroj")
+        if not z.get("temata") or set(z["temata"]) - platne:
+            problemy.append("témata chybí nebo nejsou z číselníku")
+        if (z.get("kontrola") or {}).get("korektura") != "ok":
+            problemy.append("neprošla korekturou")
+        try:
+            date.fromisoformat(z.get("zverejnit") or "")
+        except ValueError:
+            problemy.append("nemá platné datum zveřejnění")
+        if Path(f).stem != z.get("id"):
+            problemy.append("název souboru nesouhlasí s id")
+        if problemy:
+            vadne.append(f"{Path(f).stem}: {problemy[0]}")
+
+    vydano = (nacti("zpravy/vydano.json") or {}).get("vydano") or []
+    sirotci = [x["id"] for x in vydano if x["id"] not in znama_id]
+    if sirotci:
+        vadne.append(f"vydano.json odkazuje na {len(sirotci)} zpráv, které neexistují ({sirotci[0]})")
+
+    if vadne:
+        v.chyba(f"{len(vadne)} zpráv z dat neprošlo kontrolou — např. {vadne[0]}")
+        return
+    ceka = len(soubory) - len(vydano)
+    if ceka == 0:
+        v.varuj(f"fronta zpráv je prázdná ({len(vydano)} vydaných) — zítra nevyjde nic, "
+                f"dokud týdenní běh nenapíše další")
+    else:
+        v.projde(f"zprávy z dat: {len(vydano)} vydaných, {ceka} ve frontě, čísla sedí s podklady")
+
+
 KONTROLY = [
     ("částky v usneseních", kontrola_castek),
     ("falešné nuly", kontrola_falesnych_nul),
@@ -664,6 +721,7 @@ KONTROLY = [
     ("řetěz komise → rada", kontrola_retezu_komisi),
     ("dodatky ke smlouvám", kontrola_dodatku),
     ("vysvědčení koalici", kontrola_vysvedceni),
+    ("zprávy z dat", kontrola_zprav),
     ("rozpočet DOM uzlů", kontrola_dom),
 ]
 

@@ -33,6 +33,18 @@ export const SEKCE_UVOD: Sekce = {
   popis: 'Co se ve městě stalo za poslední týden',
 };
 
+/**
+ * Zprávy stojí hned za týdenním přehledem, mimo skupiny: jsou to nejčerstvější
+ * obsah na webu (jedna zpráva denně) a nepatří k žádnému tématu, protože
+ * čerpají z usnesení, smluv i zpravodaje zároveň.
+ */
+export const SEKCE_ZPRAVY: Sekce = {
+  klic: 'zpravy',
+  cesta: '/zpravy',
+  nazev: 'Zprávy',
+  popis: 'Krátké zprávy z veřejných zdrojů, jedna denně',
+};
+
 export const SEKCE_HLEDAT: Sekce = {
   klic: 'hledat',
   cesta: '/hledat',
@@ -201,6 +213,7 @@ export const SKUPINY: SkupinaSekci[] = [
 /** Všechny sekce v pořadí, ve kterém patří na rozcestník. */
 export const VSECHNY_SEKCE: Sekce[] = [
   SEKCE_UVOD,
+  SEKCE_ZPRAVY,
   ...SKUPINY.flatMap((s) => s.sekce),
   SEKCE_HLEDAT,
 ];

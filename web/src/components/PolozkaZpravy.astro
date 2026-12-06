@@ -1,0 +1,44 @@
+---
+/**
+ * Jedna zpráva v seznamu: datum, titulek, perex a témata.
+ *
+ * Témata odkazují na stránky zpráv v daném tématu (`/zpravy/tema/…`), ne na
+ * časovou osu tématu v `/temata/…` — čtenář zpráv chce další zprávy.
+ * Téma, které číselník nezná, se nevypisuje: odkaz by vedl na stránku, která
+ * se nevygeneruje.
+ */
+import type { Tag } from '../lib/data';
+import { datumVydani, type Zprava } from '../lib/zpravy';
+
+export interface Props {
+  zprava: Zprava;
+  ciselnik: Map<string, Tag>;
+  /** Úroveň nadpisu položky. Na úvodní stránce pod H2 je to H3. */
+  uroven?: 'h2' | 'h3';
+}
+
+const { zprava: z, ciselnik, uroven = 'h3' } = Astro.props;
+const Nadpis = uroven;
+const temata = z.temata.map((t) => ciselnik.get(t)).filter((t): t is Tag => Boolean(t));
+---
+
+<li class="polozka polozka--zprava">
+  <div class="polozka__hlava">
+    <time datetime={z.vydano}>{datumVydani(z)}</time>
+  </div>
+  <Nadpis class="polozka__nazev">
+    <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
+  </Nadpis>
+  {z.perex && <p class="polozka__perex">{z.perex}</p>}
+  {
+    temata.length > 0 && (
+      <div class="polozka__meta">
+        <span class="znacky">
+          {temata.map((t) => (
+            <a class="znacka" href={`/zpravy/tema/${t.id}`}>{t.nazev}</a>
+          ))}
+        </span>
+      </div>
+    )
+  }
+</li>
