@@ -33,7 +33,7 @@ const skupiny = zTagu.data?.skupiny ?? [];
   titulek="Hlasování"
   aktivni="hlasovani"
   nadpis="Hlasování rady a zastupitelstva"
-  uvod="Jednotlivá hlasování s výsledkem a jmenovitým rozpisem tam, kde byl zveřejněn. Filtry se dají kombinovat — téma, orgán i rok najednou. Odkaz se dá poslat: zvolené filtry se propíšou do adresy."
+  uvod="Jak hlasovala rada a zastupitelstvo. Kde město zveřejnilo jména, uvidíte i to, kdo byl pro a kdo proti. Odkaz s vybranými filtry můžete poslat dál."
 >
   <StavDat
     stav={zHlasovani.stav}
@@ -51,10 +51,10 @@ const skupiny = zTagu.data?.skupiny ?? [];
       <StavDat
         stav={zVazeb.stav}
         zdroj={zVazeb.zdroj}
-        co="Označení vazeb hlasujících na dotčené firmy"
+        co="Vazby hlasujících na firmy, kterých se hlasování týká"
         modul="propojení dat"
         poznamky={[
-          'Dokud tahle data nejsou, u hlasování žádné vazby vidět nejsou. Neznamená to, že žádné neexistují — jen se zatím nedohledaly.',
+          'Dokud tahle data nemáme, vazby u hlasování neuvidíte. Neznamená to, že žádné nejsou. Zatím jsme je nedohledali.',
         ]}
       />
     )
@@ -127,7 +127,7 @@ const skupiny = zTagu.data?.skupiny ?? [];
               <span class="filtr__popisek">Vazby</span>
               <label class="filtr__zaskrtnuti">
                 <input type="checkbox" id="f-vazba" name="vazba" />
-                <span>Jen s vazbou na dotčenou firmu ({cislo(sVazbou)})</span>
+                <span>Jen s vazbou na firmu, které se hlasování týká ({cislo(sVazbou)})</span>
               </label>
             </div>
           )}
@@ -142,8 +142,8 @@ const skupiny = zTagu.data?.skupiny ?? [];
         </p>
 
         <div class="stav-dat stav-dat--prazdno" id="prazdny-vyber" hidden>
-          <strong class="stav-dat__nadpis">Nic neodpovídá</strong>
-          <span>Žádné hlasování nesplňuje zvolenou kombinaci filtrů. Zkuste některý uvolnit.</span>
+          <strong class="stav-dat__nadpis">Nic jsme nenašli</strong>
+          <span>Těmhle filtrům neodpovídá žádné hlasování. Zkuste některý zrušit.</span>
         </div>
 
         <SeznamHlasovani polozky={polozky} ciselnik={ciselnik} vazby={vazby} zname={zname} />

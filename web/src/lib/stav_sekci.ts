@@ -59,9 +59,9 @@ export function jePreskocen(k: KrokBehu): boolean {
 
 /** Důvod přeskočení jednou větou bez tečky — pro tabulku stavu i titulní stranu. */
 export function duvodPreskoceni(k: KrokBehu): string {
-  if (k.stav === 'chybi_main') return 'modul nemá vstupní bod';
-  if (k.stav === 'chybi_modul') return 'modul chybí';
-  return (k.duvod ?? 'krok se vědomě vynechal').replace(/\s+/g, ' ').trim();
+  if (k.stav === 'chybi_main') return 'krok nejde spustit';
+  if (k.stav === 'chybi_modul') return 'krok chybí';
+  return (k.duvod ?? 'krok jsme vynechali záměrně').replace(/\s+/g, ' ').trim();
 }
 
 export interface RezimBehu {
@@ -118,7 +118,7 @@ export function nactiPosledniBeh(): Nacteno<Beh | null> {
       .sort()
       .reverse();
   } catch {
-    return { stav: 'chybi', data: null, zdroj: 'logy', poznamka: 'Adresář logů zatím neexistuje.' };
+    return { stav: 'chybi', data: null, zdroj: 'logy', poznamka: 'Záznamy o aktualizacích zatím nemáme.' };
   }
   for (const den of dny) {
     if (!fs.existsSync(path.join(adresar, den, 'beh.json'))) continue;
@@ -139,7 +139,7 @@ export function nactiPosledniBeh(): Nacteno<Beh | null> {
       },
     };
   }
-  return { stav: 'chybi', data: null, zdroj: 'logy/*/beh.json', poznamka: 'Žádný běh zatím nemá záznam.' };
+  return { stav: 'chybi', data: null, zdroj: 'logy/*/beh.json', poznamka: 'Žádná aktualizace zatím nemá záznam.' };
 }
 
 /**
@@ -333,15 +333,15 @@ function vyjmenuj(moduly: string[]): string {
 function behSekce(klic: string, beh: Beh | null): BehSekce {
   const moduly = KROKY_SEKCE[klic] ?? [];
   const nic = { kroky: [] as KrokBehu[], chybejici: [] as string[], bezSberu: false };
-  if (moduly.length === 0) return { stav: 'mimo', text: 'týdenní běh sekci neplní', ...nic };
-  if (!beh) return { stav: 'mimo', text: 'záznam běhu chybí', ...nic };
+  if (moduly.length === 0) return { stav: 'mimo', text: 'týdenní aktualizace se jí netýká', ...nic };
+  if (!beh) return { stav: 'mimo', text: 'záznam aktualizace chybí', ...nic };
 
   const rezim = rezimBehu(beh);
   const podleModulu = new Map(beh.kroky.map((k) => [k.modul, k]));
   const kroky = moduly.map((m) => podleModulu.get(m)).filter((k): k is KrokBehu => Boolean(k));
   const chybejici = moduly.filter((m) => !podleModulu.has(m));
   if (kroky.length === 0) {
-    return { stav: 'mimo', text: 'v posledním běhu neběžel žádný krok sekce', kroky, chybejici, bezSberu: false };
+    return { stav: 'mimo', text: 'naposledy neběžel žádný krok téhle sekce', kroky, chybejici, bezSberu: false };
   }
 
   const chybejiciSberace = chybejici.filter((m) => m.startsWith('scrapers.'));
@@ -357,7 +357,7 @@ function behSekce(klic: string, beh: Beh | null): BehSekce {
 
   const selhal = kroky.find((k) => k.stav === 'selhal');
   if (selhal) {
-    const proc = selhal.chyba ? ` — ${bezCest(selhal.chyba).replace(/\s+/g, ' ').trim()}` : '';
+    const proc = selhal.chyba ? `: ${bezCest(selhal.chyba).replace(/\s+/g, ' ').trim()}` : '';
     return { stav: 'selhal', text: `selhal krok „${selhal.popis}“${proc}${dovetek}`, kroky, chybejici, bezSberu };
   }
   const preskocen = kroky.find((k) => jePreskocen(k));
@@ -376,7 +376,7 @@ function behSekce(klic: string, beh: Beh | null): BehSekce {
     const chyb = prvni.logy.reduce((a, l) => a + l.chyb, 0);
     return {
       stav: 'schybami',
-      text: `krok „${prvni.k.popis}“ doběhl, ale jeho log hlásí ${chyb} ${chyb === 1 ? 'chybu' : chyb < 5 ? 'chyby' : 'chyb'}${dovetek}`,
+      text: `krok „${prvni.k.popis}“ doběhl, ale má v záznamu ${chyb} ${chyb === 1 ? 'chybu' : chyb < 5 ? 'chyby' : 'chyb'}${dovetek}`,
       kroky,
       chybejici,
       bezSberu,
@@ -397,7 +397,7 @@ function behSekce(klic: string, beh: Beh | null): BehSekce {
   const kolik = `${n} ${n === 1 ? 'krok' : n < 5 ? 'kroky' : 'kroků'}`;
   return {
     stav: 'ok',
-    text: omluveneSberace.length > 0 ? `přepočet v pořádku (${kolik}), sběr ze zdroje neběžel` : `v pořádku (${kolik})`,
+    text: omluveneSberace.length > 0 ? `přepočet v pořádku (${kolik}), ze zdroje jsme nestahovali` : `v pořádku (${kolik})`,
     kroky,
     chybejici,
     bezSberu,

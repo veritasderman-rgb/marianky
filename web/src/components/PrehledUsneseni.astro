@@ -103,12 +103,12 @@ const sCastkou = polozky.filter((p) => typeof p.castka_czk === 'number').length;
       </form>
 
       <p class="pocet-vysledku" id="u-pocet" aria-live="polite">
-        {cislo(polozky.length)} bodů usnesení · u {cislo(sCastkou)} z nich je v textu uvedená částka
+        {cislo(polozky.length)} bodů usnesení · u {cislo(sCastkou)} z nich je v textu částka
       </p>
 
       <div class="stav-dat stav-dat--prazdno" id="u-prazdno" hidden>
-        <strong class="stav-dat__nadpis">Nic neodpovídá</strong>
-        <span>Žádný bod usnesení nesplňuje zvolenou kombinaci filtrů.</span>
+        <strong class="stav-dat__nadpis">Nic jsme nenašli</strong>
+        <span>Těmhle filtrům neodpovídá žádný bod usnesení. Zkuste některý zrušit.</span>
       </div>
 
       <ul class="seznam" id="u-seznam">

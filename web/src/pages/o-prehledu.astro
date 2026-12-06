@@ -75,7 +75,7 @@ function urovenDat(s: 'ok' | 'chybi' | 'chyba'): Uroven {
 }
 
 function textDat(s: 'ok' | 'chybi' | 'chyba'): string {
-  return s === 'ok' ? 'na disku' : s === 'chybi' ? 'soubor chybí' : 'soubor nešel přečíst';
+  return s === 'ok' ? 'máme' : s === 'chybi' ? 'soubor chybí' : 'soubor nešel přečíst';
 }
 
 /* ── Co v přehledu přibylo ──────────────────────────────────────────────
@@ -99,36 +99,37 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
 <Zaklad
   titulek="O přehledu"
   nadpis="O přehledu"
-  uvod="Co tenhle web je, kdo za ním stojí, co v něm naposledy přibylo a v jakém stavu je sběr dat, ze kterého se skládá."
+  uvod="Co je tenhle web, kdo za ním stojí, co na něm naposledy přibylo a jak čerstvá jsou data."
 >
   <section class="karta karta--lazenska" id="co-to-je">
-    <h2 class="karta__nadpis">Město slíbilo portál občana. Tohle je přehled, který zatím chybí.</h2>
-    <p class="karta__podnadpis">Ze stejných veřejných dokumentů, jen čitelně.</p>
+    <h2 class="karta__nadpis">Město slíbilo portál občana. Zatím chybí, tak zkoušíme tohle.</h2>
+    <p class="karta__podnadpis">Stejné veřejné dokumenty, jen se dají číst.</p>
     <p>
-      Všechno, co je tu vidět, je veřejné už dnes. Leží to ale ve dvaceti PDF na
+      Všechno, co tu najdete, je veřejné už dnes. Leží to ale ve dvaceti PDF na
       pěti různých místech: usnesení na portálu rady, smlouvy v registru,
       rozpočet v Monitoru státní pokladny, zápisy z komisí v dokumentech úřadu,
-      zpravodaj ve skenech. <strong>Kdo to má projít, projde jeden dokument a vzdá to.</strong>
+      zpravodaj ve skenech. <strong>Kdo to chce projít, většinou skončí u prvního dokumentu.</strong>
     </p>
     <p>
-      Přehled je čte strojově a skládá dohromady — na jedno hledání místo dvaceti
-      stažených souborů. Sběr běží každý týden a co se nepodařilo přečíst, se
-      nezamlčuje: u každé sekce je vidět, kdy naposledy zdroj odpověděl.
+      My ty dokumenty čteme strojově a skládáme dohromady, takže vám stačí jedno
+      hledání místo dvaceti stažených souborů. Data stahujeme každý týden. Když se
+      něco přečíst nepodaří, píšeme to. U každé sekce vidíte, kdy zdroj naposledy
+      odpověděl.
     </p>
     <hr class="kolonada-predel" aria-hidden="true" />
     <p>
-      <strong>A u každého čísla je vidět, odkud je a kde data končí.</strong> Kde se
-      zdroj nepodařilo přečíst, je to napsané. Kde je spojení jen odhad, je označené
-      jako odhad — a u řetězu komise → rada je i změřené, jak často takový odhad
-      sedí. Co nevíme, se tu netváří jako nula.
+      <strong>U každého čísla píšeme, odkud je a kde data končí.</strong> Kde je
+      spojení jen odhad, je označené jako odhad. U cesty z komise do rady jsme
+      i změřili, jak často takový odhad sedí. Když něco nevíme, nepíšeme nulu.
     </p>
     <p>
-      Přehled je <strong>pokus týmu{' '}
+      Web je <strong>pokus týmu{' '}
       <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>{' '}
-      ve spolupráci s umělou inteligencí</strong>: takhle myslíme transparentní
-      radnici. Skutečný dashboard potřebuje přímé napojení na systémy radnice —
-      tohle je poskládané jen z veřejných a dostupných zdrojů.{' '}
-      <a href="/zdroje">Víc o tom, kdo za tím stojí a odkud data jsou.</a>
+      ve spolupráci s umělou inteligencí</strong>. <strong>Není to web města.</strong>{' '}
+      Chceme na něm ukázat, jak si představujeme otevřenou radnici. Skutečný
+      dashboard potřebuje přímé napojení na systémy radnice, my máme jen veřejné
+      a dostupné zdroje.{' '}
+      <a href="/zdroje">Kdo za webem stojí a odkud data jsou</a>
     </p>
   </section>
 
@@ -136,10 +137,9 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
   {
     novinky.length > 0 && (
       <section class="novinky" id="novinky">
-        <h2>Co v přehledu přibylo</h2>
+        <h2>Co přibylo</h2>
         <p class="uvod">
-          Přehled roste po týdnech. Tady je vidět, co přibylo naposledy a kde se to
-          dá najít — ať se nemusí hádat, jestli je sekce nová, nebo jen přehlédnutá.
+          Web postupně doplňujeme. Tady vidíte, co přibylo naposledy a kde to najdete.
         </p>
         <ol class="novinky__seznam">
           {novinkyRovnou.map((n) => (
@@ -180,30 +180,28 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
 
 
   <section class="stav-sberu" id="stav-sberu">
-    <h2>Stav sběru dat</h2>
+    <h2>Jak čerstvá jsou data</h2>
     <p class="uvod">
-      Rozcestník výše říká, co v které sekci je. Tahle tabulka říká, jak se to tam
-      dostalo a jak je to čerstvé: každou sekci plní vlastní krok týdenního běhu a ten
-      může selhat. Rozlišují se tři různé věci, které nesmějí vypadat stejně — jestli
-      data <strong>na disku jsou</strong>, <strong>k jakému dni</strong> jsou, a jak
-      dopadl <strong>poslední běh</strong>, který je má obnovovat. Selhaný krok nad
-      staršími daty je běžný stav: web ukazuje minulý výsledek a tady je to napsané.
+      Každou sekci plní vlastní krok týdenní aktualizace a ten může selhat. V tabulce
+      proto u každé sekce vidíte, jestli data <strong>máme</strong>,
+      <strong>k jakému dni</strong> jsou a jak dopadla <strong>poslední
+      aktualizace</strong>. Když krok selže, ukazujeme starší data. Stává se to běžně.
     </p>
 
     {
       beh && behSouhrn ? (
         <div class={`stav-behu ${behSouhrn.selhalo > 0 ? 'stav-behu--selhal' : ''}`}>
           <p class="stav-behu__veta">
-            <strong>Poslední zaznamenaný běh: {datum(beh.datum)}</strong>
+            <strong>Poslední aktualizace: {datum(beh.datum)}.</strong>
             {behSouhrn.jen.length > 0
-              ? ` — cílený běh jen na: ${behSouhrn.jen.join(', ')}; ostatní kroky neběžely.`
+              ? ` Tentokrát jen: ${behSouhrn.jen.join(', ')}. Ostatní kroky neběžely.`
               : behSouhrn.sberBezel
-                ? ' — úplný běh se sběrem ze zdrojů.'
-                : ' — jen přepočet z uložených dat, sběr ze zdrojů neběžel.'}
-            {!behSouhrn.rezimZaznamenany && ' (Režim odhadnutý z kroků, záznam ho neuvádí.)'}{' '}
+                ? ' Stahovali jsme ze všech zdrojů.'
+                : ' Jen jsme přepočítali uložená data, ze zdrojů jsme nestahovali.'}
+            {!behSouhrn.rezimZaznamenany && ' (Odhadujeme to z kroků, v záznamu to není.)'}{' '}
             {cislo(behSouhrn.kroku)} {sklonuj(behSouhrn.kroku, 'krok', 'kroky', 'kroků')}:{' '}
             {cislo(behSouhrn.ok)} v pořádku
-            {behSouhrn.sChybami > 0 && `, ${cislo(behSouhrn.sChybami)} s chybami v logu`}
+            {behSouhrn.sChybami > 0 && `, ${cislo(behSouhrn.sChybami)} s chybami v záznamu`}
             {behSouhrn.selhalo > 0 && `, ${cislo(behSouhrn.selhalo)} ${sklonuj(behSouhrn.selhalo, 'selhal', 'selhaly', 'selhalo')}`}
             {behSouhrn.preskoceno > 0 && `, ${cislo(behSouhrn.preskoceno)} se ${sklonuj(behSouhrn.preskoceno, 'přeskočil', 'přeskočily', 'přeskočilo')}`}.
           </p>
@@ -216,7 +214,7 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
                     <span>selhal</span>
                   </span>{' '}
                   <strong>{k.popis}</strong>
-                  {k.chyba && <span class="stav-behu__chyba"> — {bezCest(k.chyba)}</span>}
+                  {k.chyba && <span class="stav-behu__chyba">: {bezCest(k.chyba)}</span>}
                 </li>
               ))}
               {behSouhrn.preskocene.map((k) => (
@@ -226,9 +224,7 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
                     <span>přeskočen</span>
                   </span>{' '}
                   <strong>{k.popis}</strong>
-                  <span class="stav-behu__chyba">
-                    {' '}— {duvodPreskoceni(k)}
-                  </span>
+                  <span class="stav-behu__chyba">: {duvodPreskoceni(k)}</span>
                 </li>
               ))}
               {behSouhrn.sChybamiKroky.map(({ krok, chyb }) => (
@@ -238,9 +234,7 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
                     <span>s chybami</span>
                   </span>{' '}
                   <strong>{krok.popis}</strong>
-                  <span class="stav-behu__chyba">
-                    {' '}— doběhl, ale jeho log hlásí {cislo(chyb)} {sklonuj(chyb, 'chybu', 'chyby', 'chyb')}
-                  </span>
+                  <span class="stav-behu__chyba">: doběhl, ale má v záznamu {cislo(chyb)} {sklonuj(chyb, 'chybu', 'chyby', 'chyb')}</span>
                 </li>
               ))}
             </ul>
@@ -250,20 +244,20 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
         <StavDat
           stav={stav.beh.stav === 'ok' ? 'chybi' : stav.beh.stav}
           zdroj="logy/*/beh.json"
-          co="Záznam posledního běhu"
-          poznamky={['Tabulka níže proto říká jen, jaká data na disku jsou — ne jak dopadl běh, který je plní.']}
+          co="Záznam poslední aktualizace"
+          poznamky={['V tabulce proto vidíte jen to, jaká data máme. Jak dopadla poslední aktualizace, nevíme.']}
         />
       )
     }
 
     <p class="stav-sberu__souhrn">
-      {cislo(stav.souhrn.sekci)} sekcí, {cislo(stav.souhrn.dataOk)} s daty na disku
+      {cislo(stav.souhrn.sekci)} sekcí, {cislo(stav.souhrn.dataOk)} s daty
       {stav.souhrn.dataChybi > 0 && `, ${cislo(stav.souhrn.dataChybi)} bez dat`}
-      {stav.souhrn.behSelhal > 0 && `, u ${cislo(stav.souhrn.behSelhal)} selhal poslední běh`}
+      {stav.souhrn.behSelhal > 0 && `, u ${cislo(stav.souhrn.behSelhal)} poslední aktualizace selhala`}
       {stav.souhrn.behPreskocen > 0 && `, u ${cislo(stav.souhrn.behPreskocen)} se krok přeskočil`}
-      {stav.souhrn.behSChybami > 0 && `, u ${cislo(stav.souhrn.behSChybami)} hlásí log kroku chyby`}
+      {stav.souhrn.behSChybami > 0 && `, u ${cislo(stav.souhrn.behSChybami)} má krok v záznamu chyby`}
       {stav.souhrn.behCastecne > 0 && `, u ${cislo(stav.souhrn.behCastecne)} část kroků neběžela`}
-      {stav.souhrn.bezSberu > 0 && `, u ${cislo(stav.souhrn.bezSberu)} naposledy neběžel sběr ze zdroje`}.
+      {stav.souhrn.bezSberu > 0 && `, u ${cislo(stav.souhrn.bezSberu)} jsme naposledy nestahovali ze zdroje`}.
     </p>
 
     <div class="tabulka-obal">
@@ -273,7 +267,7 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
             <th scope="col">Sekce</th>
             <th scope="col">Záznamů</th>
             <th scope="col">Data k</th>
-            <th scope="col">Poslední běh</th>
+            <th scope="col">Poslední aktualizace</th>
             <th scope="col">Odkud</th>
           </tr>
         </thead>
@@ -314,39 +308,38 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
       </table>
     </div>
     <p class="graf-poznamka">
-      „Data k" je datum, které si soubor sám nese z posledního přepočtu; u usnesení
-      a hlasování je to datum posledního jednání v datech, u zpravodaje poslední číslo.
-      Sloupec „Odkud" jmenuje vnější zdroje podle mapy v <a href="/diagramy">schématu
+      „Data k“ je datum posledního přepočtu uložené v souboru. U usnesení
+      a hlasování je to datum posledního jednání, které máme, u zpravodaje poslední číslo.
+      Ve sloupci „Odkud“ jsou zdroje podle <a href="/diagramy">schématu
       zdrojů</a>. Sekce bez vlastního zdroje se skládá z ostatních.
     </p>
   </section>
 
   <JakPocitame>
     <p>
-      Týdenní přehled se skládá jednou týdně z veřejných zdrojů: portálu usnesení města,
+      Týdenní přehled skládáme jednou týdně z veřejných zdrojů: portálu usnesení města,
       úřední desky, registru smluv, kalendáře akcí, mediálního monitoringu a Městského
-      zpravodaje. Období je vždy uvedené v záhlaví vydání a zahrnuje sedm dní.
+      zpravodaje. Období je v záhlaví každého vydání a má sedm dní.
     </p>
     <p>
-      Každá sekce nese vlastní stav a ten se na stránce neschovává. Rozlišují se čtyři
-      různé situace, které vypadají podobně, ale znamenají něco jiného:
+      Každá sekce má vlastní stav. Rozlišujeme čtyři situace:
     </p>
     <ul>
-      <li><strong>Přibylo</strong> — zdroj se načetl a nové záznamy jsou vypsané.</li>
-      <li><strong>Beze změny</strong> — zdroj se načetl, ale nic nového v něm nebylo.</li>
+      <li><strong>Přibylo.</strong> Zdroj jsme načetli a nové záznamy vypisujeme.</li>
+      <li><strong>Beze změny.</strong> Zdroj jsme načetli, ale nic nového v něm nebylo.</li>
       <li>
-        <strong>Data končí dřív</strong> — zdroj sice odpověděl, ale poslední záznam v něm je
-        starší než sledované období. Pak o té části dění nevíme nic a je to napsané nahoře.
+        <strong>Data končí dřív.</strong> Zdroj odpověděl, ale poslední záznam v něm je
+        starší než sledované období. O té části dění pak nevíme nic a píšeme to nahoře.
       </li>
       <li>
-        <strong>Nepodařilo se načíst</strong> — porucha zdroje. Také se hlásí nahoře, protože
-        se nesmí splést s klidným týdnem.
+        <strong>Nepodařilo se načíst.</strong> Porucha zdroje. Taky to píšeme nahoře,
+        aby to nevypadalo jako klidný týden.
       </li>
     </ul>
     <p>
-      Rutinní papírování se v sekcích shlukuje do jednoho řádku (například desítky
-      dokumentů „Uložení písemnosti"), aby nezatlačilo zbytek týdne. Nic se přitom
-      nezahazuje — zhuštěný řádek se dá rozbalit a vypsat celý.
+      Rutinní dokumenty slučujeme do jednoho řádku (například desítky
+      dokumentů „Uložení písemnosti“), aby nezakryly zbytek týdne. Řádek si můžete
+      rozbalit a vypsat celý.
     </p>
   </JakPocitame>
 </Zaklad>

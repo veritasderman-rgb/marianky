@@ -67,7 +67,7 @@ const kroky = Array.from({ length: KROKU_RAMPY }, (_, i) => cssKrokRampy(i));
           <div class="legenda-rampa">
             <span class="legenda-rampa__pas">
               <span class="legenda__vzorek legenda__vzorek--prazdno" aria-hidden="true" />
-              <span>bez plateb v daném roce</span>
+              <span>rok bez plateb</span>
             </span>
             <span class="legenda-rampa__pas">
               <span>{kcZkraceno(v.rampa.od)}</span>
@@ -79,8 +79,8 @@ const kroky = Array.from({ length: KROKU_RAMPY }, (_, i) => cssKrokRampy(i));
               <span>{kcZkraceno(v.rampa.doo)}</span>
             </span>
             <span class="vizualne-skryto">
-              Sytost buňky roste s objemem od {kcZkraceno(v.rampa.od)} do {kcZkraceno(v.rampa.doo)}.
-              Rok bez plateb je prázdná buňka s rámečkem, ne nejsvětlejší odstín.
+              Čím víc peněz, tím sytější buňka, od {kcZkraceno(v.rampa.od)} do {kcZkraceno(v.rampa.doo)}.
+              Rok bez plateb je prázdná buňka s rámečkem.
             </span>
           </div>
         )}

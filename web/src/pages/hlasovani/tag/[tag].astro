@@ -47,17 +47,17 @@ const roky = [...new Set(polozky.map((p) => p.rok).filter((r): r is number => r 
     <p class="pocet-vysledku">
       {
         polozky.length > 0
-          ? `${cislo(polozky.length)} hlasování · ${organy.map(nazevOrganu).join(' a ')} · roky ${roky[roky.length - 1]}–${roky[0]}`
+          ? `${cislo(polozky.length)} hlasování · ${organy.map(nazevOrganu).join(' a ')} · roky ${roky[roky.length - 1]}–${roky[0]} · `
           : ''
       }
-      <a href={`/hlasovani?tema=${tag.id}`}>Otevřít v plném filtru</a>
+      <a href={`/hlasovani?tema=${tag.id}`}>Otevřít se všemi filtry</a>
     </p>
     <Sledovat tag={tag.id} nazev={tag.nazev} />
   </div>
 
   <p class="graf-poznamka">
-    Sledovaná témata se ukládají jen ve vašem prohlížeči. Nikam se neodesílají, nic se neregistruje.
-    Na úvodní stránce se z nich pak složí přehled nejnovějšího dění.
+    Sledovaná témata se ukládají jen ve vašem prohlížeči, nikam je neposíláme.
+    Na úvodní stránce pak uvidíte, co je v nich nového.
   </p>
 
   <StavDat

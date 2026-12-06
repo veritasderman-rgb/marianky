@@ -51,7 +51,7 @@ const dlazdice: Dlazdice[] = VSECHNY_SEKCE.filter((s) => s.klic !== krome).map((
       znak ?? { tvar: 'chybi', hodnota: '—', jednotka: '', veta: '', stav: 'chybi', zdroj: '—' },
       znak && znak.stav === 'ok'
         ? `${sekce.nazev}: ${znak.hodnota} ${znak.jednotka}`.trim()
-        : `${sekce.nazev}: data zatím nejsou`,
+        : `${sekce.nazev}: data zatím nemáme`,
     ),
   };
 });
@@ -60,15 +60,15 @@ const Nadpis = uroven;
 const bezDat = dlazdice.filter((d) => !d.znak || d.znak.stav !== 'ok').length;
 ---
 
-<nav class="rozcestnik" aria-label="Sekce přehledu">
+<nav class="rozcestnik" aria-label="Sekce webu">
   {nadpis && <Nadpis class="rozcestnik__nadpis">{nadpis}</Nadpis>}
 
   {
     zZnaku.stav !== 'ok' && (
       <p class="stav-dat stav-dat--chybi">
-        <strong class="stav-dat__nadpis">Znaky sekcí zatím nejsou spočítané</strong>
-        Rozcestník odkazuje správně, jen u dlaždic chybí obrázek dat. Doplní ho modul
-        <code>pipeline/znaky_sekci.py</code> při nejbližším týdenním běhu.
+        <strong class="stav-dat__nadpis">Grafy na dlaždicích ještě nemáme</strong>
+        Odkazy fungují, jen u dlaždic chybí graf. Doplníme ho při příští týdenní
+        aktualizaci.
         <span class="stav-dat__zdroj">data/znaky/sekce.json</span>
       </p>
     )
@@ -97,7 +97,7 @@ const bezDat = dlazdice.filter((d) => !d.znak || d.znak.stav !== 'ok').length;
               {znak?.veta && znak.stav === 'ok' && (
                 <span class="rozcestnik__veta">{znak.veta}</span>
               )}
-              {znak?.stav !== 'ok' && <span class="rozcestnik__veta">Data zatím nejsou sebraná.</span>}
+              {znak?.stav !== 'ok' && <span class="rozcestnik__veta">Data zatím nemáme.</span>}
             </span>
           </a>
         </li>
@@ -106,8 +106,8 @@ const bezDat = dlazdice.filter((d) => !d.znak || d.znak.stav !== 'ok').length;
   </ul>
 
   <p class="rozcestnik__vysvetleni">
-    Obrázek na dlaždici není ikona — je to graf ze skutečných dat té sekce.
-    Mezera v grafu znamená, že údaj neznáme; nula se kreslí jako nula.
+    Obrázek na dlaždici je graf ze skutečných dat té sekce.
+    Mezera v grafu znamená, že údaj neznáme. Nulu kreslíme jako nulu.
     {bezDat > 0 && ` Ze ${dlazdice.length} sekcí zatím ${bezDat} data nemá.`}
   </p>
 </nav>

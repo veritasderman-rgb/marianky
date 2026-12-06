@@ -26,7 +26,7 @@ const nejnovejsi = zpravy[0];
   titulek="Zprávy"
   aktivni="zpravy"
   nadpis="Zprávy"
-  uvod="Krátké zprávy ze smluv, usnesení a zpravodaje města, jedna každý den. Text skládá jazykový model z veřejných dat; čísla v něm se před vydáním porovnávají se zdrojem."
+  uvod="Krátké zprávy ze smluv, usnesení a zpravodaje města, jedna každý den. Text skládá jazykový model z veřejných dat. Čísla v něm před vydáním kontrolujeme proti zdroji."
   rss={[{ titulek: 'Zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' }]}
 >
   <ZpravyStav nactene={zZprav} />
@@ -69,31 +69,31 @@ const nejnovejsi = zpravy[0];
 
   <section class="karta zpravy-postup" id="jak-vznikaji">
     <h2 class="karta__nadpis">Jak zprávy vznikají</h2>
-    <p class="karta__podnadpis">Zprávy píše jazykový model. Tohle jsou pravidla, kterými se řídí, než se zpráva vydá.</p>
+    <p class="karta__podnadpis">Zprávy píše jazykový model. Než zpráva vyjde, musí splnit tahle pravidla.</p>
     <ul>
       <li>
-        <strong>Model píše ze strukturovaných dat.</strong> Dostane záznam z registru smluv,
-        bod usnesení rady nebo zastupitelstva, nebo rozebraný článek ze zpravodaje — ne volný
-        text z internetu. Z těch údajů složí krátkou zprávu a pod ni uvede zdroje.
+        <strong>Model píše jen z dat, která dostane.</strong> Je to záznam z registru smluv,
+        bod usnesení rady nebo zastupitelstva, nebo rozebraný článek ze zpravodaje. Volný
+        text z internetu nedostává. Z těch údajů složí krátkou zprávu a pod ni uvede zdroje.
       </li>
       <li>
-        <strong>Každé číslo musí souhlasit se zdrojem.</strong> Částky, data a počty v textu se
-        porovnávají s daty, ze kterých model vycházel. Nesouhlasí-li jediné, zpráva se nevydá.
+        <strong>Každé číslo musí souhlasit se zdrojem.</strong> Částky, data a počty v textu
+        porovnáváme s daty, ze kterých model vycházel. Když jediné nesouhlasí, zpráva nevyjde.
       </li>
       <li>
         <strong>Smysl kontroluje druhý, nezávislý model.</strong> Číslo může sedět a věta přesto
-        říkat něco jiného než zdroj. Druhý model proto text čte zvlášť a hlídá, že tvrzení
-        odpovídá tomu, co ve zdroji stojí.
+        říkat něco jiného než zdroj. Druhý model proto text čte zvlášť a hlídá, jestli tvrzení
+        odpovídá zdroji.
       </li>
       <li>
-        <strong>Jedna zpráva denně.</strong> Hotové zprávy čekají a vydává se po jedné; web
-        ukazuje jen ty, které už vyšly.
+        <strong>Jedna zpráva denně.</strong> Hotové zprávy čekají a vydáváme je po jedné. Na webu
+        jsou jen ty, které už vyšly.
       </li>
     </ul>
     <p>
-      Zprávy nejsou oficiální sdělení města ani redakční text. Jsou to strojově sestavené
-      shrnutí veřejných dokumentů a vždy se dají ověřit v odkazovaných zdrojích.
-      <a href="/zdroje">Odkud data jsou</a> a kdo za přehledem stojí, popisuje vlastní stránka.
+      Zprávy nejsou oficiální sdělení města ani redakční text. Jsou to strojově sestavená
+      shrnutí veřejných dokumentů a každou si můžete ověřit v odkazovaných zdrojích.
+      <a href="/zdroje">Odkud data jsou</a> a kdo za webem stojí, píšeme na samostatné stránce.
     </p>
   </section>
 </Zaklad>

@@ -49,7 +49,7 @@ export async function getStaticPaths() {
         datum: h.datum,
         druh: 'hlasovani',
         nadpis: h.nazev,
-        popis: `${nazevVysledku(h.vysledek)} — pro ${h.pro}, proti ${h.proti}, zdrželo se ${h.zdrzel}`,
+        popis: `${nazevVysledku(h.vysledek)}: pro ${h.pro}, proti ${h.proti}, zdrželo se ${h.zdrzel}`,
         meta: `${nazevOrganu(h.organ)} · bod ${h.bod}`,
         odkaz: `/hlasovani/tag/${t.id}`,
       });
@@ -172,8 +172,8 @@ const rocniky = roky.map((rok) => {
   </div>
 
   <p class="graf-poznamka">
-    Sledování je uložené jen ve vašem prohlížeči — na úvodní stránce se z něj složí přehled
-    nejnovějšího dění ve sledovaných tématech. Nic se neodesílá a nic se neregistruje.
+    Sledovaná témata se ukládají jen ve vašem prohlížeči, nikam je neposíláme.
+    Na úvodní stránce pak uvidíte, co je v nich nového.
   </p>
 
   <StavDat
@@ -190,9 +190,9 @@ const rocniky = roky.map((rok) => {
         id="osa-tematu"
         nadpis={`Časová osa tématu ${tag.nazev}`}
         udalosti={naOse}
-        popis="Kdy se k tématu co dělo. Každý pruh je jeden druh záznamu; osa je lineární v čase, takže delší mezera znamená, že se k tématu opravdu dlouho nic neobjevilo."
-        zdroje={zdrojeOsy.length > 0 ? zdrojeOsy : ['jednotná časová osa tématu']}
-        neuplnost="Do osy se dostane jen to, co má v datech téma přiřazené. Záznam bez tagu tu chybí, i kdyby o téma šlo."
+        popis="Kdy se k tématu co dělo. Každý pruh je jeden druh záznamu. Delší mezera znamená, že se k tématu dlouho nic neobjevilo."
+        zdroje={zdrojeOsy.length > 0 ? zdrojeOsy : ['časová osa tématu']}
+        neuplnost="Na ose je jen to, k čemu máme téma přiřazené. Záznam bez tématu tu chybí, i když se ho týká."
       />
     )
   }

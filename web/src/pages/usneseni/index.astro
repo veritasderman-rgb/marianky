@@ -18,7 +18,7 @@ const polozky = nejnovejsi === null ? [] : vse.filter((p) => p.rok === nejnovejs
   titulek="Usnesení"
   aktivni="usneseni"
   nadpis="Usnesení rady a zastupitelstva"
-  uvod={`Rejstřík bodů usnesení. Filtr podle orgánu, roku a tématu. Částka se zobrazuje jen tam, kde je v textu usnesení skutečně uvedená — nikde se nedopočítává; plné znění je na originálu na portálu města.${nejnovejsi !== null ? ` Zobrazen rok ${nejnovejsi}, celkem je v přehledu ${cislo(vse.length)} bodů napříč roky.` : ''}`}
+  uvod={`Usnesení rady a zastupitelstva bod po bodu. Vyberte si orgán, rok nebo téma.${nejnovejsi !== null ? ` Vidíte rok ${nejnovejsi}, ze všech let máme ${cislo(vse.length)} bodů.` : ''}`}
 >
   <PrehledUsneseni
     polozky={polozky}
@@ -32,7 +32,9 @@ const polozky = nejnovejsi === null ? [] : vse.filter((p) => p.rok === nejnovejs
   />
 
   <p class="graf-poznamka">
-    Napříč všemi roky se dá hledat přes <a href="/hledat">fulltext</a>, po tématech přes
+    Částku uvádíme jen tam, kde je v usnesení napsaná. Plné znění najdete v originálu
+    na portálu města. Ve všech letech najednou můžete hledat přes
+    <a href="/hledat">hledání</a>, podle témat přes
     <a href="/temata/rozpocet">časové osy témat</a>.
   </p>
 </Zaklad>

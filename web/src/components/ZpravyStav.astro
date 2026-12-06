@@ -27,8 +27,8 @@ const zadna = nactene.stav !== 'chyba' && nactene.data.length === 0 && nactene.n
     <div class={`stav-dat stav-dat--${nactene.stav === 'chybi' ? 'chybi' : 'prazdno'}`}>
       <strong class="stav-dat__nadpis">Zatím nevyšla žádná zpráva</strong>
       <span>
-        Zprávy se začnou objevovat po prvním automatickém běhu, vždy jedna denně.
-        Zatím žádná nevyšla — není to porucha, jen se na ni čeká.
+        Zprávy začnou vycházet po prvním automatickém spuštění, vždy jedna denně.
+        Na první zatím čekáme, porucha to není.
       </span>
     </div>
   ) : nactene.nenactene.length > 0 ? (
@@ -36,7 +36,7 @@ const zadna = nactene.stav !== 'chyba' && nactene.data.length === 0 && nactene.n
       <strong class="stav-dat__nadpis">Některé zprávy se nepodařilo přečíst</strong>
       <span>
         {nactene.nenactene.length} vydaných zpráv v seznamu chybí, protože jejich soubor je
-        vadný nebo chybí. To je porucha, ne rozhodnutí je nezveřejnit.
+        vadný nebo chybí. Je to porucha, schválně jsme je neskryli.
       </span>
       <span class="stav-dat__zdroj"> {nactene.nenactene.join(', ')}</span>
     </div>
