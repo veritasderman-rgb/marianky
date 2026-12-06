@@ -226,9 +226,10 @@ const svgZnaku =
           class="prepinac-motivu"
           id="prepinac-motivu"
           aria-live="polite"
+          title="Motiv: podle systému"
         >
           <span aria-hidden="true">◐</span>
-          <span id="prepinac-motivu-popisek">Motiv: podle systému</span>
+          <span id="prepinac-motivu-popisek" class="vizualne-skryto">Motiv: podle systému</span>
         </button>
       </div>
     </header>
@@ -292,6 +293,7 @@ const svgZnaku =
           <div>
             <strong>O přehledu</strong>
             <a href="/o-prehledu">Kdo za webem stojí</a>
+            <a href="/odber">Novinky e-mailem</a>
             <a href="/zdroje">Zdroje a poděkování</a>
           </div>
           <div>
@@ -397,7 +399,9 @@ const svgZnaku =
         }
 
         function zobraz() {
-          if (popisek) popisek.textContent = nazvy[precti()] ?? nazvy.system;
+          const nazev = nazvy[precti()] ?? nazvy.system;
+          if (popisek) popisek.textContent = nazev;
+          if (tlacitko) tlacitko.title = nazev;
         }
 
         function uloz(hodnota: string | null) {

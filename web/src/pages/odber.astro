@@ -1,0 +1,77 @@
+---
+/**
+ * Odběr novinek e-mailem.
+ *
+ * Formulář posílá adresu funkci /api/odber (Vercel), která odešle potvrzovací
+ * e-mail přes Resend. Do seznamu se člověk dostane až po kliknutí na odkaz
+ * v něm; sem se pak vrátí s `?stav=potvrzeno`.
+ *
+ * Bez JavaScriptu formulář nefunguje (funkce čeká JSON), proto je vedle něj
+ * RSS, které JavaScript nepotřebuje.
+ */
+import Zaklad from '../layouts/Zaklad.astro';
+import OdberFormular from '../components/OdberFormular.astro';
+---
+
+<Zaklad
+  titulek="Odběr novinek"
+  nadpis="Novinky e-mailem"
+  uvod="Jednou týdně vám pošleme, co na webu přibylo: zprávy z radnice a odkaz na týdenní přehled. Odhlásit se můžete jedním kliknutím."
+>
+  <div id="odber-stav" class="stav-dat" hidden role="status"></div>
+
+  <OdberFormular />
+
+  <section class="karta">
+    <h2>Co budete dostávat</h2>
+    <ul>
+      <li>Jeden e-mail týdně, v pondělí. Když se nic nestalo, nepřijde nic.</li>
+      <li>Zprávy z radnice za uplynulý týden, každou jednou větou a s odkazem.</li>
+      <li>Odkaz na týdenní přehled s novými usneseními, smlouvami a akcemi ve městě.</li>
+    </ul>
+  </section>
+
+  <section class="karta">
+    <h2>Co se s vaší adresou děje</h2>
+    <p>
+      Adresu ukládáme u služby Resend, přes kterou e-maily posíláme, a nikomu dalšímu ji nedáváme.
+      Použijeme ji jen na tenhle týdenní e-mail. Odesílatel je josef@josefpavlovic.cz.
+    </p>
+    <p>
+      Odběr začne platit až po kliknutí na odkaz v potvrzovacím e-mailu. V každém dalším e-mailu
+      je odkaz na odhlášení. Více o tom, co o návštěvnících víme, je na stránce{' '}
+      <a href="/zdroje">Zdroje a poděkování</a>.
+    </p>
+  </section>
+
+  <section class="karta">
+    <h2>Raději RSS?</h2>
+    <p>
+      Všechny zprávy najdete v <a href="/zpravy/rss.xml">RSS kanálu zpráv</a>. Každé téma má
+      svůj vlastní kanál, odkaz je vždy na stránce tématu.
+    </p>
+  </section>
+</Zaklad>
+
+<script is:inline>
+  (function () {
+    var stav = new URLSearchParams(location.search).get('stav');
+    var texty = {
+      potvrzeno: ['Odběr je potvrzený', 'Děkujeme. E-maily posíláme v pondělí.'],
+      vyprsel: ['Odkaz už neplatí', 'Potvrzovací odkaz platí 72 hodin. Zadejte adresu znovu a pošleme nový.'],
+      neplatny: ['Odkaz nefunguje', 'Zkuste ho z e-mailu zkopírovat celý, nebo zadejte adresu znovu.'],
+      chyba: ['Nepovedlo se to', 'Odběr se nepodařilo zapsat. Zkuste to prosím za chvíli znovu.'],
+      nenastaveno: ['Odběr zatím není zapnutý', 'Zkuste to prosím později.'],
+    };
+    var box = document.getElementById('odber-stav');
+    if (!box || !stav || !texty[stav]) return;
+    var b = document.createElement('strong');
+    b.className = 'stav-dat__nadpis';
+    b.textContent = texty[stav][0];
+    var s = document.createElement('span');
+    s.textContent = texty[stav][1];
+    box.appendChild(b);
+    box.appendChild(s);
+    box.hidden = false;
+  })();
+</script>

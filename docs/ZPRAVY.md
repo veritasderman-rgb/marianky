@@ -43,6 +43,10 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 
 Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`. Takový pull request slučuje workflow `zpravy-prijeti.yml` sám, pokud projde kontrola dat; cokoliv, co sahá jinam, nechává člověku.
 
+### Zpětný běh
+
+První naplnění webu nebo díra po výpadku se dá dopsat zpětně: `--podklady N --k-datu 2026-09-15` vypíše náměty tak, jak vypadaly ten den, a `--prijmout SOUBOR --k-datu 2026-09-15` zprávu zařadí na nejbližší volný den od tohoto data. Je-li ten den už za námi, zapíše se zpráva rovnou mezi vydané se svým datem a na Facebook se neposílá. Strop fronty se na zpětný běh nevztahuje. Přepínač `--overit` zprávu jen zkontroluje a nic neuloží.
+
 ### Hluché týdny
 
 Když je čerstvých námětů míň než pět, frontu doplní **archiv**: starší smlouvy nad milion s doloženým usnesením (řetěz s vysokou jistotou). Zpráva to v perexu přizná rokem smlouvy.
@@ -57,6 +61,7 @@ Všechno jsou *secrets* repozitáře na GitHubu (Settings → Secrets and variab
 |---|---|---|
 | `ANTHROPIC_API_KEY` | psaní zpráv | krok se přeskočí, fronta se nedoplňuje |
 | `FB_PAGE_ID`, `FB_PAGE_TOKEN` | příspěvky na stránku | kanál se zapisuje jako „nenastaveno" |
+| `RESEND_API_KEY` | týdenní e-mail odběratelům | e-mail se neposílá |
 | `BREVO_API_KEY` | týdenní souhrn | souhrn se neposílá |
 
 ### Facebook
@@ -64,6 +69,25 @@ Všechno jsou *secrets* repozitáře na GitHubu (Settings → Secrets and variab
 Potřebný je **token stránky** (ne osobní) s oprávněním `pages_manage_posts`, nejlépe dlouhodobý. Příspěvek tvoří krátký text a odkaz na zprávu; náhled si Facebook bere z Open Graph značek stránky.
 
 Příspěvek odchází až ve chvíli, kdy nasazený web zprávu opravdu vrací. Kdyby odešel dřív, Facebook by si jako náhled uložil stránku 404.
+
+### Resend — odběr novinek e-mailem
+
+Odběr má dvě půlky a každá potřebuje klíč jinde.
+
+**Přihlášení (Vercel).** Formulář na `/odber` volá funkci `api/odber.js`. Ta nikoho nepřihlásí, jen pošle e-mail s podepsaným odkazem (platí 72 hodin). Teprve kliknutí na odkaz (`api/odber-potvrdit.js`) zapíše adresu do segmentu v Resendu. Odhlášení řeší Resend odkazem v každém e-mailu. V nastavení projektu na Vercelu musí být:
+
+| Proměnná | Hodnota |
+|---|---|
+| `RESEND_API_KEY` | klíč k Resendu (plný přístup: posílá e-maily a zapisuje kontakty) |
+| `ODBER_TAJEMSTVI` | dlouhý náhodný řetězec, např. `openssl rand -hex 32` |
+| `RESEND_SEGMENT_ID` | `resend.segment_id` z `config/zpravy.json` |
+| `ODBER_ODESILATEL` | nepovinné; výchozí `Naše Mariánky <josef@josefpavlovic.cz>` |
+
+Bez nich formulář odpoví, že odběr zatím není zapnutý.
+
+**Rozesílka (GitHub Actions).** `pipeline.vydavani --kanaly` v pondělí založí v Resendu rozesílku se zprávami týdne a odkazem na týdenní přehled. Potřebuje secret `RESEND_API_KEY` v repozitáři. `resend.rezim` je zpočátku `koncept`: rozesílka se jen založí a čeká v Resendu na ruční odeslání. Až bude první vypadat dobře, přepnout na `odeslat`.
+
+Doména odesílatele musí být v Resendu ověřená včetně DKIM a SPF, jinak e-maily končí ve spamu.
 
 ### Brevo — odběr podle témat
 
@@ -78,7 +102,7 @@ Postup napojení:
 
 `brevo.rezim` je zpočátku `koncept`: kampaň se v Brevu založí a čeká na ruční odeslání. Až bude první souhrn vypadat dobře, přepnout na `odeslat`.
 
-Než přihlašování vznikne, slouží odběru RSS: `/zpravy/rss.xml` a pro každé téma `/zpravy/tema/<téma>/rss.xml`.
+Vedle e-mailu slouží odběru RSS: `/zpravy/rss.xml` a pro každé téma `/zpravy/tema/<téma>/rss.xml`.
 
 ---
 

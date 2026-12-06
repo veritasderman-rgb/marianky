@@ -255,6 +255,28 @@ main h2.karta__nadpis {
    popíraly, že jde o jeden projekt. Uložená volba se migruje na světlý
    motiv (skript v layouts/Zaklad.astro). */
 
+/* ════════════════════════════  Základ  ══════════════════════════════ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
 /* Nadpisy po vzoru lepsiml.cz: Bebas Neue, VŽDY uppercase, váha 400
    (Bebas jinou nemá). Čtvrtá úroveň už je Inter — display font na malé
    velikosti přestává být čitelný. */
@@ -555,9 +577,10 @@ kbd,
   background: transparent;
   color: var(--h-text-tlumeny);
   border-radius: 0;
-  padding: 0.3rem 0.6rem;
+  padding: 0.3rem 0.55rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
+  line-height: 1;
   cursor: pointer;
 }
 .prepinac-motivu:hover {
@@ -3261,4 +3284,86 @@ main h2.tyden-pruh__nadpis {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--ink-soft);
+}
+
+/* ── Odběr novinek e-mailem ─────────────────────────────────────────── */
+.odber {
+  max-width: 34rem;
+  margin: 0 0 2rem;
+}
+.odber label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.odber__radek {
+  display: flex;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.odber__radek input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0.75rem 0.9rem;
+}
+.odber__radek input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.odber__radek button {
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0 1.4rem;
+  cursor: pointer;
+}
+.odber__radek button:hover,
+.odber__radek button:focus-visible {
+  background: var(--accent);
+  color: var(--accent-kontrast);
+}
+.odber__radek button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.odber__past {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.odber__hlaska {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+.odber__hlaska[data-druh='ok'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.odber__hlaska[data-druh='chyba'] {
+  font-weight: 600;
+}
+.odber-pruh {
+  border-top: 2px solid var(--ink);
+  padding-top: 1.25rem;
+  margin: 3rem 0;
+}
+.odber-pruh h2 {
+  margin-bottom: 0.3rem;
+}
+.odber-pruh > p {
+  max-width: 38rem;
+  margin: 0 0 1rem;
 }
