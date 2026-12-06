@@ -88,9 +88,7 @@ export function nactiOrganigram(): Organigram {
     stav: stavy.every((s) => s === 'ok') ? 'ok' : stavy.includes('chyba') ? 'chyba' : 'chybi',
     zastupitelu: cislo(zast.data.celkem) ?? (pole(zast.data.zastupitele).length || null),
     radnich: cislo(rada.data.celkem) ?? (pole(rada.data.clenove).length || null),
-    vedeni: pole(urad.data.vedeni_mesta)
-      .map(clovek)
-      .filter((c): c is Clovek => c !== null),
+    vedeni: vedeniMesta(pole(rada.data.clenove), pole(urad.data.vedeni_mesta)),
     komise: vsechnyOrgany.filter((o) => o.druh === 'komise-rady').map(organ).filter(jeOrgan),
     vybory: vsechnyOrgany.filter((o) => o.druh === 'vybor-zastupitelstva').map(organ).filter(jeOrgan),
     tajemnik: tajemnik ? clovek(tajemnik) : null,
@@ -225,4 +223,20 @@ export function nactiSportovniKluby(): SportovniKluby {
     kluby,
     seSmlouvou: kluby.filter((k) => k.odMesta !== null).length,
   };
+}
+
+/* Starosta a místostarostové se berou ze stránky rady. Stránky „Vedení
+   města“ na webu radnice po volbách zaostávají — v prosinci 2026 na nich
+   pořád visel uvolněný radní z minulého období. Když rada chybí, poslouží
+   aspoň ony. */
+function vedeniMesta(radni: Zaznam[], zUradu: Zaznam[]): Clovek[] {
+  const poradi = (f: string): number =>
+    /^starost/i.test(f) ? 0 : /^1\./.test(f) ? 1 : /^2\./.test(f) ? 2 : 3;
+  const zRady = radni
+    .filter((r) => /starost/i.test(text(r.funkce) ?? ''))
+    .map(clovek)
+    .filter((c): c is Clovek => c !== null)
+    .sort((a, b) => poradi(a.funkce ?? '') - poradi(b.funkce ?? ''));
+  if (zRady.length > 0) return zRady;
+  return zUradu.map(clovek).filter((c): c is Clovek => c !== null);
 }

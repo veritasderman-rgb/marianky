@@ -299,3 +299,33 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
   - **Spojení s nízkou jistotou se nerozbaluje samo.** Měřením vyšlo, že zhruba každé druhé je vedle. Vedle jistějších by se četlo jako rovnocenné zjištění a dá se vyfotit bez štítku „odhad" — proto je pod `<details>` a v jeho popisku stojí naměřená úspěšnost.
 - `robots.txt` s `Disallow: /` a `<meta name="robots" content="noindex, nofollow">` na každé stránce, aby se adresa nedostala do vyhledávačů sama od sebe.
 - Respektovat `prefers-reduced-motion`, viditelný stav focusu, tabulky ve vlastním `overflow-x: auto` kontejneru.
+
+## 6. Jak píšeme
+
+Texty na webu čte soused z Úšovic, ne úředník a ne datový analytik. Píšeme tak, jak by to jeden člověk řekl druhému u stolu.
+
+**Kdo mluví a ke komu.** Mluvíme za sebe v první osobě množného čísla („spočítali jsme“, „nevíme“) a čtenáři vykáme („najdete“, „zkuste“). Web o sobě neříká „tento přehled“, „tahle stránka ukazuje“ ani „stránka nic nehodnotí“. Slova „občan“, „uživatel“, „žadatel“ nepoužíváme, stačí „lidé“ nebo „vy“.
+
+**Úvod stránky.** Jedna až dvě věty, nejvýš asi 220 znaků. První věta říká, co tu člověk najde, nejlíp s konkrétním číslem nebo příkladem. Odkud data jsou, stačí jmenovat jednou a krátce („podle registru smluv“). Metodika, výhrady a vysvětlování patří dolů do bloku „Jak to počítáme“.
+
+**Nadpisy.** Krátké, klidně jako otázka, kterou si člověk sám klade („Komu město platí“, „Kdo jak hlasoval“). Bez dvojtečky a bez dovětku za pomlčkou.
+
+**Odkazy a tlačítka.** Sloveso a věc: „Zobrazit smlouvy“, „Celé vydání“, „Jak hlasovali“. Ne „více zde“, ne „zjistit více“.
+
+**Čísla.** Konkrétní číslo je lepší než „řada“ a „mnoho“. Ke každému patří, čeho je a za kdy.
+
+**Čemu se vyhýbáme** (podle toho se pozná strojový text):
+
+- pomlčka uprostřed věty jako dramatická pauza; věta se dá rozdělit tečkou nebo spojit čárkou
+- konstrukce „ne X, ale Y“, „nejde o X, jde o Y“, „netvrdí…, jen ukazuje“
+- trojice za sebou („hledat, filtrovat a proklikat“), když stačí jedna věc
+- pointa na konci odstavce („a právě to je to nejdůležitější“)
+- ujišťování („nic se nedopočítává ani neodhaduje“, „všechno veřejné“); výhrada se řekne jednou a věcně: „Částku uvádíme jen tam, kde je v usnesení napsaná.“
+- úřední a datová slova: „zdroj uvádí“, „protistrana“, „subjekt“, „agregace“, „propisuje se“, „rejstřík bodů“. Místo nich „firma“, „dodavatel“, „komu město platí“.
+- slova jako „klíčový“, „zásadní“, „komplexní“, „transparentní“, „unikátní“
+
+**Co zůstává.** Fakta, čísla, názvy zdrojů a věcné výhrady (co v datech chybí, co je odhad, jak jisté je spojení). Ty se jen řeknou jednodušeji. Když něco nevíme, napíšeme „nevíme“.
+
+**Příklad.**
+Dřív: „Kdo od města a jeho organizací dostává peníze, kolik a v jakých letech. Podklad je registr smluv přes Hlídače státu — čísla jsou z něj, nic se nedopočítává ani neodhaduje.“
+Teď: „Komu město a jeho organizace platí a kolik. Vycházíme ze smluv, které musí zveřejnit v registru.“

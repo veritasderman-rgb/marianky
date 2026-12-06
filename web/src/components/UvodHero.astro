@@ -25,19 +25,19 @@ const PRIKLADY = ['parkování', 'kolonáda', 'TDS', 'bazén', 'lanovka'];
   <Fotka fotka={FOTKY.kolonada} orez="hero" hned />
   <div class="obal">
     <div class="uvod-hero__panel">
-      <p class="uvod-hero__nadhled">Mariánské Lázně · veřejný přehled</p>
-      <h1 id="hero-nadpis">Radnice to zveřejní.<br />Tady je z toho přehled.</h1>
+      <p class="uvod-hero__nadhled">Mariánské Lázně</p>
+      <h1 id="hero-nadpis">Čteme za vás, co radnice zveřejní.</h1>
       <p class="uvod-hero__veta">
-        Usnesení, hlasování, smlouvy a rozpočet města — čitelně, propojené
-        a s odkazem na zdroj u každého čísla.
+        Co rada schválila, kdo jak hlasoval a komu město platí. U každého čísla
+        najdete odkaz, odkud ho máme.
       </p>
       <form class="uvod-hero__hledani" action="/hledat" method="get" role="search">
         <label class="vizualne-skryto" for="hero-q">Hledat v přehledech</label>
-        <input id="hero-q" name="q" type="search" placeholder="Jméno, firma, ulice, téma…" autocomplete="off" />
+        <input id="hero-q" name="q" type="search" placeholder="Koho nebo co hledáte?" autocomplete="off" />
         <button type="submit">Hledat</button>
       </form>
       <p class="uvod-hero__priklady">
-        <span>Zkuste třeba</span>
+        <span>Zkuste:</span>
         {PRIKLADY.map((p) => <a href={`/hledat?q=${encodeURIComponent(p)}`}>{p}</a>)}
       </p>
     </div>

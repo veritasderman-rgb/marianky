@@ -182,7 +182,7 @@ if (noci) {
     jednotka: 'nocí hostů',
     veta:
       `Tolik přenocování napočítaly hotely a penziony za rok ${ted.obdobi}` +
-      (naObyvatele ? ` — zhruba ${cislo(naObyvatele)} na každého obyvatele.` : '.'),
+      (naObyvatele ? `. Na každého obyvatele jich vychází zhruba ${cislo(naObyvatele)}.` : '.'),
     zdroj: 'ČSÚ',
     cesta: '/statistika',
   });
@@ -192,9 +192,9 @@ if (smlouvyRok?.vydaj_czk) {
     hodnota: kcZkraceno(smlouvyRok.vydaj_czk),
     jednotka: 'Kč ve smlouvách',
     veta:
-      `Na tolik zněly výdajové smlouvy města a jeho organizací zveřejněné za rok ${rokSmluv}` +
-      (smlouvyRok.smluv ? ` — ${cislo(smlouvyRok.smluv)} smluv.` : '.') +
-      (smlouvyPredtim?.vydaj_czk ? ` Rok předtím ${kcZkraceno(smlouvyPredtim.vydaj_czk, true)}.` : ''),
+      `Tolik mají město a jeho organizace zaplatit podle smluv zveřejněných za rok ${rokSmluv}.` +
+      (smlouvyRok.smluv ? ` Smluv je ${cislo(smlouvyRok.smluv)}.` : '') +
+      (smlouvyPredtim?.vydaj_czk ? ` Rok předtím to bylo ${kcZkraceno(smlouvyPredtim.vydaj_czk, true)}.` : ''),
     zdroj: 'registr smluv',
     cesta: '/penize',
   });
@@ -292,7 +292,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
   bezZnaku
   bezNadpisu
   nadpis="Naše Mariánky v přehledech"
-  uvod="Radnice zveřejňuje. Tenhle přehled to čte za vás. Usnesení, jmenovitá hlasování, smlouvy z registru, rozpočet, zápisy z komisí i odpovědi na žádosti o informace — všechno veřejné, všechno v PDF, jedno po druhém. Tady se v tom dá hledat, filtrovat a proklikat od jména k hlasování, od hlasování k usnesení a od usnesení ke smlouvě."
+  uvod="Co rada a zastupitelstvo Mariánských Lázní schválily, kdo jak hlasoval a komu město platí. Čteme veřejné dokumenty radnice a každý týden z nich skládáme přehled."
 >
   <UvodHero slot="nad" />
 
@@ -304,7 +304,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
         <li data-plati-do={pristiZasedani.datum}>
           <span class="tyden-pruh__stitek">Zastupitelstvo</span>
           <strong>{datumVolne(pristiZasedani.datum)}{pristiZasedani.cas ? ` v ${pristiZasedani.cas}` : ''}</strong>
-          <span>Nejbližší veřejné zasedání. <a href="/hlasovani">Jak hlasovali minule</a></span>
+          <span>Zasedání je veřejné, přijít může kdokoli. <a href="/hlasovani">Jak hlasovali minule</a></span>
         </li>
       ) : (
         posledniJednani && (
@@ -317,7 +317,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
       )}
       {posledni && (
         <li>
-          <span class="tyden-pruh__stitek">Týden v datech</span>
+          <span class="tyden-pruh__stitek">Přibylo za týden</span>
           <strong>
             {typeof posledni.souhrn?.polozek === 'number'
               ? `${cislo(posledni.souhrn.polozek)} ${sklonuj(posledni.souhrn.polozek, 'nový záznam', 'nové záznamy', 'nových záznamů')}`
@@ -341,7 +341,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
       )}
       {akce.length > 0 && (
         <li>
-          <span class="tyden-pruh__stitek">Ve městě</span>
+          <span class="tyden-pruh__stitek">Kam vyrazit</span>
           {akce.map((a) => (
             <span class="tyden-pruh__akce" data-plati-do={a.od}>
               <b>{datumKratke(a.od)}</b>{' '}
@@ -394,7 +394,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
               <p class="titulka__datum">Týdenní vydání · {datum(posledni.datum)}</p>
               <h3>
                 <a href={`/vydani/${posledni.id}`}>
-                  Týden {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? ''} v dokumentech města
+                  Co město zveřejnilo {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? 'tento týden'}
                 </a>
               </h3>
               <p class="titulka__perex">
@@ -436,7 +436,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
   {
     posledni && (
       <section class="tyden-data" aria-labelledby="tyden-data-nadpis">
-        <h2 id="tyden-data-nadpis">Týdenní vydání</h2>
+        <h2 id="tyden-data-nadpis">Týdenní přehledy</h2>
         {hlavniZprava && <p class="tyden-data__veta">
           <a href={`/vydani/${posledni.id}`}>
             <strong>{obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}</strong>
@@ -449,7 +449,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
         </p>}
         {starsi.length > 0 && (
           <p class="tyden-data__starsi">
-            <span>Starší vydání</span>
+            <span>Starší</span>
             {starsi.map((v) => (
               <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum) : v.id}</a>
             ))}
@@ -485,19 +485,18 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
   <Rozcestnik nadpis="Všechny přehledy" krome="vydani" uroven="h2" />
 
   <section class="sledovana" id="sledovana">
-    <h2>Vaše sledovaná témata</h2>
+    <h2>Témata, která sledujete</h2>
     <p class="uvod">
-      Témata si můžete označit na stránce tématu nebo v seznamu níže. Výběr zůstává jen ve vašem
-      prohlížeči — nic se neodesílá a nikam se nepřihlašujete. Když prohlížeč vyčistíte, výběr
-      zmizí.
+      Vyberte si, co vás zajímá, a tady uvidíte, co je v tom nového. Výběr se ukládá jen
+      ve vašem prohlížeči, takže po jeho vymazání zmizí.
     </p>
 
     <div id="sledovana-obsah">
       <div class="stav-dat">
-        <strong class="stav-dat__nadpis">Sledování potřebuje JavaScript</strong>
+        <strong class="stav-dat__nadpis">Bez JavaScriptu to nepůjde</strong>
         <span>
-          Bez něj se výběr témat nedá uložit ani zobrazit. Všechna témata mají vlastní stránku,
-          například <a href="/temata/rozpocet">/temata/rozpocet</a>.
+          Výběr témat se bez něj neuloží. Každé téma má ale vlastní stránku,
+          třeba <a href="/temata/rozpocet">rozpočet</a>.
         </span>
       </div>
     </div>
@@ -505,7 +504,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
     {
       tagy.length > 0 && (
         <details class="tabulkovy-pohled">
-          <summary>Vybrat témata ke sledování ({cislo(tagy.length)})</summary>
+          <summary>Vybrat témata ({cislo(tagy.length)})</summary>
           <ul class="seznam-temat">
             {tagy.map((t) => (
               <li class="seznam-temat__polozka">
@@ -530,18 +529,18 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
       <>
         <span class={`stav-znacka stav-znacka--${behSouhrn.selhalo > 0 ? 'vazne' : 'dobre'}`}>
           <span class="stav-znacka__tecka" aria-hidden="true" />
-          <span>Poslední sběr dat: {datum(beh.datum)}</span>
+          <span>Data jsme naposledy stahovali {datum(beh.datum)}</span>
         </span>
         {behSouhrn.selhalo > 0
-          ? ` — ${cislo(behSouhrn.selhalo)} z ${cislo(behSouhrn.kroku)} kroků selhalo, web u nich ukazuje starší data.`
-          : ` — všech ${cislo(behSouhrn.kroku)} kroků doběhlo.`}
+          ? `. ${cislo(behSouhrn.selhalo)} z ${cislo(behSouhrn.kroku)} částí se stáhnout nepovedlo, u nich ukazujeme starší data.`
+          : ' a všechno proběhlo v pořádku.'}
       </>
     ) : (
-      <>Záznam o posledním sběru dat chybí.</>
+      <>Nevíme, kdy se data naposledy stahovala.</>
     )}{' '}
-    <a href="/o-prehledu#stav-sberu">Stav sběru sekci po sekci</a> ·{' '}
-    <a href="/o-prehledu">Co je tenhle web a kdo za ním stojí</a> ·{' '}
-    <a href="/zdroje#fotografie">Zdroje fotografií</a>
+    <a href="/o-prehledu#stav-sberu">Jak čerstvá jsou která data</a> ·{' '}
+    <a href="/o-prehledu">Kdo za webem stojí</a> ·{' '}
+    <a href="/zdroje#fotografie">Čí jsou fotky</a>
   </p>
 </Zaklad>
 
@@ -619,7 +618,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
         obal.appendChild(
           hlaska(
             'Zatím nesledujete žádné téma',
-            'Vyberte si témata v seznamu níže nebo tlačítkem „Sledovat téma“ přímo na stránce tématu. Přehled se pak složí tady.',
+            'Vyberte si je v seznamu níže nebo tlačítkem „Sledovat téma“ na stránce tématu. Novinky z nich pak uvidíte tady.',
           ),
         );
         return;
@@ -646,7 +645,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
 
         if (t.udalosti.length === 0) {
           li.appendChild(
-            prvek('p', 'graf-poznamka', 'K tomuhle tématu zatím v datech není žádný záznam.'),
+            prvek('p', 'graf-poznamka', 'K tomuhle tématu zatím nic nemáme.'),
           );
         } else {
           const ul = prvek('ul', 'deni');
