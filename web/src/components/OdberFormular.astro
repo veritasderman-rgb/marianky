@@ -1,0 +1,73 @@
+---
+/**
+ * Formulář odběru novinek e-mailem. Používá ho stránka /odber i úvodní stránka.
+ *
+ * Posílá JSON na /api/odber. Odpověď je vždy stejná („poslali jsme vám
+ * e-mail“), ať adresa v seznamu je, nebo ne.
+ *
+ * Pole `web` je past na roboty: člověk ho nevidí a nevyplní.
+ */
+export interface Props {
+  /** Kratší podoba bez vysvětlující věty, pro úvodní stránku. */
+  kratky?: boolean;
+}
+const { kratky = false } = Astro.props;
+const id = kratky ? 'odber-uvod' : 'odber-stranka';
+---
+
+<form class="odber" data-odber novalidate>
+  <label for={`${id}-email`}>{kratky ? 'Váš e-mail' : 'Kam vám máme psát?'}</label>
+  <div class="odber__radek">
+    <input id={`${id}-email`} name="email" type="email" required autocomplete="email" placeholder="vas@email.cz" />
+    <button type="submit">Odebírat</button>
+  </div>
+  <div class="odber__past" aria-hidden="true">
+    <label for={`${id}-web`}>Toto pole nevyplňujte</label>
+    <input id={`${id}-web`} name="web" type="text" tabindex="-1" autocomplete="off" />
+  </div>
+  <p class="odber__hlaska" data-odber-hlaska role="status" aria-live="polite">
+    {!kratky && 'Pošleme vám e-mail s odkazem, kterým odběr potvrdíte.'}
+  </p>
+  <noscript><p class="odber__hlaska">Formulář potřebuje JavaScript. Bez něj poslouží <a href="/zpravy/rss.xml">RSS</a>.</p></noscript>
+</form>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form[data-odber]').forEach((form) => {
+    const hlaska = form.querySelector<HTMLElement>('[data-odber-hlaska]');
+    const tlacitko = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const rekni = (text: string, druh: 'ok' | 'chyba' | '') => {
+      if (!hlaska) return;
+      hlaska.textContent = text;
+      hlaska.dataset.druh = druh;
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const email = String(data.get('email') ?? '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        rekni('Tohle nevypadá jako e-mailová adresa.', 'chyba');
+        return;
+      }
+      if (tlacitko) tlacitko.disabled = true;
+      rekni('Odesíláme…', '');
+      try {
+        const r = await fetch('/api/odber', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, web: String(data.get('web') ?? '') }),
+        });
+        const odpoved = (await r.json().catch(() => null)) as { zprava?: string } | null;
+        if (r.ok) {
+          form.reset();
+          rekni('Poslali jsme vám e-mail. Klikněte v něm na odkaz a odběr začne platit.', 'ok');
+        } else {
+          rekni(odpoved?.zprava ?? 'Nepovedlo se to. Zkuste to prosím později.', 'chyba');
+        }
+      } catch {
+        rekni('Nepovedlo se to. Zkuste to prosím později.', 'chyba');
+      } finally {
+        if (tlacitko) tlacitko.disabled = false;
+      }
+    });
+  });
+</script>

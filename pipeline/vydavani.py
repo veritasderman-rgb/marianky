@@ -129,12 +129,42 @@ def _brevo(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
     return True
 
 
+def _resend(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
+    """Týdenní e-mail odběratelům: zprávy týdne a odkaz na poslední týdenní přehled."""
+    r = cfg.get("resend") or {}
+    ted = datetime.now(PRAHA)
+    tyden = f"{ted.isocalendar().year}-T{ted.isocalendar().week:02d}"
+    if ted.weekday() != r.get("den_v_tydnu", 0) or any(s["tyden"] == tyden for s in v.get("emaily") or []):
+        return False
+    if not (r.get("zapnuto") and kanaly.resend_nastaveno(cfg)):
+        log.info("Resend není nastaven, týdenní e-mail se neposílá")
+        return False
+
+    od = datetime.now(timezone.utc) - timedelta(days=7)
+    zpravy = [clanky[x["id"]] for x in v["vydano"] if x["vydano"] >= od.isoformat() and x["id"] in clanky]
+    index = nacti("vydani/index.json", []) or []
+    vydani = index[0] if index and str(index[0].get("datum", "")) >= od.date().isoformat() else None
+    if not zpravy and not vydani:
+        log.info("za poslední týden nevyšla zpráva ani týdenní přehled, e-mail se neposílá")
+        return False
+    try:
+        vysledek = kanaly.resend_souhrn(list(reversed(zpravy)), vydani, cfg, tyden)
+        log.info("Resend: týdenní e-mail založen", **vysledek)
+    except kanaly.KanalSelhal as e:
+        # Stejně jako u Breva: nezapíše se, takže se zkusí znovu při dalším běhu téhož dne.
+        log.chyba(f"Resend: {e}")
+        return False
+    v.setdefault("emaily", []).append({"tyden": tyden, "kdy": _ted(), "zprav": len(zpravy), **vysledek})
+    return True
+
+
 def rozeslat(log: Log) -> None:
     cfg = nacti_config("zpravy.json")
     v = _nacti_vydano()
     clanky = {c["id"]: c for c in nacti_clanky()}
     zmena = _facebook(v, clanky, cfg, log)
     zmena = _brevo(v, clanky, cfg, log) or zmena
+    zmena = _resend(v, clanky, cfg, log) or zmena
     if zmena:
         _uloz_vydano(v)
 

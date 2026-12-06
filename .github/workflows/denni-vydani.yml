@@ -67,6 +67,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: python3 -m pipeline.vydavani --kanaly
 
       # Stav kanálů se ukládá i tehdy, když některý kanál selhal — ale jen po

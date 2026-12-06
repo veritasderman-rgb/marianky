@@ -14,6 +14,7 @@ import Zaklad from '../layouts/Zaklad.astro';
 import Sledovat from '../components/Sledovat.astro';
 import Rozcestnik from '../components/Rozcestnik.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
+import OdberFormular from '../components/OdberFormular.astro';
 import UvodHero from '../components/UvodHero.astro';
 import Fotka from '../components/Fotka.astro';
 import JakMestoFunguje from '../components/JakMestoFunguje.astro';
@@ -483,6 +484,15 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
   <JakMestoFunguje />
 
   <Rozcestnik nadpis="Všechny přehledy" krome="vydani" uroven="h2" />
+
+  <section class="odber-pruh" id="odber" aria-labelledby="odber-nadpis" data-pagefind-ignore>
+    <h2 id="odber-nadpis">Novinky e-mailem</h2>
+    <p>
+      Jednou týdně vám pošleme, co na webu přibylo. Odhlásíte se jedním kliknutím.{' '}
+      <a href="/odber">Jak to funguje</a>
+    </p>
+    <OdberFormular kratky />
+  </section>
 
   <section class="sledovana" id="sledovana">
     <h2>Témata, která sledujete</h2>
