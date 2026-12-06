@@ -41,7 +41,7 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 
 ### Denní rutina bez klíče
 
-Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`.
+Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`. Takový pull request slučuje workflow `zpravy-prijeti.yml` sám, pokud projde kontrola dat; cokoliv, co sahá jinam, nechává člověku.
 
 ### Hluché týdny
 
