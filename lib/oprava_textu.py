@@ -137,6 +137,8 @@ _CIZI_BLOK = re.compile("[\\u0180-\\u02af\\u0370-\\u03ff\\u2c60-\\u2c7f]")
 _POSUN = re.compile(r"[D-Z]{2}[ipt][D-Z\]]|[D-Z][ipt][D-Z]{2}")
 _SYMBOLY = re.compile(r"[<>^|\\]")
 _VELKE = re.compile(r"[A-Z]")
+# po odebrání českých písmen s diakritikou zbudou jen cizí (À, ý v roli Č apod.)
+_CESKE_PRYC = str.maketrans("", "", "áéíóúýÁÉÍÓÚÝ")
 _PISMENO = re.compile(r"[^\W\d_]")
 
 
@@ -168,9 +170,15 @@ def _vycisti_radek(radek: str) -> str:
     if not any(jiste):
         return radek
     s_pismeny = [i for i, s in enumerate(slova) if _PISMENO.search(s)]
-    citelnych = sum(1 for i in s_pismeny if not jiste[i] and re.search(r"[a-záčďéěíňóřšťúůýž]{4}", slova[i]))
-    # řádek, kde je smetí aspoň polovina slov a čitelná skoro žádná, je celý z vložené grafiky
-    if sum(jiste[i] for i in s_pismeny) * 2 >= len(s_pismeny) and citelnych < 3:
+    # celý řádek mizí, jen když v něm nezbývá nic čitelného — datum, čas
+    # nebo název akce vedle rozsypané grafiky se zachovají
+    citelnych = sum(
+        1 for i in s_pismeny
+        if not jiste[i] and not _mozna_smeti(slova[i])
+        and re.search(r"[^\W\d_]{3}", slova[i]) and not _NECESKE.search(slova[i])
+        and not re.search(r"[À-ÿ]", slova[i].translate(_CESKE_PRYC))
+    )
+    if citelnych == 0:
         return ""
     pryc = list(jiste)
     # nejistá slova mizí, jen když na jisté smetí přímo navazují
