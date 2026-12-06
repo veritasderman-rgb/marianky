@@ -77,7 +77,7 @@ if (firma.zanik) {
 
 const naOse = slucUdalosti(vlastni, zJednotneOsy);
 const zdrojeOsy = [
-  'ARES — rejstříkové zápisy',
+  'ARES, rejstříkové zápisy',
   ...popisModulu(zOsy?.data.moduly ?? []),
 ];
 
@@ -97,7 +97,7 @@ const dlazdice: Polozka[] = [
     hodnota: firma.prvniRok && firma.posledniRok ? `${firma.prvniRok}–${firma.posledniRok}` : '—',
     doplnek:
       firma.prvniRok && firma.posledniRok
-        ? 'roky, ve kterých má registr smlouvu'
+        ? 'roky, ze kterých je v registru smlouva'
         : 'v registru smluv města firma není',
   },
   {
@@ -106,7 +106,7 @@ const dlazdice: Polozka[] = [
     doplnek: firma.zanik
       ? `výmaz ${datumVolneKratke(firma.zanik)}, zápis ${firma.vznik ? datumVolneKratke(firma.vznik) : 'v datech není'}`
       : firma.vznik
-        ? `zápis ${datumVolneKratke(firma.vznik)}; datum výmazu zdroj nemá — není to „trvá"`
+        ? `zápis ${datumVolneKratke(firma.vznik)}. Datum výmazu neznáme, firma trvat může i nemusí`
         : 'datum vzniku v datech není',
   },
   {
@@ -114,8 +114,8 @@ const dlazdice: Polozka[] = [
     hodnota: firma.zamestnancuRozsah ?? '—',
     doplnek:
       firma.zamestnancuRozsah === null
-        ? 'registr u téhle firmy pásmo nevede — není to nula'
-        : 'pásmo z registru ekonomických subjektů, ne přesný počet',
+        ? 'registr u téhle firmy pásmo nevede, nulu to neznamená'
+        : 'pásmo z registru ekonomických subjektů, přesný počet neznáme',
   },
 ];
 
@@ -124,7 +124,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
 
 <Zaklad titulek={firma.nazev} aktivni="firmy" nadpis={firma.nazev}>
   <p class="uvod">
-    {firma.ico ? <>IČO <span class="mono">{firma.ico}</span></> : <>bez IČO — zdroj ho u téhle firmy neuvádí</>}
+    {firma.ico ? <>IČO <span class="mono">{firma.ico}</span></> : <>IČO u téhle firmy v datech není</>}
     {firma.pravniForma && <> · {firma.pravniForma}</>}
     {firma.obor && <> · {firma.obor}</>}
     {firma.adresa && <> · {firma.adresa}</>}
@@ -133,23 +133,23 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
   {
     firma.sidloVObci === false && (
       <p class="graf-poznamka">
-        Tahle firma dnes sídlí mimo Mariánské Lázně. ARES ji k městu váže historickou adresou —
-        v přehledu je proto, že tu dřív sídlila, ne proto, že tu sídlí teď.
+        Tahle firma dnes sídlí mimo Mariánské Lázně. V přehledu je, protože tu sídlila dřív
+        a ARES ji podle staré adresy pořád vede u města.
       </p>
     )
   }
 
   <section class="karta">
-    <h2 class="karta__nadpis">Podle čeho je firma v přehledu zvýrazněná</h2>
+    <h2 class="karta__nadpis">Proč je firma v přehledu</h2>
     <p class="karta__podnadpis">
-      Kritéria přebírá web ze zdroje a každé se dá dohledat. Zvýraznění není hodnocení firmy —
-      jen upozornění, že s městem něco spojuje.
+      Každý důvod se dá dohledat ve zdroji. Firmu tím nehodnotíme, jen říkáme,
+      že ji s městem něco spojuje.
     </p>
     <ul class="duvody">
       {firma.kriteria.map((k) => (
         <li>
           <span class="duvod__nazev">{k.nazev}</span>
-          {k.detail && <span class="duvod__detail"> — {k.detail}</span>}
+          {k.detail && <span class="duvod__detail">: {k.detail}</span>}
           {k.zdroj && <span class="stav-dat__zdroj"> (zdroj: {nazevZdroje(k.zdroj)})</span>}
         </li>
       ))}
@@ -161,10 +161,9 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
   {
     firma.mestskyHolding && (
       <p class="graf-poznamka">
-        Tohle je subjekt městského holdingu. Peníze, které mu město posílá, nejsou platby cizí
-        firmě, ale financování vlastní organizace — technických služeb, kultury, sportovišť. Bez
-        tohohle rozlišení by přehled tvrdil opak toho, co v datech stojí.
-        {firma.vnitromestskyPrevod && ' Zdroj u smluv s touhle firmou uvádí, že jde o přesun peněz uvnitř města.'}
+        Tahle firma patří do městského holdingu. Peníze od města jsou tedy financování vlastní
+        organizace, jako jsou technické služby, kultura nebo sportoviště. Platba cizí firmě to není.
+        {firma.vnitromestskyPrevod && ' U smluv s touhle firmou je ve zdroji poznámka, že jde o přesun peněz uvnitř města.'}
       </p>
     )
   }
@@ -175,9 +174,9 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
         id="osa-firmy"
         nadpis="Časová osa firmy"
         udalosti={naOse}
-        popis="Zápis a výmaz v rejstříku, smlouvy s městem a další doložené události. Roky bez jediné události zabírají na ose stejně místa jako ostatní — mezera je informace."
+        popis="Zápis a výmaz v rejstříku, smlouvy s městem a další doložené události. Roky bez události zabírají na ose stejně místa jako ostatní, takže jsou vidět i mezery."
         zdroje={zdrojeOsy}
-        neuplnost="Osa neobsahuje činnost firmy jako takovou, jen to, co je v našich datech — rejstříkové zápisy a doklady o vztahu k městu."
+        neuplnost="Na ose je jen to, co máme v datech, tedy rejstříkové zápisy a doklady o vztahu k městu. Co dalšího firma dělala, z ní nepoznáte."
       />
     )
   }
@@ -185,9 +184,9 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
   {
     firma.hlidac && (
       <section class="karta">
-        <h2 class="karta__nadpis">Doplňky z Hlídače státu</h2>
+        <h2 class="karta__nadpis">Co o firmě ví Hlídač státu</h2>
         <p class="karta__podnadpis">
-          Hlídač uvádí pásma, ne čísla. Přesný obrat ani počet zaměstnanců nezveřejňuje ani on,
+          Hlídač uvádí jen pásma. Přesný obrat ani počet zaměstnanců nezveřejňuje on
           ani ARES.
         </p>
         <div class="tabulka-obal">
@@ -213,8 +212,8 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
           </table>
         </div>
         <p class="graf-poznamka">
-          Poslední řádek je údaj o OSOBÁCH ve vedení, ne o firmě, a neříká nic o tom, že by na
-          něčem bylo něco v nepořádku. Politická angažovanost je veřejná a legální věc.
+          Poslední řádek se týká lidí ve vedení, o firmě samotné nic neříká. Neznamená,
+          že je něco v nepořádku. Politická angažovanost je veřejná a legální.
           {firma.hlidac.odkaz && (
             <>
               {' '}
@@ -236,7 +235,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
       modul="firmy × registr smluv"
       poznamky={
         zMesta.stav === 'ok' && poLetech.length === 0
-          ? ['Firma je v přehledu z jiného důvodu než obchodu s městem — v registru smluv města se nenašla.']
+          ? ['V registru smluv města jsme firmu nenašli. V přehledu je z jiného důvodu než kvůli obchodu s městem.']
           : []
       }
     />
@@ -244,7 +243,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
       poLetech.length > 0 && (
         <>
           <p class="karta__podnadpis">
-            {vRegistru?.smer === 'prijem' ? 'Město od firmy inkasovalo' : 'Město firmě zaplatilo'}{' '}
+            {vRegistru?.smer === 'prijem' ? 'Město od firmy dostalo' : 'Město firmě zaplatilo'}{' '}
             {kc(vRegistru?.celkem ?? null)} ve {cislo(vRegistru?.smluv ?? 0)}{' '}
             {sklonuj(vRegistru?.smluv ?? 0, 'smlouvě', 'smlouvách', 'smlouvách')}
             {vRegistru?.smluvBezCeny ? `, z toho ${cislo(vRegistru.smluvBezCeny)} bez uvedené ceny` : ''}.
@@ -266,7 +265,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
           </div>
           {vRegistru?.smluvBezCeny ? (
             <p class="graf-poznamka">
-              Smlouvy bez uvedené ceny se do objemů nezapočítávají. Chybějící cena není nula.
+              Smlouvy bez uvedené ceny do součtů nepočítáme. Kolik stály, nevíme.
             </p>
           ) : null}
         </>
@@ -286,7 +285,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
         <>
           {' · '}
           <a href={`https://www.hlidacstatu.cz/subjekt/${firma.ico}`} rel="noreferrer noopener">
-            profil na Hlídači státu
+                        Profil na Hlídači státu
           </a>
         </>
       )

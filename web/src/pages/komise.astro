@@ -197,7 +197,7 @@ function navrhHtml(n: Navrh): string {
   const hlas = hl
     ? `<span class="rozdeleni-hlasu"><span>pro ${hl.pro}</span><span>proti ${hl.proti}</span>` +
       `<span>zdrželo se ${hl.zdrzel}</span></span>`
-    : `<span class="stav-dat__zdroj">hlasování zápis neuvádí</span>`;
+    : `<span class="stav-dat__zdroj">hlasování v zápisu není</span>`;
   /* Věta z textu není totéž co formální usnesení, o kterém se hlasovalo.
      Rozdíl musí být vidět, ne schovaný v datech. */
   const zdroj =
@@ -231,7 +231,7 @@ function navrhHtml(n: Navrh): string {
     `<p class="polozka__nazev">${esc(n.u.text)}</p>` +
     /* Zkrácený text se musí poznat, aby se necitoval jako celý. */
     (n.u.zkraceno
-      ? `<p class="stav-dat__zdroj">Text je zkrácený — celé znění je v zápisu.</p>`
+      ? `<p class="stav-dat__zdroj">Text je zkrácený, celé znění najdete v zápisu.</p>`
       : '') +
     `<div class="polozka__meta">` +
     (smer ? `<span class="znacka znacka--vazba">${esc(smer)}</span>` : '') +
@@ -269,7 +269,7 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
   titulek="Komise a výbory"
   aktivni="komise"
   nadpis="Komise a výbory"
-  uvod="Komise rady a výbory zastupitelstva jsou místo, kde návrh vzniká dřív, než o něm rada hlasuje. Zápisy z jednání jsou veřejné a je z nich vidět, co komise doporučila — i kdo na jednání přišel."
+  uvod="Komise rady a výbory zastupitelstva připravují návrhy dřív, než o nich hlasuje rada. Ze zápisů je vidět, co doporučily a kdo na jednání přišel."
 >
   <StavDat
     stav={zOrganu.stav}
@@ -307,9 +307,9 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
       <section>
         <h2>Co komise navrhují</h2>
         <p class="uvod">
-          Věty, kterými se komise obracejí na radu, od nejnovější. Vypsané tak, jak stojí
-          v zápisu. Přehled z nich nevyvozuje závěr a netvrdí, že se jimi rada řídila —
-          jestli návrh prošel, je vidět v <a href="/usneseni">usneseních</a>.
+          Věty, kterými se komise obracejí na radu, od nejnovější. Opisujeme je tak, jak stojí
+          v zápisu. Jestli se jimi rada řídila, z nich nepoznáte. Co rada schválila,
+          najdete v <a href="/usneseni">usneseních</a>.
         </p>
         <CastiPoCastech
           casti={davkyNavrhu}
@@ -348,7 +348,7 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
     bezZapisu.length > 0 && (
       <section class="karta">
         <h2 class="karta__nadpis">Které komise zápisy nezveřejňují</h2>
-        <p class="karta__podnadpis">Prázdná buňka v tabulce je taky údaj.</p>
+        <p class="karta__podnadpis">Komise, které mezi dokumenty města nemají žádný zápis.</p>
         <p>
           {bezZapisu.map((o, i) => (
             <>
@@ -357,13 +357,13 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
             </>
           ))}{' '}
           {sklonuj(bezZapisu.length, 'nemá', 'nemají', 'nemá')} v rejstříku dokumentů ani
-          jeden zápis. Neznamená to, že se nescházejí — jednání komisí jsou podle usnesení
-          rady č. RM/555/16 veřejná. Znamená to, že se z nich veřejně nedozvíme nic:
-          <strong> co projednaly, co doporučily radě a kdo tam byl, zůstává mimo dosah.</strong>
+          jeden zápis. Scházet se můžou, jednání komisí jsou podle usnesení
+          rady č. RM/555/16 veřejná. Bez zápisů se ale nedá zjistit,
+          <strong> co projednaly, co doporučily radě a kdo tam byl.</strong>
         </p>
         <p>
-          U ostatních komisí je z čeho číst, a rozdíl je vidět na první pohled — Komise
-          lázeňství zveřejnila 87 zápisů, Komise školství 16.
+          Ostatní komise zápisy zveřejňují, i když v různém počtu. Komise
+          lázeňství jich zveřejnila 87, Komise školství 16.
         </p>
       </section>
     )
@@ -443,8 +443,7 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
       <section>
         <h2>Kdo v komisích sedí</h2>
         <p class="uvod">
-          Složení tak, jak je uvádí web města. Role se přebírá ze zdroje; kde chybí, je
-          prázdná — doplnit „člen“ by byl dohad.
+          Složení podle webu města. Kde web roli neuvádí, necháváme ji prázdnou.
         </p>
         <div class="tabulka-obal">
           <table>
@@ -476,45 +475,45 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
 
   <JakPocitame>
     <p>
-      Zápisy z jednání zveřejňuje město v dokumentech úřadu. Sběrač stáhne rejstřík
-      i soubory a převede PDF na text; rozbor pak z textu vytáhne účast, body programu
+      Zápisy z jednání zveřejňuje město mezi dokumenty úřadu. Stáhneme je, PDF převedeme
+      na text a z něj vybereme, kdo byl přítomen, body programu
       a věty, kterými se komise obrací na radu.
     </p>
     <p>
-      <strong>Formální usnesení a věta ze zápisu nejsou totéž.</strong> O usnesení se
-      hlasovalo a zápis u něj uvádí počty. Starší zápisy bloky „Usnesení“ nemají a návrh
-      je v nich běžnou větou („Komise sportu jednohlasně odsouhlasila…“). Obojí se vypisuje,
-      ale je u toho napsané, odkud pochází — bez toho rozlišení by starší jednání vypadala
-      jako schůzky, na kterých komise nic nenavrhla.
+      <strong>Usnesení komise a věta ze zápisu jsou dvě různé věci.</strong> O usnesení se
+      hlasovalo a zápis u něj uvádí počty hlasů. Starší zápisy část „Usnesení“ nemají a návrh
+      je v nich obyčejnou větou („Komise sportu jednohlasně odsouhlasila…“). Vypisujeme obojí
+      a u každého píšeme, odkud je. Jinak by starší jednání vypadala,
+      jako by na nich komise nic nenavrhla.
     </p>
     <p>
-      <strong>Ne všechno se podařilo přečíst — a chybí to ze tří různých důvodů.</strong>{' '}
+      <strong>Všechno se nám přečíst nepodařilo, a to ze tří důvodů.</strong>{' '}
       Rejstřík města má {cislo(souhrn.v_rejstriku ?? 0)} dokumentů:{' '}
       {cislo(typy.pdf ?? 0)} PDF, {cislo(typy.zip ?? 0)} archivů ZIP a{' '}
-      {cislo(typy.docx ?? 0)} dokument Wordu. Text se podařilo vytáhnout z{' '}
+      {cislo(typy.docx ?? 0)} dokument Wordu. Text jsme získali z{' '}
       {cislo(souhrn.s_textem ?? 0)} z nich, z toho {cislo(souhrn.z_archivu ?? 0)}{' '}
-      <strong>z archivů</strong> — město v nich zveřejňuje zápis spolu s podklady
-      jednání. Vedle zápisů v nich leželo {cislo(souhrn.priloh_v_archivech ?? 0)}{' '}
+      <strong>z archivů</strong>. V těch město zveřejňuje zápis spolu s podklady
+      jednání. Vedle zápisů v nich bylo {cislo(souhrn.priloh_v_archivech ?? 0)}{' '}
       {sklonuj(souhrn.priloh_v_archivech ?? 0, 'příloha', 'přílohy', 'příloh')}: rozpočty,
-      žádosti o dotace, prezenční listiny. Ty se nečtou — jsou to podklady, ne zápis.
+      žádosti o dotace, prezenční listiny. Ty nečteme, jsou to podklady k jednání.
     </p>
     <p>
-      <strong>Který soubor v archivu je zápis, rozhoduje jeho jméno, ne velikost.</strong>{' '}
-      Příloha bývá naskenovaná, a tím pádem několikrát větší než samotný zápis. Soubor
-      s „příloha“, „prezenční listina“, „žádost“ nebo „rozpočet“ v názvu se za zápis
-      nevydává nikdy — raději archiv vynechat, než uložit žádost o dotaci jako jednání
-      komise.
+      <strong>Zápis v archivu poznáme podle názvu souboru.</strong>{' '}
+      Podle velikosti to nejde, příloha bývá naskenovaná a několikrát větší než zápis. Soubor,
+      který má v názvu „příloha“, „prezenční listina“, „žádost“ nebo „rozpočet“, za zápis
+      nikdy nebereme. Raději archiv vynecháme, než abychom uložili žádost o dotaci jako
+      jednání komise.
     </p>
     <p>
-      <strong>Co zbývá, jsou skeny.</strong> PDF, ze kterých převod nevrátí nic — ať leží
-      v rejstříku samostatně, nebo uvnitř archivu. Tam by pomohlo OCR a zatím na ně
-      nedosáhneme.
+      <strong>Zbytek jsou skeny.</strong> Z těchhle PDF žádný text nedostaneme, ať jsou
+      v rejstříku samostatně, nebo uvnitř archivu. Pomohlo by rozpoznání textu (OCR),
+      to zatím nemáme.
     </p>
     <p>
-      <strong>Zápisy, které rozbor nezvládl, ale skeny nejsou.</strong> U{' '}
-      {cislo(souhrn.nerozebranych ?? 0)} zápisů se nepodařilo najít ani bod programu, ani
-      usnesení — přestože text mají. Chybí jim struktura: jednání je zapsané jako souvislé
-      vyprávění bez číslovaných bodů a bez bloku „Usnesení“.{' '}
+      <strong>Některé zápisy text mají, a stejně jsme si s nimi neporadili.</strong> U{' '}
+      {cislo(souhrn.nerozebranych ?? 0)} zápisů jsme nenašli bod programu ani
+      usnesení. Jednání je v nich zapsané jako souvislé
+      vyprávění bez číslovaných bodů a bez části „Usnesení“.{' '}
       {duvody.length > 0 && (
         <>
           Konkrétně:{' '}
@@ -526,21 +525,21 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
           ))}.
         </>
       )}{' '}
-      Ke každému je důvod i v datech — „nepodařilo se to přečíst“ bez důvodu je jen omluva.
+      Důvod máme v datech u každého z nich.
     </p>
     <p>
-      <strong>Návrh, který komise nepřijala, není doporučení.</strong> Zápisy to říkají
+      <strong>Návrh, který komise nepřijala, za doporučení nepočítáme.</strong> Zápisy to píšou
       až za hlasováním („PRO: 4 PROTI: 2 … Navržené usnesení nebylo přijato“). Takový bod
-      je označený a mezi doporučení se nepočítá — bez toho by tvrdil pravý opak toho, co
-      komise rozhodla. Kde zápis o přijetí mlčí, zůstává to prázdné: kvórum komisí odsud
-      vidět není a dopočítávat ho z počtu hlasů by byl dohad.
+      označujeme, jinak by říkal opak toho, co komise rozhodla. Kde zápis o přijetí
+      nic nepíše, necháváme to prázdné. Kolik hlasů komise k přijetí potřebuje, nevíme,
+      a z počtu hlasů to odhadovat nechceme.
     </p>
     <p>
-      <strong>Návaznost na radu je dvojí.</strong> Když usnesení samo jmenuje komisi
-      i datum jejího jednání, je spojení doložené — jen se cituje zdroj. Když se shoduje
-      jen téma, je to odhad, u kterého je napsané, jak silný je a z čeho vyšel. Ani
-      jedno neříká, <em>proč</em> rada rozhodla: že zápis ležel na stole, neznamená, že
-      se jím rada řídila. Postup je popsaný v{' '}
+      <strong>Spojení s radou je dvojí.</strong> Když usnesení rady samo jmenuje komisi
+      i datum jejího jednání, je spojení doložené. Když se shoduje
+      jen téma, je to náš odhad a píšeme u něj, jak je jistý a z čeho vychází. Ani
+      jedno neříká, <em>proč</em> rada rozhodla. Že měla zápis na stole, ještě neznamená,
+      že se jím řídila. Postup je popsaný v{' '}
       <code>pipeline/retez_komise.py</code>.
     </p>
   </JakPocitame>

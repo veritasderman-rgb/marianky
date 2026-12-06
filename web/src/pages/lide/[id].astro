@@ -106,7 +106,7 @@ const rez: Rez | null = profil?.celek ?? null;
 
 /** Podíl se u malého vzorku neukazuje — zdroj to výslovně zakazuje. */
 function podilNeboPocet(hodnota: number | null, pocet: number | null, maly: boolean): string {
-  if (maly) return pocet === null ? '—' : `${cislo(pocet)} hlasování (na podíl je vzorek malý)`;
+  if (maly) return pocet === null ? '—' : `${cislo(pocet)} hlasování (na procenta je jich málo)`;
   return procenta(hodnota);
 }
 
@@ -123,7 +123,7 @@ const dlazdice: Polozka[] = rez
       {
         popisek: 'Odevzdaných hlasů',
         hodnota: cislo(rez.hlasoval ?? 0),
-        doplnek: `${podilNeboPocet(rez.podil_hlasoval, rez.hlasoval, rez.maly_vzorek)} — pro, proti nebo zdržel se`,
+        doplnek: `${podilNeboPocet(rez.podil_hlasoval, rez.hlasoval, rez.maly_vzorek)}, tedy pro, proti nebo zdržel se`,
       },
       {
         popisek: 'Neúčast',
@@ -160,7 +160,7 @@ const dlazdice: Polozka[] = rez
         doplnek:
           st.podilOdevzdanych === null
             ? undefined
-            : `${procenta(st.podilOdevzdanych)} — pro, proti nebo zdržel se`,
+            : `${procenta(st.podilOdevzdanych)}, tedy pro, proti nebo zdržel se`,
       },
       { popisek: 'Hlasoval pro', hodnota: cislo(st.pocty.pro ?? 0) },
       { popisek: 'Hlasoval proti', hodnota: cislo(st.pocty.proti ?? 0) },
@@ -213,7 +213,7 @@ const variantyTemat: Varianta[] =
             );
             if (temataOsoby.length > temataGraf.length) {
               g.poznamky.push(
-                `Zobrazeno ${cislo(temataGraf.length)} nejčastějších témat z ${cislo(temataOsoby.length)}.`,
+                `Ukazujeme ${cislo(temataGraf.length)} nejčastějších témat z ${cislo(temataOsoby.length)}.`,
               );
             }
             g.poznamky.push(
@@ -279,7 +279,7 @@ if (zJednotneOsy.length === 0) {
         druh: 'funkce',
         nadpis: f.nazev,
         jistota: 'fakt',
-        detail: f.do ? `do ${f.do}` : 'v datech bez konce — nemusí to znamenat, že funkce trvá',
+        detail: f.do ? `do ${f.do}` : 'konec v datech chybí, funkce ale trvat nemusí',
         zdroj: 'přehled osobností města',
         osoby: [osoba.id],
       }),
@@ -302,7 +302,7 @@ if (zJednotneOsy.length === 0) {
         datum: j.datum,
         presnost: 'den',
         druh: 'hlasovani',
-        nadpis: `${nazevOrganu(j.organ)} — ${cislo(j.celkem)} ${sklonuj(j.celkem, 'hlasování', 'hlasování', 'hlasování')}`,
+        nadpis: `${nazevOrganu(j.organ)}: ${cislo(j.celkem)} ${sklonuj(j.celkem, 'hlasování', 'hlasování', 'hlasování')}`,
         jistota: 'fakt',
         detail: Object.entries(j.hlasy)
           .map(([h, p]) => `${nazevHlasu(h)} ${cislo(p)}×`)
@@ -364,10 +364,10 @@ const radkyHistorie = st.zaznamy.map((u) => {
   {
     !maProfil && (
       <div class="stav-dat stav-dat--chybi">
-        <strong class="stav-dat__nadpis">Profil zatím není</strong>
+        <strong class="stav-dat__nadpis">Profil zatím nemáme</strong>
         <span>
-          Tahle osoba se objevuje ve jmenovitých hlasováních, ale popis, funkce ani zdroje
-          k ní zatím nemáme. Níže je jen to, co plyne přímo z dat.
+          Tenhle člověk je ve jmenovitých hlasováních, ale popis, funkce ani zdroje
+          k němu zatím nemáme. Níž najdete jen to, co o něm máme v datech.
         </span>
       </div>
     )
@@ -384,7 +384,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
     osoba.funkce && osoba.funkce.length > 0 && (
       <section class="karta">
         <h2 class="karta__nadpis">Funkce</h2>
-        <p class="karta__podnadpis">Funkce se v čase mění — proto s platností, ne jako aktuální stav.</p>
+        <p class="karta__podnadpis">Funkce se mění, proto u každé uvádíme, odkdy dokdy platila.</p>
         <div class="tabulka-obal">
           <table>
             <thead>
@@ -411,11 +411,11 @@ const radkyHistorie = st.zaznamy.map((u) => {
         id="osa-osoby"
         nadpis="Časová osa"
         udalosti={naOse}
-        popis="Funkce jako vodorovné pruhy, jednání a zmínky v tisku jako značky. Osa je lineární v čase, takže je z ní vidět i to, kdy se dlouho nic nedělo."
+        popis="Funkce jsou vodorovné pruhy, jednání a zmínky v tisku značky. Každý rok má na ose stejnou šířku, takže je vidět i to, kdy se dlouho nic nedělo."
         zdroje={zdrojeOsy}
-        neuplnost={`Osa ukazuje jen zaznamenanou veřejnou činnost z našich dat. Prázdné období neznamená, že osoba nic nedělala — znamená, že o tom v datech nic nemáme.${
+        neuplnost={`Na ose je jen veřejná činnost, kterou máme v datech. Prázdné období znamená, že o něm nic nemáme. Jestli v té době dotyčný něco dělal, nevíme.${
           hlasovaniMimoOsu
-            ? ` Hlasování je na ose jen výběr; dalších ${cislo(hlasovaniMimoOsu)} zůstává v souhrnných číslech a v tabulce hlasovací historie níže.`
+            ? ` Z hlasování je na ose jen výběr. Dalších ${cislo(hlasovaniMimoOsu)} najdete v souhrnných číslech a v tabulce hlasovací historie níž.`
             : ''
         }`}
       />
@@ -438,14 +438,14 @@ const radkyHistorie = st.zaznamy.map((u) => {
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
-          Jmenovatel je počet hlasování, kde je osoba na jmenovité listině — ne počet všech
-          jednání orgánu. Kdo na listině není, nemusel chybět: nemusel v tu dobu být členem
-          orgánu. Podíly proto vypovídají o zaznamenaných hlasováních, ne o docházce, a neúčast
-          nemá v datech uvedený důvod.
+          Procenta počítáme z hlasování, kde je člověk na jmenovité listině. Všechna jednání
+          orgánu to být nemusí. Kdo na listině chybí, nemusel v tu dobu být členem
+          orgánu. Čísla tedy popisují zaznamenaná hlasování, docházku z nich spočítat nejde.
+          Důvod neúčasti v datech není.
           {profil && profil.podleOrganu.length > 0 && (
             <>
               {' '}
-              {`Rozdělení podle orgánu: ${profil.podleOrganu
+              {`Podle orgánu: ${profil.podleOrganu
                 .map((o) => `${nazevOrganu(o.organ)} ${cislo(o.rez.prilezitosti ?? 0)}`)
                 .join(', ')}.`}
             </>
@@ -454,13 +454,13 @@ const radkyHistorie = st.zaznamy.map((u) => {
 
         {spolehliveOmluvy.length > 0 && (rez?.omluven ?? 0) >= 0 && rez && (
           <p class="graf-poznamka">
-            Omluvenou a neomluvenou neúčast lze rozlišit jen tam, kde zdroj příznak omluvy zapisuje:
+            Omluvenou a neomluvenou neúčast umíme rozlišit jen tam, kde se omluva do zápisu píše:
             {' '}
             {spolehliveOmluvy.map((o) => `${nazevOrganu(o.organ)} od roku ${o.od}`).join(', ')}.
-            U starších zápisů je každá neúčast vedená jako „nepřítomen", ačkoliv se lidé
-            samozřejmě omlouvali.
+            Starší zápisy vedou každou neúčast jako „nepřítomen“, i když se lidé
+            omlouvali.
             {profil?.rozliseniOmluv?.podil !== null && profil?.rozliseniOmluv?.podil !== undefined && (
-              <> U této osoby má rozlišení {procenta(profil.rozliseniOmluv.podil)} hlasování.</>
+              <> U tohoto člověka jde omluva rozlišit u {procenta(profil.rozliseniOmluv.podil)} hlasování.</>
             )}
           </p>
         )}
@@ -469,7 +469,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
           <GrafKarta
             id="rozlozeni-hlasu"
             nadpis="Rozložení hlasů"
-            popis="Kolikrát osoba hlasovala jak. Neúčast je uvedená jako záznam z dat — přehled z ní nic nevyvozuje."
+            popis="Jak často hlasuje pro, proti nebo chybí. Důvod neúčasti v datech není."
             varianty={variantyRozlozeni}
           />
         )}
@@ -478,7 +478,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
           <GrafKarta
             id="temata-osoby"
             nadpis="Aktivita podle témat"
-            popis="U kolika hlasování se objevilo které téma. Témata jsou přiřazená k usnesení, nevznikají posouzením obsahu hlasování."
+            popis="Kolika hlasování se které téma týkalo. Témata přebíráme od usnesení, obsah hlasování sami neposuzujeme."
             varianty={variantyTemat}
           />
         )}
@@ -489,8 +489,8 @@ const radkyHistorie = st.zaznamy.map((u) => {
             <p class="karta__podnadpis">
               Body, kde usnesení uvádí částku nad{' '}
               {profil.velkeCastky.prah_czk === null ? 'stanovenou hranicí' : kc(profil.velkeCastky.prah_czk)}.
-              Zdroj u nich publikuje jen počty hlasování, ne součty korun — část částek je
-              v podkladech zjevně špatně načtená a součet by lhal.
+              Uvádíme jen počty hlasování. Koruny nesčítáme, protože část částek je
+              v podkladech zjevně špatně načtená.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -515,11 +515,10 @@ const radkyHistorie = st.zaznamy.map((u) => {
 
         {profil?.odchylky && profil.odchylky.porovnatelnych !== null && (
           <section class="karta">
-            <h2 class="karta__nadpis">Hlasy odlišné od většiny vlastního uskupení</h2>
+            <h2 class="karta__nadpis">Hlasování jinak než vlastní uskupení</h2>
             <p class="karta__podnadpis">
-              Porovnává se jen tam, kde hlasovali aspoň dva členové téhož uskupení. Je to prostý
-              rozdíl v datech, ne hodnocení — hlasovat jinak než klub je běžná součást
-              zastupitelské práce.
+              Porovnáváme jen hlasování, kde hlasovali aspoň dva členové téhož uskupení.
+              Hlasovat jinak než klub je běžná součást zastupitelské práce.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -560,9 +559,9 @@ const radkyHistorie = st.zaznamy.map((u) => {
           <section class="karta">
             <h2 class="karta__nadpis">Shoda hlasování s ostatními</h2>
             <p class="karta__podnadpis">
-              Podíl hlasování, kde oba odevzdali stejný hlas, ze společných hlasování. Neúčast se
-              nepočítá jako neshoda. Vysoká shoda vzniká i tím, že se většina bodů schvaluje
-              jednomyslně — sama o sobě neznamená domluvu.
+              Jak často oba hlasovali stejně, počítáno ze společných hlasování. Neúčast za
+              neshodu nepočítáme. Většina bodů se schvaluje jednomyslně, takže vysoká shoda
+              sama o sobě domluvu neznamená.
             </p>
             <div class="mrizka-2">
               {(
@@ -620,7 +619,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
         co="Hlasovací profil (shoda mezi zastupiteli, odchylky od uskupení, velké částky)"
         modul="hlasovací profily"
         poznamky={[
-          'Statistiky výše jsou spočítané přímo z hlasovacích dat. Rozlišení omluvené neúčasti a shoda mezi zastupiteli se počítají jinde a zatím nejsou.',
+          'Čísla výš jsme spočítali přímo z hlasování. Omluvenou neúčast a shodu mezi zastupiteli zatím spočítané nemáme.',
         ]}
       />
     )
@@ -633,7 +632,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
       <section class="karta">
         <h3 class="karta__nadpis">V komisích a výborech</h3>
         <p class="karta__podnadpis">
-          Složení a role z rozcestníku samosprávy, docházka ze zápisů z jednání.
+          Složení a role bereme z rozcestníku samosprávy, docházku ze zápisů z jednání.
         </p>
         <div class="tabulka-obal">
           <table>
@@ -680,11 +679,11 @@ const radkyHistorie = st.zaznamy.map((u) => {
           </table>
         </div>
         <p class="stav-dat__zdroj">
-          „Jmenován na“ je počet jednání, na kterých zápis toho člověka uvádí —{' '}
-          <strong>ne počet všech jednání orgánu</strong>. Složení komisí se v čase mění
-          a jinak by členovi jmenovanému letos vyšly absence z let, kdy v orgánu nebyl.
-          Kde je pomlčka, orgán zápisy nezveřejňuje nebo se z nich hlavička nedala
-          přečíst; není to nulová účast. Podrobnosti jsou v{' '}
+          „Jmenován na“ je počet jednání, u kterých je ten člověk v zápisu uvedený.{' '}
+          <strong>Všech jednání orgánu mohlo být víc.</strong> Složení komisí se mění
+          a členovi jmenovanému letos by jinak vyšly absence z let, kdy v orgánu nebyl.
+          Pomlčka znamená, že orgán zápisy nezveřejňuje nebo se z nich hlavička nedala
+          přečíst. Nulová účast to není. Podrobnosti najdete v{' '}
           <a href="/komise#ucast-v-komisich">přehledu komisí</a>.
         </p>
       </section>
@@ -699,7 +698,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
     modul="propojení dat"
     poznamky={
       zOsobFirem.stav === 'ok' && zaznamOsoby !== null && zaznamOsoby.firmyZjisteny && firmy.length === 0
-        ? ['Identita byla dohledaná, ale žádné angažmá ve firmě u ní zdroj nevede.']
+        ? ['Člověka jsme v rejstříku dohledali, ale žádná firma u něj uvedená není.']
         : []
     }
   />
@@ -707,12 +706,12 @@ const radkyHistorie = st.zaznamy.map((u) => {
   {
     zaznamOsoby !== null && !zaznamOsoby.firmyZjisteny && (
       <div class="stav-dat stav-dat--chybi">
-        <strong class="stav-dat__nadpis">Firmy se nedohledaly</strong>
+        <strong class="stav-dat__nadpis">Firmy jsme nedohledali</strong>
         <span>
-          Zdroj u téhle osoby seznam firem nevede: {popisOvereni(zaznamOsoby.overeni.stav)}
+          U tohoto člověka seznam firem nemáme: {popisOvereni(zaznamOsoby.overeni.stav)}
           {zaznamOsoby.overeni.kandidatu !== null && zaznamOsoby.overeni.kandidatu > 1 && (
-            <> — v rejstříku je {cislo(zaznamOsoby.overeni.kandidatu)} osob téhož jména</>
-          )}. Neznamená to, že žádné firmy nemá; znamená to, že se nedaly spolehlivě přiřadit.
+            <>, v rejstříku je {cislo(zaznamOsoby.overeni.kandidatu)} osob téhož jména</>
+          )}. Firmy mít může, jen se mu nedaly spolehlivě přiřadit.
         </span>
       </div>
     )
@@ -722,8 +721,8 @@ const radkyHistorie = st.zaznamy.map((u) => {
     firmy.length > 0 && (
       <section class="karta">
         <p class="karta__podnadpis">
-          Všechny firmy, ve kterých je osoba podle zdrojů uvedená — včetně těch, které s městem
-          nijak neobchodují. Z {cislo(firmy.length)} {sklonuj(firmy.length, 'firmy', 'firem', 'firem')}
+          Všechny firmy, ve kterých tohoto člověka najdeme, včetně těch, které s městem
+          neobchodují. Z {cislo(firmy.length)} {sklonuj(firmy.length, 'firmy', 'firem', 'firem')}
           {' '}je {cislo(mestskych)} organizace města, {cislo(obchodujicich)} obchoduje s městem
           zvenčí a {cislo(bezVazby)} s městem neobchoduje.
         </p>
@@ -753,7 +752,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
                     )}
                   </td>
                   <td>{popisVztahu(f.vztah)}</td>
-                  <td>{f.role.length > 0 ? f.role.join(', ') : 'zdroj ji u firmy neuvádí'}</td>
+                  <td>{f.role.length > 0 ? f.role.join(', ') : 'neuvedena'}</td>
                   <td class="cislo">
                     {f.vztah === 'bez-vazby-na-mesto'
                       ? '—'
@@ -770,9 +769,9 @@ const radkyHistorie = st.zaznamy.map((u) => {
         </div>
 
         <p class="graf-poznamka">
-          Zápis ve firmě je veřejný údaj z rejstříku. Sám o sobě neznamená nic víc, než že je
-          osoba ve firmě zapsaná — přehled z něj nevyvozuje žádný závěr. Sloupec „Od města" je
-          objem smluv mezi městem (či jeho organizacemi) a danou firmou, ne příjem osoby.
+          Zápis ve firmě je veřejný údaj z rejstříku. Sám o sobě znamená jen to, že je tam
+          člověk zapsaný, a nic dalšího z něj nevyvozujeme. Sloupec „Od města“ je
+          objem smluv mezi městem nebo jeho organizacemi a tou firmou. Příjem člověka to není.
           {zaznamOsoby?.hlidacUrl && (
             <>
               {' '}
@@ -790,14 +789,14 @@ const radkyHistorie = st.zaznamy.map((u) => {
       <section class="karta">
         <h2 class="karta__nadpis">Sponzoring politických stran</h2>
         <p class="karta__podnadpis">
-          Dary a příspěvky tak, jak je uvádí zdroj. Zákonná a veřejně vykazovaná věc — přehled ji
-          uvádí jako fakt, ne jako výtku.
-          {sponzoring.uplne === false && ' Zdroj upozorňuje, že seznam nemusí být úplný.'}
+          Dary a příspěvky politickým stranám. Sponzoring je zákonný a veřejně se vykazuje.
+          Uvádíme ho jako fakt a nikomu tím nic nevytýkáme.
+          {sponzoring.uplne === false && ' Seznam nemusí být úplný, upozorňuje na to sám zdroj.'}
         </p>
 
         {sponzoring.zaznamy.length === 0 ? (
           <p>
-            Zdroj sponzoring u téhle osoby prověřoval a žádný záznam nenašel
+            U tohoto člověka se sponzoring prověřoval a žádný záznam se nenašel
             {sponzoring.zaznamu !== null && <> (záznamů: {cislo(sponzoring.zaznamu)})</>}.
           </p>
         ) : (
@@ -831,10 +830,10 @@ const radkyHistorie = st.zaznamy.map((u) => {
   {
     vazbyOsoby.length > 0 && (
       <section class="karta">
-        <h2 class="karta__nadpis">Hlasování o firmách, kde je osoba uvedená</h2>
+        <h2 class="karta__nadpis">Hlasování o firmách, na které má vazbu</h2>
         <p class="karta__podnadpis">
-          Body, u kterých zdroj eviduje vazbu této osoby na dotčenou firmu. Věcný výpis: jak
-          hlasovala, v jaké roli je ve firmě uvedená a kolik firma od města dostala.
+          Body o firmách, u kterých máme v datech vazbu na tohoto člověka. U každého je, jak
+          hlasoval, jakou má ve firmě roli a kolik firma od města dostala.
         </p>
         <Vazby vazby={vazbyOsoby} zname={zname} otevreno bezOsoby />
       </section>
@@ -847,7 +846,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
         <h2>Hlasovací historie</h2>
         <p class="uvod">
           Všechna zaznamenaná jmenovitá hlasování, od nejnovějšího.
-          {vazbyOsoby.length > 0 && ' Sloupec „Vazba“ označuje body, u kterých zdroj eviduje vazbu na dotčenou firmu.'}
+          {vazbyOsoby.length > 0 && ' Ve sloupci „Vazba“ jsou označené body o firmě, na kterou má vazbu.'}
         </p>
         <TabulkaPoCastech radky={radkyHistorie} id={`historie-${osoba.id}`} jednotka="hlasování">
           <thead slot="hlavicka">

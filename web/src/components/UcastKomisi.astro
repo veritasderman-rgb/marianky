@@ -62,8 +62,8 @@ const komise = Object.entries(poKomisich).sort(
 
 const POPIS_SHODY: Record<string, string> = {
   ico: 'shoda podle IČO',
-  nazev: 'shoda podle názvu — odhad',
-  'nazev-bez-formy': 'shoda podle názvu bez právní formy — odhad',
+  nazev: 'shoda podle názvu, odhad',
+  'nazev-bez-formy': 'shoda podle názvu bez právní formy, odhad',
 };
 
 function castka(kc: number): string {
@@ -106,9 +106,9 @@ const sObchodem = stopy.filter((s) => s.obchod_s_mestem);
     Docházka {cislo(osob)} {sklonuj(osob, 'člena', 'členů', 'členů')} v{' '}
     {cislo(komise.length)} {sklonuj(komise.length, 'komisi', 'komisích', 'komisích')},
     spočítaná z {cislo(zapisuPouzito)} {sklonuj(zapisuPouzito, 'zápisu', 'zápisů', 'zápisů')}
-    {' '}z {cislo(zapisuCelkem)}. <strong>„Jmenován na“ není počet všech jednání komise</strong>
-    {' '}— je to počet těch, na kterých zápis toho člověka uvádí. Složení komisí se v čase
-    mění a jinak by členovi jmenovanému letos vyšly absence z let, kdy v komisi nebyl.
+    {' '}z {cislo(zapisuCelkem)}. <strong>„Jmenován na“ je počet jednání, u kterých je člověk v zápisu uvedený.</strong>
+    {' '}Všech jednání komise mohlo být víc. Složení komisí se mění
+    a členovi jmenovanému letos by jinak vyšly absence z let, kdy v komisi nebyl.
   </p>
   <CastiPoCastech casti={casti} id="ucast-komise" poCastech={2} jednotka="komisí" />
 </section>
@@ -118,12 +118,12 @@ const sObchodem = stopy.filter((s) => s.obchod_s_mestem);
     <section id="hoste-z-firem">
       <h2>Firmy, které přišly na komisi</h2>
       <p class="uvod">
-        Zápis u hosta uvádí organizaci v závorce. Když se táž firma objeví v registru
-        smluv, je vidět na obou místech — a to je stopa, kterou z usnesení vyčíst nejde.
-        <strong> Jméno hosta tu není záměrně:</strong> stopa je o organizaci, ne o člověku,
-        a jméno vedle částky ze smluv jeho zaměstnavatele by bylo narážkou, ne zjištěním.
-        <strong> Není to obvinění.</strong> Jednání komisí jsou veřejná, hosté bývají
-        zváni a přehled z účasti žádný závěr nedělá.
+        Zápis u hosta uvádí v závorce organizaci, za kterou přišel. Když tu samou firmu
+        najdeme i v registru smluv, ukazujeme obojí vedle sebe. Z usnesení tohle vyčíst nejde.
+        <strong> Jméno hosta schválně neuvádíme.</strong> Zajímá nás organizace
+        a jméno člověka vedle částky ze smluv jeho zaměstnavatele by vypadalo jako narážka.
+        <strong> Nikoho tím neobviňujeme.</strong> Jednání komisí jsou veřejná, hosté bývají
+        zváni a z jejich účasti nic nevyvozujeme.
       </p>
       <div class="tabulka-obal">
         <table>
@@ -175,9 +175,9 @@ const sObchodem = stopy.filter((s) => s.obchod_s_mestem);
         </table>
       </div>
       <p class="stav-dat__zdroj">
-        Dohledáno {cislo(sObchodem.length)} z {cislo(stopy.length)}. Prázdno znamená „v
-        registru jsme ji nenašli“, ne „s městem neobchoduje“ — skloňovaný název ze zápisu
-        se s prvním pádem v registru nepotká.
+        Dohledali jsme {cislo(sObchodem.length)} z {cislo(stopy.length)}. Firma, kterou jsme
+        v registru nenašli, může s městem přesto obchodovat. Zápis často píše název
+        ve skloňovaném tvaru a ten se s názvem v registru nespáruje.
       </p>
     </section>
   )

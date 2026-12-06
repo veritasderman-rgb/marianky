@@ -79,9 +79,9 @@ const maData = radky.length > 0;
 const dlazdice: Polozka[] = maData
   ? [
       {
-        popisek: 'Osob s dohledanou firmou',
+        popisek: 'Lidí s dohledanou firmou',
         hodnota: cislo(sFirmami.length),
-        doplnek: `z ${cislo(osoby.length)} sledovaných osob · u ${cislo(bezZjisteni.length)} se identita nedohledala`,
+        doplnek: `z ${cislo(osoby.length)} sledovaných lidí · ${cislo(bezZjisteni.length)} jsme v rejstříku spolehlivě nenašli`,
       },
       {
         popisek: 'Firem celkem',
@@ -91,12 +91,12 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Z toho městských organizací',
         hodnota: cislo(mestskych),
-        doplnek: `${cislo(cizichObchodujicich)} je firma mimo město, která s městem obchoduje`,
+        doplnek: `firem mimo město, které s městem obchodují: ${cislo(cizichObchodujicich)}`,
       },
       {
         popisek: 'Od města firmám mimo město',
         hodnota: kcZkraceno(objemCizich, true),
-        doplnek: `celkem včetně městských organizací ${kcZkraceno(objemCelkem, true)}`,
+        doplnek: `i s městskými organizacemi ${kcZkraceno(objemCelkem, true)}`,
       },
     ]
   : [];
@@ -130,7 +130,7 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
   titulek="Propojení"
   aktivni="propojeni"
   nadpis="Propojení samosprávy a firem"
-  uvod="Kdo ze zastupitelů, radních a statutárů městských firem je uvedený v jakých firmách a které z těch firem dostávají od města peníze. Přehled uvádí i firmy bez jakéhokoliv vztahu k městu — bez nich by vznikal dojem, že každé angažmá znamená peníze z rozpočtu. Stránka nic nehodnotí, jen ukazuje, co je ve zdrojích."
+  uvod="Ve kterých firmách jsou zapsaní zastupitelé, radní a lidé z vedení městských firem a které z těch firem dostávají od města peníze. Uvádíme i firmy, které s městem nic nemají."
 >
   <StavDat
     stav={zOsob.stav}
@@ -146,17 +146,17 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
-          Zápis ve firmě je veřejný údaj z rejstříku. Sám o sobě neznamená nic víc, než že je osoba
-          ve firmě zapsaná. Velká část těch firem jsou přímo organizace města — ředitel příspěvkové
-          organizace, která dostává příspěvek od zřizovatele, je běžný stav, ne nález.
+          Zápis ve firmě je veřejný údaj z rejstříku. Sám o sobě znamená jen to, že je tam člověk
+          zapsaný. Velká část těch firem jsou přímo organizace města. Že ředitel vede příspěvkovou
+          organizaci, která dostává příspěvek od zřizovatele, je běžné.
         </p>
 
         <section class="karta">
-          <h2 class="karta__nadpis">Kde je kdo uvedený</h2>
+          <h2 class="karta__nadpis">Kdo je ve které firmě</h2>
           <p class="karta__podnadpis">
-            {cislo(radky.length)} {sklonuj(radky.length, 'záznam', 'záznamy', 'záznamů')} o angažmá,
-            řazeno podle jména. Sloupec „Vztah firmy k městu" rozlišuje městskou organizaci, cizí
-            firmu obchodující s městem a firmu bez vztahu k městu.
+            {cislo(radky.length)} {sklonuj(radky.length, 'záznam', 'záznamy', 'záznamů')},
+            řazeno podle jména. Ve sloupci „Vztah firmy k městu“ poznáte městskou organizaci, cizí
+            firmu, která s městem obchoduje, a firmu, která s městem nic nemá.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -207,18 +207,18 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
             </table>
           </div>
           <p class="graf-poznamka">
-            Období je rozsah let, ve kterých firma s městem uzavírala smlouvy — ne doba, po kterou
-            v ní osoba působí. Tu zdroj neuvádí.
+            Období jsou roky, kdy firma s městem uzavírala smlouvy. Jak dlouho v ní dotyčný
+            působí, nevíme.
           </p>
         </section>
 
         {bezZjisteni.length > 0 && (
           <section class="karta">
-            <h2 class="karta__nadpis">Osoby, u kterých se firmy nedohledaly</h2>
+            <h2 class="karta__nadpis">U koho jsme firmy nedohledali</h2>
             <p class="karta__podnadpis">
-              U těchhle lidí zdroj nevede seznam firem. Neznamená to, že žádné nemají — znamená to,
-              že se jejich identita v rejstříku nedala spolehlivě určit. Kdyby tu nebyli uvedení,
-              vypadal by přehled úplněji, než je.
+              U těchhle lidí seznam firem nemáme, protože se nám je v rejstříku nepodařilo
+              spolehlivě určit. Firmy mít mohou. Uvádíme je tu, aby seznam nevypadal úplnější,
+              než je.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -226,7 +226,7 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
                   <tr>
                     <th scope="col">Osoba</th>
                     <th scope="col">Role</th>
-                    <th scope="col">Proč se firmy neuvádějí</th>
+                    <th scope="col">Proč firmy neuvádíme</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -252,12 +252,12 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
   }
 
   <section class="karta">
-    <h2 class="karta__nadpis">Firmy s vazbou na politiky, které dostávají od města peníze</h2>
+    <h2 class="karta__nadpis">Firmy s vazbou na politiky, kterým město platí</h2>
     <p class="karta__podnadpis">
       {zeSouboru
-        ? 'Seznam pochází z propojení osob, firem a registru smluv.'
-        : 'Hotový seznam dodavatelů s vazbou zatím není — tenhle je poskládaný z přehledu osob a jejich firem.'}
-      {' '}Objem po letech je na stránce <a href="/penize#dodavatele-vazby">Peníze města</a>.
+        ? 'Seznam vznikl spojením lidí, jejich firem a registru smluv.'
+        : 'Hotový seznam zatím nemáme. Tenhle jsme poskládali z přehledu lidí a jejich firem.'}
+      {' '}Částky po letech najdete na stránce <a href="/penize#dodavatele-vazby">Peníze města</a>.
     </p>
 
     <StavDat
@@ -323,8 +323,8 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
   <section class="karta">
     <h2 class="karta__nadpis">Sponzoring politických stran</h2>
     <p class="karta__podnadpis">
-      Dary a příspěvky tak, jak je uvádí zdroj. Sponzoring je zákonná a veřejně vykazovaná věc —
-      přehled ho uvádí jako fakt, ne jako výtku. Prověřeno bylo {cislo(sponzoringProverovan)}{' '}
+      Dary a příspěvky politickým stranám. Sponzoring je zákonný a veřejně se vykazuje.
+      Uvádíme ho jako fakt a nikomu tím nic nevytýkáme. Prověřeno bylo {cislo(sponzoringProverovan)}{' '}
       {sklonuj(sponzoringProverovan, 'osoba', 'osoby', 'osob')}.
     </p>
 
@@ -336,7 +336,7 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
       modul="propojení dat"
       poznamky={
         zOsob.stav === 'ok' && sponzoring.length === 0
-          ? ['Zdroj sponzoring prověřoval, ale u žádné z osob žádný záznam nenašel.']
+          ? ['Sponzoring se prověřoval, ale u nikoho z nich žádný záznam není.']
           : []
       }
     />
@@ -386,8 +386,7 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
     propojeni.metodika.length > 0 && (
       <JakPocitame>
         <p>
-          Popis metody je převzatý ze zdroje propojení — na webu tak stojí přesně to, podle čeho
-          data vznikla.
+          Popis postupu přebíráme přímo ze zdroje, ze kterého data o propojení máme.
         </p>
         <dl class="metodika">
           {propojeni.metodika.map((m) => (
@@ -402,27 +401,27 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
   }
 
   <section class="karta">
-    <h2 class="karta__nadpis">Jak číst tenhle přehled</h2>
+    <h2 class="karta__nadpis">Jak to číst</h2>
     <ul>
       <li>
-        <strong>Zápis ve firmě je fakt z rejstříku.</strong> Neříká nic o tom, jestli se firma
-        o zakázku ucházela nebo jak se rozhodovalo.
+        <strong>Zápis ve firmě je fakt z rejstříku.</strong> Jestli se firma o zakázku ucházela
+        a jak se o ní rozhodovalo, z něj nevyčtete.
       </li>
       <li>
-        <strong>Městská organizace není totéž co cizí dodavatel.</strong> Peníze, které město
-        posílá vlastní příspěvkové organizaci, nejsou platba cizí firmě.
+        <strong>Městská organizace je něco jiného než cizí dodavatel.</strong> Když město
+        posílá peníze vlastní příspěvkové organizaci, cizí firmě tím neplatí.
       </li>
       <li>
-        <strong>„S městem neobchoduje" je stejně důležité jako částka.</strong> Bez těch firem by
-        přehled tvrdil něco jiného, než co v datech je.
+        <strong>Uvádíme i firmy, které s městem neobchodují.</strong> Bez nich by to vypadalo,
+        že každé angažmá ve firmě znamená peníze z rozpočtu.
       </li>
       <li>
-        <strong>„Nezjištěno" není nula.</strong> Osoby, u kterých se identita nedohledala, jsou
-        uvedené zvlášť, aby seznam nevypadal úplněji, než je.
+        <strong>Koho jsme nedohledali, může firmy mít.</strong> Tyhle lidi uvádíme zvlášť,
+        aby seznam nevypadal úplnější, než je.
       </li>
       <li>
-        <strong>Hlasování se uvádí samostatně.</strong> U bodů, kde má hlasující vazbu na dotčenou
-        firmu, je to napsané přímo u daného hlasování — opět jen jako věcný záznam.
+        <strong>Hlasování najdete jinde.</strong> Když má hlasující vazbu na firmu, o které se
+        hlasuje, píšeme to přímo u toho hlasování. Je to jen záznam a nic z něj nevyvozujeme.
       </li>
     </ul>
   </section>
@@ -432,7 +431,7 @@ const schemaPropojeni = nactiDiagram('propojeni').data;
       <section>
         <h2>Totéž jako schéma</h2>
         <p class="uvod">
-          Schéma se kreslí ze stejných dat jako tahle stránka.
+          Schéma kreslíme ze stejných dat jako tabulky výš.
           <a href="/diagramy">Všechna schémata</a>.
         </p>
         <DiagramKarta diagram={schemaPropojeni} uroven="h3" sbalene />
