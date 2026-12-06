@@ -43,6 +43,10 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 
 Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`. Takový pull request slučuje workflow `zpravy-prijeti.yml` sám, pokud projde kontrola dat; cokoliv, co sahá jinam, nechává člověku.
 
+### Zpětný běh
+
+První naplnění webu nebo díra po výpadku se dá dopsat zpětně: `--podklady N --k-datu 2026-09-15` vypíše náměty tak, jak vypadaly ten den, a `--prijmout SOUBOR --k-datu 2026-09-15` zprávu zařadí na nejbližší volný den od tohoto data. Je-li ten den už za námi, zapíše se zpráva rovnou mezi vydané se svým datem a na Facebook se neposílá. Strop fronty se na zpětný běh nevztahuje. Přepínač `--overit` zprávu jen zkontroluje a nic neuloží.
+
 ### Hluché týdny
 
 Když je čerstvých námětů míň než pět, frontu doplní **archiv**: starší smlouvy nad milion s doloženým usnesením (řetěz s vysokou jistotou). Zpráva to v perexu přizná rokem smlouvy.
