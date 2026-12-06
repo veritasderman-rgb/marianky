@@ -86,11 +86,10 @@ const legendy = prepinatelne
   {
     chybiZdroj && (
       <div class="stav-dat stav-dat--chyba" role="alert">
-        <strong class="stav-dat__nadpis">Mapa se nevykreslila — chybí zdroj dat</strong>
+        <strong class="stav-dat__nadpis">Mapu neukážeme, chybí zdroj dat</strong>
         <span>
-          U mapy se musí uvést, odkud geometrie pochází a pod jakou licencí se smí použít.
-          Dokud to zdrojová data neuvádějí, mapa se nezobrazí. Data v tabulkách níže tím
-          dotčená nejsou.
+          U mapy musíme uvést, odkud jsou hranice a body a pod jakou licencí je smíme použít.
+          Dokud to nevíme, mapu neukážeme. Tabulky níže jsou v pořádku.
         </span>
       </div>
     )
@@ -99,12 +98,11 @@ const legendy = prepinatelne
   {
     chybiDoprovod && (
       <div class="stav-dat stav-dat--chyba" role="alert">
-        <strong class="stav-dat__nadpis">Mapa se nevykreslila — chybí doprovodná čísla</strong>
+        <strong class="stav-dat__nadpis">Mapu neukážeme, chybí k ní počty</strong>
         <span>
-          Tahle mapa barví plochu podle hodnoty. Plocha ale nevolí a nebydlí — volí a bydlí
-          lidé. Rozlehlý okrsek s hrstkou voličů by zabral víc místa než hustě obydlený
-          panelák a mapa by tvrdila opak toho, co je v datech. Proto se nevykresluje bez
-          grafu nebo tabulky s absolutními počty.
+          Tahle mapa barví plochu podle hodnoty. Rozlehlý okrsek s pár voliči by na ní zabral
+          víc místa než hustě obydlený panelák. Ukazujeme ji proto jen s grafem nebo tabulkou,
+          kde jsou počty lidí.
         </span>
       </div>
     )
@@ -113,9 +111,9 @@ const legendy = prepinatelne
   {
     mapa.prazdna && !chybiZdroj && !chybiDoprovod && (
       <div class="stav-dat stav-dat--chybi">
-        <strong class="stav-dat__nadpis">Žádná geometrie</strong>
+        <strong class="stav-dat__nadpis">Nemáme co zakreslit</strong>
         <span>
-          Data pro tuhle mapu existují, ale ani jeden prvek nemá použitelné souřadnice.
+          Data pro tuhle mapu máme, ale u žádné položky nejsou použitelné souřadnice.
           Seznam níže je proto bez mapy.
         </span>
       </div>
@@ -161,9 +159,9 @@ const legendy = prepinatelne
                       <span>{l.rampa.doo}</span>
                     </span>
                     <span class="vizualne-skryto">
-                      Sytost plochy roste s hodnotou od {l.rampa.od} do {l.rampa.doo}. Plocha bez
-                      údaje má jinou výplň i přerušovaný obrys, aby se nedala splést s nejnižším
-                      krokem škály.
+                      Čím sytější plocha, tím vyšší hodnota, od {l.rampa.od} do {l.rampa.doo}.
+                      Plocha bez údaje má jinou výplň a přerušovaný obrys, aby se nepletla
+                      s nejnižší hodnotou.
                     </span>
                   </div>
                 )}
@@ -190,8 +188,8 @@ const legendy = prepinatelne
           </div>
 
           <p class="graf-poznamka">
-            Měřítko vlevo dole platí pro střed výřezu. Značky v mapě se nedají procházet
-            klávesnicí — úplný obsah včetně odkazů nesou tabulky pod mapou.
+            Měřítko vlevo dole platí pro střed mapy. Značky v mapě se nedají procházet
+            klávesnicí, všechno včetně odkazů proto najdete v tabulkách pod mapou.
           </p>
         </div>
       )
@@ -225,8 +223,8 @@ const legendy = prepinatelne
 
   {mapa.bezGeometrie > 0 && (
     <p class="graf-poznamka">
-      {cislo(mapa.bezGeometrie)} {mapa.bezGeometrie === 1 ? 'prvek nemá' : 'prvků nemá'} v datech
-      souřadnice — v mapě chybí, v tabulce jsou.
+      {cislo(mapa.bezGeometrie)} {mapa.bezGeometrie === 1 ? 'položka nemá' : 'položek nemá'} v datech
+      souřadnice. V mapě chybí, v tabulce je najdete.
     </p>
   )}
 
@@ -234,7 +232,7 @@ const legendy = prepinatelne
 
   {
     prepinatelne.length === 0 && vrstvy.length > 0 && !mapa.prazdna && (
-      <p class="graf-poznamka">Žádná vrstva nemá vykreslitelnou geometrii.</p>
+      <p class="graf-poznamka">Žádnou z vrstev nemáme jak zakreslit.</p>
     )
   }
 
@@ -299,12 +297,12 @@ const legendy = prepinatelne
     <strong>Zdroj a licence dat:</strong>{' '}
     {
       zdrojeUvedene.length === 0
-        ? 'zdrojová data zdroj ani licenci neuvádějí.'
+        ? 'zdroj ani licenci neznáme.'
         : zdrojeUvedene.map((z, i) => (
             <>
               {i > 0 && ' · '}
               {z.url ? <a href={z.url} rel="noreferrer noopener">{z.nazev}</a> : z.nazev}
-              {z.licence ? `, licence: ${z.licence}` : ', licence v datech není uvedená'}
+              {z.licence ? `, licence: ${z.licence}` : ', licence uvedená není'}
             </>
           ))
     }

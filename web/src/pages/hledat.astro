@@ -6,7 +6,7 @@ import Zaklad from '../layouts/Zaklad.astro';
   titulek="Hledat"
   aktivni="hledat"
   nadpis="Hledat"
-  uvod="Hledání v celém přehledu — usnesení, hlasování, protistrany, profily lidí i archiv zpravodaje. Hledá se přímo ve vašem prohlížeči, dotaz se nikam neodesílá. Diakritika funguje: dotaz bez háčků najde i slova s háčky."
+  uvod="Hledejte v usneseních, hlasováních, firmách, lidech i ve zpravodaji. Hledá se ve vašem prohlížeči, dotaz nikam neposíláme. Háčky a čárky psát nemusíte."
 >
   <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
 
@@ -15,13 +15,13 @@ import Zaklad from '../layouts/Zaklad.astro';
   <div class="stav-dat stav-dat--chybi" id="hledani-chyba" hidden data-pagefind-ignore>
     <strong class="stav-dat__nadpis">Hledání se nepodařilo spustit</strong>
     <span>
-      Rejstřík stránek se nepodařilo načíst, takže hledání teď nefunguje. Procházet přehled
-      se dá i bez něj — všechny sekce jsou v horní navigaci.
+      Nepodařilo se načíst seznam stránek, takže hledání teď nefunguje. Všechny sekce
+      najdete v horní navigaci.
     </span>
   </div>
 
   <noscript>
-    <p class="stav-dat">Fulltextové hledání potřebuje JavaScript. Bez něj se dá procházet přes sekce v horní navigaci.</p>
+    <p class="stav-dat">Hledání potřebuje JavaScript. Bez něj můžete procházet sekce v horní navigaci.</p>
   </noscript>
 
   <script is:inline src="/pagefind/pagefind-ui.js"></script>
@@ -32,7 +32,7 @@ import Zaklad from '../layouts/Zaklad.astro';
         if (chyba) chyba.hidden = false;
         return;
       }
-      new window.PagefindUI({
+      var ui = new window.PagefindUI({
         element: '#hledani',
         showSubResults: true,
         showImages: false,
@@ -51,6 +51,14 @@ import Zaklad from '../layouts/Zaklad.astro';
           searching: 'Hledám [SEARCH_TERM]…',
         },
       });
+      /* Dotaz z adresy (`/hledat?q=…`) — posílá ho hledání na úvodní stránce
+         a dá se tak poslat i odkazem. */
+      try {
+        var q = new URLSearchParams(window.location.search).get('q');
+        if (q) ui.triggerSearch(q);
+      } catch (e) {
+        /* starý prohlížeč — pole zůstane prázdné */
+      }
     });
   </script>
 </Zaklad>

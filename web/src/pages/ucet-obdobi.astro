@@ -38,7 +38,7 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Zveřejněných hlasování',
         hodnota: cislo(ucet.souhrn.hlasovani),
-        doplnek: 'jen schválená — neschválené zdroj nezveřejňuje',
+        doplnek: 'jen schválená, neschválená město nezveřejňuje',
       },
       {
         popisek: 'Ne zcela jednomyslných',
@@ -77,7 +77,7 @@ const variantyUcasti: Varianta[] = maData
             (v) => `${v.toFixed(1).replace('.', ',')} %`,
           );
           g.poznamky.push(
-            'Podíl hlasování, u kterých je zastupitel zapsán jinak než „nepřítomen“. Omluvenou a neomluvenou absenci zdroj u starších zápisů nerozlišuje, proto se nerozlišuje ani tady. Nižší účast mívají i náhradníci, kteří nastoupili v průběhu období — počet hlasování je v tooltipu.',
+            'Podíl hlasování, u kterých je zastupitel zapsaný jinak než „nepřítomen“. Starší zápisy nerozlišují omluvenou a neomluvenou absenci, proto ji nerozlišujeme ani my. Nižší účast mívají i náhradníci, kteří nastoupili během období. Počet hlasování se ukáže po najetí na sloupec.',
           );
           return g;
         })(),
@@ -102,7 +102,7 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
   titulek="Účet volebního období"
   aktivni="ucet-obdobi"
   nadpis={`Účet volebního období ${obdobi?.volby ?? '2022'}–2026`}
-  uvod="Co zastupitelstvo zvolené na podzim 2022 skutečně dělalo: nejtěsněji schválená hlasování, účast každého zastupitele a jak kdo hlasuje se svým klubem. Fakta z jmenovitých hlasování — úsudek je na čtenáři."
+  uvod="Jak hlasovalo zastupitelstvo zvolené na podzim 2022. Najdete tu nejtěsněji schválená hlasování, účast každého zastupitele a to, jak kdo drží s klubem."
 >
   <StavDat
     stav={zUctu.stav}
@@ -116,19 +116,19 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
     maData && (
       <>
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Nejdřív omezení zdroje, pak čísla:</strong> portál města zveřejňuje
-          <strong> jen schválená hlasování</strong>. Návrhy, které neprošly — tedy přesně ty
-          nejspornější — ve veřejných datech nejsou. „Klíčová hlasování“ níže proto znamenají
-          <em> nejtěsněji schválená</em>, ne nejspornější vůbec.
+          <strong>Jedna věc předem.</strong> Portál města zveřejňuje
+          <strong> jen schválená hlasování</strong>. Návrhy, které neprošly, ve veřejných datech
+          nejsou, a právě ty bývají nejspornější. Níž proto najdete hlasování
+          <em> nejtěsněji schválená</em>. Nejspornější ze všech to být nemusí.
         </p>
 
         <Dlazdice polozky={dlazdice} />
 
         {vydajeObdobi !== null && (
           <p class="graf-poznamka">
-            Rozpočtová stopa období (uzavřené roky 2023–{rokyObdobi[rokyObdobi.length - 1]?.rok}):
-            výdaje {kcZkraceno(vydajeObdobi, true)}, z toho investice {kcZkraceno(investiceObdobi, true)};
-            součet sald {kcZkraceno(saldoObdobi, true)}. Podrobně v <a href="/hospodareni">Hospodaření</a>.
+            Rozpočet za uzavřené roky 2023–{rokyObdobi[rokyObdobi.length - 1]?.rok}:
+            výdaje {kcZkraceno(vydajeObdobi, true)}, z toho investice {kcZkraceno(investiceObdobi, true)}.
+            Součet sald je {kcZkraceno(saldoObdobi, true)}. Podrobnosti najdete v <a href="/hospodareni">Hospodaření</a>.
           </p>
         )}
 
@@ -137,7 +137,7 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
           <p class="karta__podnadpis">
             {cislo(ucet.klicova_hlasovani.length)} schválených hlasování s nejvíce hlasy proti
             a zdržel se (z {cislo(ucet.souhrn.s_protihlasy_3plus)} se třemi a více protihlasy).
-            Sloupec „Jak hlasovaly kluby“ ukazuje jen kluby, které nebyly jednotné.
+            Ve sloupci „Jak hlasovaly kluby“ jsou jen kluby, které nehlasovaly jednotně.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -189,16 +189,16 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
         <GrafKarta
           id="ucast"
           nadpis="Kdo chodí hlasovat"
-          popis="Účast na jmenovitých hlasováních za celé období, řazeno od nejvyšší. Kliknutím na jméno se otevře profil zastupitele s celou hlasovací historií."
+          popis="Účast na jmenovitých hlasováních za celé období, od nejvyšší. Kliknutím na jméno otevřete profil zastupitele s celou historií hlasování."
           varianty={variantyUcasti}
         />
 
         <section class="karta">
-          <h2 class="karta__nadpis">Kdo drží s klubem — a kdo ne</h2>
+          <h2 class="karta__nadpis">Kdo drží s klubem</h2>
           <p class="karta__podnadpis">
-            Shoda s většinou vlastního klubu se počítá <strong>jen z hlasování, kde se klub sám
-            rozdělil</strong> — kde je klub jednotný, je shoda definičně stoprocentní a nic neměří.
-            U zastupitelů s méně než 10 takovými hlasováními se procento neuvádí, bylo by šumem.
+            Shodu s většinou vlastního klubu počítáme <strong>jen z hlasování, kde se klub
+            rozdělil</strong>. Když klub hlasuje jednotně, vyjde shoda vždycky sto procent a nic neříká.
+            U zastupitelů, kteří mají takových hlasování méně než 10, procento neuvádíme.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -254,27 +254,27 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
             </table>
           </div>
           <p class="graf-poznamka">
-            Dvoučlenné kluby se nikdy „nedělí s většinou“ (dva hlasy většinu nemají), proto u nich
-            soudržnost není — nejde o chybějící data, ale o veličinu, která u dvojice nedává smysl.
-            Seznam zahrnuje každého, kdo v období jmenovitě hlasoval — při střídání náhradníků
-            jich tak může být víc, než je 21 křesel.
+            U dvoučlenných klubů soudržnost neuvádíme. Když se dva lidé neshodnou, žádná většina
+            nevznikne, takže není s čím porovnávat.
+            V seznamu je každý, kdo v období jmenovitě hlasoval. Kvůli náhradníkům
+            jich proto může být víc než 21 křesel.
           </p>
         </section>
 
         <section class="karta">
           <h2 class="karta__nadpis">Kam dál</h2>
           <ul>
-            <li><a href="/hlasovani">Všechna hlasování</a> — filtr podle 33 témat.</li>
-            <li><a href="/lide">Kdo je kdo</a> — profil každého zastupitele s celou historií.</li>
-            <li><a href="/slibnik">Slibník</a> — co si radnice uložila a s jakými termíny.</li>
-            <li><a href="/volby">Volby 2022</a> — jak se tohle zastupitelstvo zvolilo.</li>
+            <li><a href="/hlasovani">Všechna hlasování</a>: filtr podle 33 témat.</li>
+            <li><a href="/lide">Kdo je kdo</a>: profil každého zastupitele s celou historií.</li>
+            <li><a href="/slibnik">Slibník</a>: co si radnice uložila a s jakými termíny.</li>
+            <li><a href="/volby">Volby 2022</a>: jak se tohle zastupitelstvo zvolilo.</li>
           </ul>
         </section>
 
         <JakPocitame>
           <p>
-            Zdrojem jsou jmenovitá hlasování zastupitelstva od {datumKratke(obdobi?.od ?? '2022-10-01')}
-            (usneseni.muml.cz). Všechna pravidla výpočtu jsou v metodice dat.
+            Vycházíme ze jmenovitých hlasování zastupitelstva od {datumKratke(obdobi?.od ?? '2022-10-01')}
+            (usneseni.muml.cz). Pravidla výpočtu jsou vypsaná níž.
           </p>
           <ul>
             {(ucet.metodika ?? []).map((m) => <li>{m}</li>)}

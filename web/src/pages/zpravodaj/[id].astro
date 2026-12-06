@@ -40,7 +40,7 @@ const rubriky = [...new Set(serazene.map((a) => a.rubrika ?? 'Bez rubriky'))];
   <p class="uvod">
     {c.stran ? `${cislo(c.stran)} ${sklonuj(c.stran, 'strana', 'strany', 'stran')}` : ''}
     {c.znaku ? ` · ${cislo(c.znaku)} znaků textu` : ''}
-    {c.ocr ? ' · text získaný přes OCR, může obsahovat překlepy' : ''}
+    {c.ocr ? ' · text přečtený ze skenu (OCR), mohou v něm být překlepy' : ''}
     {c.url && (
       <>
         {' · '}

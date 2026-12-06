@@ -34,15 +34,15 @@ const druh = stav === 'chyba' ? 'chyba' : stav === 'chybi' ? 'chybi' : 'prazdno'
 const cekaSeNaZdroj = druh !== 'prazdno' ? nazevZdroje(zdroj) : '';
 
 const nadpisy: Record<string, string> = {
-  chybi: 'Data zatím nejsou',
+  chybi: 'Data zatím nemáme',
   chyba: 'Data se nepodařilo načíst',
-  prazdno: 'Nic k zobrazení',
+  prazdno: 'Žádný záznam',
 };
 
 const texty: Record<string, string> = {
-  chybi: `${co} se zatím nepodařilo do přehledu dostat — data ještě nejsou sebraná. Není to tím, že by se nic nedělo.`,
-  chyba: `${co} — zdroj existuje, ale nešel přečíst. To je porucha, ne prázdný týden. Než se opraví, tahle sekce nic neukazuje.`,
-  prazdno: `${co} — data se načetla v pořádku, ale neobsahují žádný záznam. Tohle skutečně znamená, že se nic nestalo.`,
+  chybi: `${co}: tahle data ještě nemáme stažená. Neznamená to, že se nic nedělo.`,
+  chyba: `${co}: zdroj existuje, ale nepodařilo se ho přečíst. Je to porucha, o dění ve městě to nic neříká. Dokud ji neopravíme, zůstane tahle sekce prázdná.`,
+  prazdno: `${co}: data jsme načetli v pořádku a žádný záznam v nich není. Tady se opravdu nic nestalo.`,
 };
 ---
 
@@ -56,10 +56,10 @@ const texty: Record<string, string> = {
       {cekaSeNaZdroj && (
         <>
           {' '}
-          <span class="stav-dat__zdroj">Čeká se na zdroj: {cekaSeNaZdroj}</span>
+          <span class="stav-dat__zdroj">Čekáme na zdroj: {cekaSeNaZdroj}</span>
         </>
       )}
-      {zdrojDat && <> · <span class="stav-dat__zdroj">sbírá se z: {zdrojDat}</span></>}
+      {zdrojDat && <> · <span class="stav-dat__zdroj">bereme z: {zdrojDat}</span></>}
       {poznamky.length > 0 && (
         <ul>
           {poznamky.map((p) => (

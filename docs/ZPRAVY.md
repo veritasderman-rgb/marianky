@@ -26,6 +26,7 @@ Web ukazuje **jen** zprávy zapsané ve `vydano.json`. Soubor zprávy ve frontě
 | Strojová kontrola | kód | Každé číslo v textu musí být v podkladu nebo být jeho zaokrouhlením. Co je v uvozovkách, musí být v podkladu doslova. Text nesmí převzít souvislý kus článku zpravodaje. |
 | Korektura | Opus | Nezávislé čtení smyslu: kdo komu platí, co se schválilo a co se jen plánuje, není v textu nic navíc. |
 | Krátké verze | Haiku | Příspěvek na Facebook, věta do newsletteru, 1–3 témata z číselníku. |
+| Korektura krátkých verzí | kód + Opus | Stejná kontrola čísel a druhé čtení smyslu: zkrácením se nesmí obrátit, kdo komu platí, ani se z plánu stát hotová věc. Když neprojdou, jde ven perex a titulek zprávy. |
 
 Když text neprojde, vrátí se pisateli s výhradami (nejvýš dvakrát). Když neprojde ani pak, **nevyjde** a uloží se s důvodem do `data/zpravy/zamitnute/`.
 
@@ -37,6 +38,10 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 - Nejvýš 8 nových zpráv za běh.
 - Námět se zpracuje jednou; `data/zpravy/index.json` (`pouzite`) drží, co už bylo použito, zamítnuto nebo vyhodnoceno jako nezajímavé.
 - Spotřebu tokenů po činnostech zapisuje log `data/logy/<den>/zpravy.json`.
+
+### Denní rutina bez klíče
+
+Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`. Takový pull request slučuje workflow `zpravy-prijeti.yml` sám, pokud projde kontrola dat; cokoliv, co sahá jinam, nechává člověku.
 
 ### Hluché týdny
 

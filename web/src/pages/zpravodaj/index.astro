@@ -21,7 +21,7 @@ const sOcr = cisla.filter((c) => c.ocr).length;
   titulek="Zpravodaj"
   aktivni="zpravodaj"
   nadpis="Městský zpravodaj"
-  uvod="Archiv čísel Zpravodaje města. Originální PDF zůstávají na webu města — tady je jen přehled a rozebrané články. Inzerce se nezpracovává."
+  uvod="Archiv čísel Městského zpravodaje rozebraný na články. Originální PDF najdete na webu města. Inzerci nezpracováváme."
 >
   <StavDat
     stav={zCisel.stav}
@@ -37,7 +37,7 @@ const sOcr = cisla.filter((c) => c.ocr).length;
         <p class="pocet-vysledku">
           {cislo(cisla.length)} {sklonuj(cisla.length, 'číslo', 'čísla', 'čísel')} ·
           {' '}{roky.length > 0 ? `roky ${roky[roky.length - 1]}–${roky[0]}` : ''}
-          {sOcr > 0 && ` · ${cislo(sOcr)} z nich prošlo OCR`}
+          {sOcr > 0 && ` · u ${cislo(sOcr)} z nich je text přečtený ze skenu (OCR)`}
         </p>
 
         {zClanku.stav !== 'ok' && (
@@ -65,9 +65,9 @@ const sOcr = cisla.filter((c) => c.ocr).length;
                       {(clankuVCisle.get(c.id) ?? 0) > 0 ? (
                         <span>{cislo(clankuVCisle.get(c.id) ?? 0)} {sklonuj(clankuVCisle.get(c.id) ?? 0, 'článek', 'články', 'článků')}</span>
                       ) : (
-                        <span>články zatím nerozebrané</span>
+                        <span>články ještě nemáme rozebrané</span>
                       )}
-                      {c.ocr && <span>text z OCR</span>}
+                      {c.ocr && <span>text ze skenu (OCR)</span>}
                     </div>
                     {c.url && (
                       <div class="polozka__meta">

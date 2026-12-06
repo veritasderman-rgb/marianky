@@ -1,0 +1,222 @@
+---
+/**
+ * „Jak město funguje" — tři vysvětlující bloky: kdo město řídí, co městu
+ * patří a kdo ve městě sportuje.
+ *
+ * Nejsou to další seznamy z dat, ale ORIENTACE: čtenář, který neví, čím se
+ * liší rada od zastupitelstva nebo příspěvková organizace od městské firmy,
+ * se v usneseních a smlouvách neztratí.
+ *
+ * Organigram je obyčejné HTML (vnořené seznamy), ne obrázek: dá se číst
+ * čtečkou, zalomí se na telefonu a jména v něm jsou odkazy.
+ */
+import Fotka from './Fotka.astro';
+import StavDat from './StavDat.astro';
+import { FOTKY } from '../lib/fotky';
+import { nactiLidi } from '../lib/data';
+import { cislo, datumVolne, kcZkraceno, sklonuj } from '../lib/format';
+import { nactiOrganigram, nactiOrganizace, nactiSportovniKluby, type Clovek } from '../lib/mesto';
+
+const o = nactiOrganigram();
+const org = nactiOrganizace();
+const sport = nactiSportovniKluby();
+
+/* Odkaz na profil jen tam, kde stránka profilu opravdu vznikne. */
+const profily = new Set((nactiLidi().data ?? []).map((l) => l.id));
+const odkaz = (c: Clovek) => (c.id && profily.has(c.id) ? `/lide/${c.id}` : null);
+
+const dnes = new Date().toISOString().slice(0, 10);
+const pristi = o.zasedani.find((z) => z.datum >= dnes) ?? null;
+
+const starosta = o.vedeni.find((v) => /^starost/i.test(v.funkce)) ?? null;
+const zbytekVedeni = o.vedeni.filter((v) => v !== starosta);
+
+const KLUBU_ROVNOU = 12;
+const klubySeSmlouvou = sport.kluby.filter((k) => k.odMesta !== null);
+const klubyOstatni = sport.kluby.filter((k) => k.odMesta === null);
+const maOrganigram = o.stav === 'ok' && (o.zastupitelu ?? 0) > 0;
+---
+
+<section class="jak-mesto" id="jak-mesto-funguje" aria-labelledby="jak-mesto-nadpis">
+  <Fotka fotka={FOTKY.detail} orez="pruh" />
+  <h2 id="jak-mesto-nadpis">Jak město funguje</h2>
+  <p class="uvod">
+    Krátký průvodce pro ty, kdo se v radnici teprve rozkoukávají.
+  </p>
+
+  {/* ── Kdo řídí město ─────────────────────────────────────────────── */}
+  <div class="jak-mesto__blok">
+    <h3>Kdo o čem rozhoduje</h3>
+    {
+      maOrganigram ? (
+        <>
+          <ol class="organigram">
+            <li class="organigram__uzel organigram__uzel--obcane">
+              <strong>Voliči</strong>
+              <span>jednou za čtyři roky volí zastupitelstvo</span>
+            </li>
+            <li class="organigram__uzel organigram__uzel--hlavni">
+              <a href="/hlasovani"><strong>Zastupitelstvo</strong></a>
+              <span class="organigram__pocet">{cislo(o.zastupitelu)} {sklonuj(o.zastupitelu ?? 0, 'člen', 'členové', 'členů')}</span>
+              <span>
+                Schvaluje rozpočet, prodeje majetku a územní plán. Volí starostu a radu.
+                {pristi && (
+                  <span data-plati-do={pristi.datum}>
+                    {' '}Příští zasedání: <strong>{datumVolne(pristi.datum)}{pristi.cas ? ` v ${pristi.cas}` : ''}</strong>.
+                  </span>
+                )}
+              </span>
+              {o.vybory.length > 0 && (
+                <span class="organigram__vetev">
+                  Pomáhají mu <em>výbory</em>:{' '}
+                  {o.vybory.map((v, i) => (
+                    <>{i > 0 && ', '}{v.nazev.replace(/ výbor$/i, '').toLowerCase()}</>
+                  ))}
+                </span>
+              )}
+            </li>
+            <li class="organigram__uzel organigram__uzel--hlavni">
+              <a href="/usneseni"><strong>Rada města</strong></a>
+              <span class="organigram__pocet">{cislo(o.radnich)} {sklonuj(o.radnich ?? 0, 'člen', 'členové', 'členů')}</span>
+              <span>
+                Stará se o běžný chod města, tedy o zakázky, pronájmy a městské
+                organizace. Schází se zhruba jednou za dva týdny bez veřejnosti
+                a zveřejňuje jen usnesení.
+              </span>
+              {o.komise.length > 0 && (
+                <span class="organigram__vetev">
+                  Radí jí <a href="/komise"><em>{cislo(o.komise.length)} {sklonuj(o.komise.length, 'komise', 'komise', 'komisí')}</em></a>:{' '}
+                  {o.komise.map((k, i) => (
+                    <>{i > 0 && ', '}{k.nazev.replace(/^Komise /i, '')}</>
+                  ))}
+                </span>
+              )}
+            </li>
+            {(starosta || zbytekVedeni.length > 0) && (
+              <li class="organigram__uzel">
+                <strong>Starosta a vedení města</strong>
+                <span>Zastupují město navenek a podepisují, co rada a zastupitelstvo schválí.</span>
+                <span class="organigram__lide">
+                  {[starosta, ...zbytekVedeni].filter((c): c is Clovek => c !== null).map((c) => (
+                    <span class="organigram__clovek">
+                      {odkaz(c) ? <a href={odkaz(c)}>{c.jmeno}</a> : <b>{c.jmeno}</b>}
+                      <small>{c.funkce.toLowerCase()}{c.uskupeni ? ` · ${c.uskupeni}` : ''}</small>
+                    </span>
+                  ))}
+                </span>
+              </li>
+            )}
+            <li class="organigram__uzel">
+              <strong>Městský úřad</strong>
+              {o.osobUradu !== null && (
+                <span class="organigram__pocet">
+                  {cislo(o.osobUradu)} lidí v {cislo(o.odbory.length)} odborech a útvarech
+                </span>
+              )}
+              <span>
+                Úředníci chystají podklady pro radu a zastupitelstvo a zařizují,
+                co se schválí. U nich také vyřídíte občanku, stavební povolení
+                nebo poplatky.
+                {o.tajemnik && <> Úřad vede tajemník {o.tajemnik.jmeno}.</>}
+              </span>
+            </li>
+          </ol>
+          <p class="graf-poznamka">
+            Jména a počty bereme jednou týdně z webu města. Kdo kde sedí, najdete
+            v přehledu <a href="/lide">lidí</a> a <a href="/komise">komisí</a>{' '}
+            nebo ve <a href="/diagramy">schématech</a>.
+          </p>
+        </>
+      ) : (
+        <StavDat stav={o.stav === 'ok' ? 'chybi' : o.stav} zdroj="mesto/urad.json, mesto/rada.json" co="Složení vedení města" />
+      )
+    }
+  </div>
+
+  {/* ── Co městu patří ─────────────────────────────────────────────── */}
+  <div class="jak-mesto__blok">
+    <h3>Co městu patří</h3>
+    {
+      org.skupiny.length > 0 ? (
+        <>
+          <p>
+            O bazén, lesy, autobusy, školy a úklid ulic se stará{' '}
+            <strong>{cislo(org.celkem)} organizací</strong>, které město zřizuje
+            nebo vlastní. Číslo u každé říká, kolik má smluv v registru.
+          </p>
+          <div class="organizace">
+            {org.skupiny.map((s) => (
+              <div class="organizace__skupina">
+                <h4>
+                  {s.nazev} <span>{cislo(s.organizace.length)}</span>
+                </h4>
+                {s.popis && <p class="organizace__popis">{s.popis}</p>}
+                <ul>
+                  {s.organizace.map((x) => (
+                    <li>
+                      <span>{x.nazev}</span>
+                      {x.smluv !== null && x.smluv > 0 && <span class="organizace__pocet">{cislo(x.smluv)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p class="graf-poznamka">
+            {org.stranou.map((s) => (
+              <>{s.nazev} tu není, městu už nepatří. </>
+            ))}
+            Kdo komu patří, ukazuje <a href="/diagramy">schéma městských firem</a>,
+            jak hospodaří, najdete v <a href="/hospodareni">hospodaření města</a>.
+          </p>
+        </>
+      ) : (
+        <StavDat stav={org.stav === 'ok' ? 'chybi' : org.stav} zdroj="diagramy/holding.json" co="Seznam městských organizací" />
+      )
+    }
+  </div>
+
+  {/* ── Sport ve městě ─────────────────────────────────────────────── */}
+  <div class="jak-mesto__blok">
+    <h3>Kdo ve městě sportuje</h3>
+    {
+      sport.kluby.length > 0 ? (
+        <>
+          <p>
+            V Mariánských Lázních sídlí <strong>{cislo(sport.kluby.length)} aktivních
+            sportovních spolků</strong>. {cislo(sport.seSmlouvou)} z nich má s městem
+            smlouvu v registru smluv, nejčastěji o dotaci na činnost nebo o pronájmu
+            sportoviště.
+          </p>
+          <ol class="kluby">
+            {klubySeSmlouvou.slice(0, KLUBU_ROVNOU).map((k) => (
+              <li>
+                <a href={`/penize/${k.ico}`}>{k.nazev}</a>
+                <span class="kluby__castka">{kcZkraceno(k.odMesta, true)}</span>
+                <span class="kluby__meta">
+                  {cislo(k.smluv)} {sklonuj(k.smluv ?? 0, 'smlouva', 'smlouvy', 'smluv')}
+                  {k.odRoku && k.doRoku ? `, ${k.odRoku === k.doRoku ? k.odRoku : `${k.odRoku}–${k.doRoku}`}` : ''}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {klubyOstatni.length > 0 && (
+            <details class="tabulkovy-pohled">
+              <summary>Dalších {cislo(klubyOstatni.length)} spolků bez smlouvy v registru</summary>
+              <p class="kluby__ostatni">{klubyOstatni.map((k) => k.nazev).join(' · ')}</p>
+            </details>
+          )}
+          <p class="graf-poznamka">
+            Úřední seznam klubů neexistuje. Vybrali jsme spolky se sídlem ve městě,
+            které mají v rejstříku ARES zapsanou sportovní činnost. Částka je součet
+            jejich smluv s městem a městskými organizacemi v registru smluv. Menší
+            dotace se tam zveřejňovat nemusí, skutečná podpora proto může být vyšší.
+            Město samo seznam sportovních dotací v použitelné podobě nezveřejňuje.
+          </p>
+        </>
+      ) : (
+        <StavDat stav={sport.stav === 'ok' ? 'chybi' : sport.stav} zdroj="firmy/subjekty.json" co="Seznam sportovních spolků" />
+      )
+    }
+  </div>
+</section>

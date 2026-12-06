@@ -85,15 +85,15 @@ const maCo = osa.pocet > 0;
       ))}
 
       <p class="graf-poznamka">
-        Osa nepřeskakuje prázdné roky — rok, ve kterém se nic nestalo, zabírá na ose
-        stejně místa jako kterýkoliv jiný. Prázdné místo je proto informace, ne chyba.
+        Prázdné roky na ose nevynecháváme. Rok, ve kterém se nic nestalo, zabírá
+        stejně místa jako každý jiný. Prázdné místo na ose proto není chyba.
         {neuplnost && ` ${neuplnost}`}
       </p>
 
       <p class="graf-poznamka">
-        <strong>Z čeho se osa skládá:</strong>{' '}
-        {zdroje.length > 0 ? zdroje.join(' · ') : 'zdroj není uvedený'}. Nic dalšího v ní
-        není — osa ukazuje jen to, co je v našich datech, ne všechno, co se stalo.
+        <strong>Z čeho osa je:</strong>{' '}
+        {zdroje.length > 0 ? zdroje.join(' · ') : 'zdroj neznáme'}. Je na ní jen to,
+        co máme v datech. Stát se toho mohlo víc.
       </p>
 
       <details class="tabulkovy-pohled">
@@ -120,10 +120,9 @@ const maCo = osa.pocet > 0;
         </div>
         {osa.vynechanoVTabulce > 0 && (
           <p class="graf-poznamka">
-            Tabulka ukazuje {cislo(osa.tabulka.radky.length)} nejnovějších událostí;
-            dalších {cislo(osa.vynechanoVTabulce)} se do ní nevešlo — dlouhá tabulka by
-            stránku nafoukla a přehlednosti by nepřidala. Do rozsahu a do počtů nad osou
-            jsou započítané všechny.
+            V tabulce je {cislo(osa.tabulka.radky.length)} nejnovějších událostí.
+            Dalších {cislo(osa.vynechanoVTabulce)} jsme vynechali, aby stránka nebyla
+            příliš dlouhá. V rozsahu a v počtech nad osou jsou započítané všechny.
           </p>
         )}
       </details>

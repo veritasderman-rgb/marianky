@@ -28,7 +28,7 @@ const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
   titulek="Schémata"
   aktivni="diagramy"
   nadpis="Schémata"
-  uvod="Osm diagramů o tom, co z tabulky vidět není: jak je poskládaný městský holding, kdo sedí v jakých firmách, kolik schválených usnesení se podařilo spojit se smlouvou. Kreslí se ze stejných dat jako zbytek webu, takže se s nimi mění."
+  uvod="Osm schémat ukazuje, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding nebo kdo sedí v kterých firmách."
 >
   <StavDat
     stav={zRejstriku.stav}
@@ -37,7 +37,7 @@ const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
     prazdno={zRejstriku.stav === 'ok' && diagramy.length === 0}
     modul="pipeline/diagramy.py"
     poznamky={[
-      'Schémata se přepočítávají při týdenním běhu. Nejsou to obrázky nakreslené jednou — když do holdingu přibude firma, přibude v diagramu uzel.',
+      'Schémata každý týden přepočítáváme. Když do holdingu přibude firma, objeví se i ve schématu.',
     ]}
   />
 
@@ -60,45 +60,45 @@ const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
 
   <JakPocitame>
     <p>
-      Schémata nevznikají v kreslicím nástroji. Počítá je modul
-      <code>pipeline/diagramy.py</code> ze stejných dat, ze kterých stojí zbytek webu, a web
-      z nich při sestavení skládá SVG. Má to tři důvody, a všechny jsou praktické:
+      Schémata nekreslíme ručně. Počítá je modul
+      <code>pipeline/diagramy.py</code> ze stejných dat jako zbytek webu a web z nich při
+      sestavení skládá obrázek. Má to tři důvody.
     </p>
     <ul>
       <li>
-        <strong>Schéma se přepočítá s daty.</strong> Obrázek nakreslený jednou by za měsíc
-        tvrdil něco, co už neplatí — a nikdo by si toho nevšiml.
+        <strong>Schéma se mění s daty.</strong> Ručně nakreslený obrázek by za měsíc
+        ukazoval něco, co už neplatí, a nikdo by si toho nevšiml.
       </li>
       <li>
-        <strong>Funguje v tmavém motivu.</strong> Barvy jsou tokeny, ne obrázek. Totéž schéma
-        obslouží zelenou identitu, lázeňskou paletu i tmavý režim.
+        <strong>Funguje v tmavém motivu.</strong> Barvy se berou z nastavení vzhledu webu.
+        Stejné schéma tak funguje v zelené i lázeňské paletě a v tmavém režimu.
       </li>
       <li>
-        <strong>Nenačítá se nic z cizího serveru.</strong> Web to má napsané v patičce a platí
+        <strong>Nic se nenačítá z cizího serveru.</strong> Píšeme to v patičce webu a platí
         to i pro schémata.
       </li>
     </ul>
     <p>
-      <strong>Šest schémat je celé z dat</strong> města: vlastnická struktura, vedení,
-      propojení osob a firem, řetěz usnesení → smlouva, číselník témat a týdenní běh (ten se
-      čte přímo z <code>run_tyden.py</code>, takže se nemůže rozejít s tím, co se v neděli
-      spustí).
+      <strong>Šest schémat je celých z dat města.</strong> Vlastnická struktura, vedení,
+      propojení lidí a firem, cesta od usnesení ke smlouvě, seznam témat a týdenní běh. Ten
+      čteme přímo z <code>run_tyden.py</code>, takže odpovídá tomu, co se v neděli opravdu
+      spustí.
     </p>
     <p>
-      <strong>Dvě jsou autorská.</strong> Mapa „který zdroj plní kterou sekci" a datový model
-      projektu se ze sběru odvodit nedají — jsou napsané v
-      <code>config/diagramy.json</code>. U obou je to uvedené i u schématu samotného, aby se
-      tvrzené nepletlo se zjištěným.
+      <strong>Dvě jsme sestavili sami.</strong> Mapa, který zdroj plní kterou sekci, a datový
+      model projektu se ze stažených dat odvodit nedají. Jsou napsané v
+      <code>config/diagramy.json</code>. Píšeme to i přímo u obou schémat, aby bylo jasné,
+      co tvrdíme my a co vyplývá z dat.
     </p>
     <p>
-      Ke každému schématu patří tabulka s týmiž údaji. Není to doplněk: schéma se nedá přečíst
-      čtečkou, nedá se vytisknout na úzký papír a na telefonu se roluje do strany. Tabulka nese
-      totéž a je čitelná vždycky.
+      Ke každému schématu patří tabulka se stejnými údaji. Schéma nepřečte čtečka obrazovky,
+      špatně se tiskne na úzký papír a na telefonu se musí posouvat do strany. Tabulku přečtete
+      vždycky.
     </p>
     {bezDat > 0 && (
       <p>
-        Z {diagramy.length} schémat jich {bezDat} zatím nemá data. Nekreslí se prázdná — prázdné
-        schéma by tvrdilo, že struktura je prázdná, přitom se ji jen nepodařilo spočítat.
+        Z {diagramy.length} schémat jich {bezDat} zatím nemá data. Prázdná je nekreslíme.
+        Vypadalo by to, že struktura je prázdná, a přitom se ji jen nepodařilo spočítat.
       </p>
     )}
   </JakPocitame>

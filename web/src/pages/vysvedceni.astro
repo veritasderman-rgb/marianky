@@ -42,7 +42,7 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Prověřených projektů',
         hodnota: cislo(s.projektu),
-        doplnek: 'vše, co koalice uvádí na svém projektovém portálu',
+        doplnek: 'všechny, které koalice uvádí na svém projektovém portálu',
       },
       {
         popisek: 'Splněno',
@@ -52,13 +52,13 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Jen na papíře nebo nesplněno',
         hodnota: cislo(problemove),
-        doplnek: 'bez smlouvy, bez zakázky, nebo se zavádějící deklarací',
+        doplnek: 'bez smlouvy a zakázky, nebo se zavádějícím údajem',
         stav: problemove > 0 ? { uroven: 'pozor', text: 'týká se i slíbených dotací' } : undefined,
       },
       {
         popisek: 'Doložené náklady',
         hodnota: kcZkraceno(s.dolozene_naklady_czk, true),
-        doplnek: `z ${kcZkraceno(s.deklarovany_rozpocet_czk, true)} deklarovaných — zbytek se nepodařilo dohledat`,
+        doplnek: `z ${kcZkraceno(s.deklarovany_rozpocet_czk, true)} deklarovaných, zbytek se nepodařilo dohledat`,
       },
     ]
   : [];
@@ -199,18 +199,18 @@ const varianty: Varianta[] = maData
         graf: (() => {
           const g = grafVodorovny(grafZnamky(), `Jak dopadlo ${cislo(s.projektu)} projektů`, (v) => cislo(v));
           g.poznamky.push(
-            'Známka je hodnocení, ne měření — váží, jak moc se deklarace na portálu rozchází se skutečností. Fakta pod ní (existuje smlouva, je dotace v registru) si ověříte v tabulce níž.',
+            'Známka je naše hodnocení. Říká, jak moc se údaje na portálu rozcházejí se skutečností. Fakta, ze kterých vychází (jestli existuje smlouva, jestli je dotace v registru), si ověříte v tabulce níž.',
           );
           return g;
         })(),
       },
       {
         klic: 'stav',
-        popisek: 'Hotové vs. slibované',
+        popisek: 'Hotové a slibované',
         graf: (() => {
           const g = grafVodorovny(grafStavu(), 'Podíl projektů se známkou 4 nebo 5', (v) => `${cislo(v)} %`);
           g.poznamky.push(
-            'Co město hlásí jako dokončené, dokončené opravdu je: ani jeden ze sedmnácti hotových projektů nemá známku 4 ani 5. Rozpor se objevuje až u toho, co je teprve slibované.',
+            'Co město hlásí jako dokončené, dokončené opravdu je. Ani jeden ze sedmnácti hotových projektů nemá známku 4 ani 5. Rozpory jsou až u toho, co je teprve slibované.',
           );
           g.poznamky.push(
             'Známka 4 znamená „jen na papíře nebo zavádějící deklarace“, známka 5 „bez jediné smlouvy či zakázky, nebo slíbená dotace v žádném registru neexistuje“.',
@@ -233,7 +233,7 @@ const varianty: Varianta[] = maData
                   `Takových projektů je ${cislo(dotaceMimoRegistr.length)} a portál u nich dohromady uvádí ${kcZkraceno(objemMimoRegistr, true)}. Graf ukazuje osm největších.`,
                 );
                 g.poznamky.push(
-                  'Že dotace není v registru, NEZNAMENÁ, že ji město nedostalo — rozhodnutí vydaná v posledních měsících nemusejí být zveřejněná. Znamená to, že si ji zatím nikdo nemůže ověřit, přestože ji portál uvádí jako fakt.',
+                  'Když dotace v registru není, neznamená to, že ji město nedostalo. Rozhodnutí vydaná v posledních měsících nemusejí být zveřejněná. Zatím si ji ale nikdo nemůže ověřit, přestože ji portál uvádí jako fakt.',
                 );
                 return g;
               })(),
@@ -244,7 +244,7 @@ const varianty: Varianta[] = maData
         ? [
             {
               klic: 'rozpocet',
-              popisek: 'Rozpočet vs. realita',
+              popisek: 'Rozpočet a skutečnost',
               graf: (() => {
                 const g = grafSkladany(
                   uzavreneRoky.map((r) => r.cislo),
@@ -255,7 +255,7 @@ const varianty: Varianta[] = maData
                   'Celý sloupec je upravený rozpočet, tedy ten, který platil po všech změnách během roku. Za roky 2023–2025 se proinvestovalo 54 % z něj.',
                 );
                 g.poznamky.push(
-                  'Rok 2026 tu není schválně — data jsou jen do 30. 6. a půlka roku by vypadala jako propad. Najdete ho v tabulce níž.',
+                  'Rok 2026 v grafu chybí schválně. Data jsou jen do 30. 6. a půlka roku by vypadala jako propad. Najdete ho v tabulce níž.',
                 );
                 return g;
               })(),
@@ -270,7 +270,7 @@ const varianty: Varianta[] = maData
   titulek="Vysvědčení"
   aktivni="vysvedceni"
   nadpis="Jak koalice plní, co slíbila"
-  uvod="Koalice provozuje projektový portál muml.pincity.cz/projekty, na kterém u každé investice sama uvádí stav, termín, rozpočet a dotaci. Tahle stránka bere všech 38 projektů a porovnává je s tím, co je vidět v registru smlouvy, ve věstníku zakázek, v registrech dotací a v závěrečných účtech města. U každého projektu je uvedený zdroj, podle kterého si to zkontrolujete sami — u většiny jako přímý odkaz na záznam."
+  uvod="Koalice na svém portálu uvádí 38 projektů. U každého jsme porovnali, co o něm píše, s registrem smluv, věstníkem zakázek, registry dotací a závěrečnými účty města."
 >
   <StavDat
     stav={nacteno.stav}
@@ -284,29 +284,28 @@ const varianty: Varianta[] = maData
     maData && (
       <>
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Odkud se hodnotí.</strong>
+          <strong>Z čeho vycházíme.</strong>
           {' '}
-          Východiskem je <strong>projektový portál koalice</strong>
-          {a.portal ? (
-            <> — <a href={a.portal.url} rel="noopener">{a.portal.nazev}</a> —</>
-          ) : ' '}
+          Vycházíme z <strong>projektového portálu koalice</strong>{a.portal ? (
+            <> (<a href={a.portal.url} rel="noopener">{a.portal.nazev}</a>)</>
+          ) : ''}.
           {' '}
-          tedy stránka, na které město samo o sobě uvádí, co staví, za kolik a s jakou dotací.
-          Není to nezávislý zdroj, ale <strong>deklarace koalice o vlastní práci</strong>{`: provozuje ji ${a.portal?.provozuje ?? 'město'}.`}
-          {' '}Právě proto se hodí jako výchozí bod — každý
-          z {cislo(s.projektu)} projektů je pak porovnaný s tím, co je vidět v registru smluv,
-          ve věstníku zakázek, v registrech dotací a v závěrečných účtech města. Obě strany si
-          můžete otevřít vedle sebe.
+          Město na něm u každé investice samo uvádí stav, termín, rozpočet a dotaci.
+          Nezávislý zdroj to není, <strong>koalice tu popisuje vlastní práci</strong>{`: portál provozuje ${a.portal?.provozuje ?? 'město'}.`}
+          {' '}Každý
+          z {cislo(s.projektu)} projektů jsme proto porovnali s registrem smluv, věstníkem
+          zakázek, registry dotací a závěrečnými účty města. Obojí si můžete otevřít vedle
+          sebe.
         </p>
 
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Co je tady měření a co hodnocení.</strong>
+          <strong>Co si můžete ověřit a co je naše hodnocení.</strong>
           {' '}
-          Ověřitelná jsou fakta: že smlouva existuje nebo neexistuje, že dotace je v registru
-          vedena s nulou, že rozpočtová položka byla čerpána na nulu. U každého z nich je zdroj
-          a můžete si ho otevřít. <strong>Známka je naopak hodnocení</strong> — vážení toho, jak
-          moc se deklarace rozchází se skutečností. Můžete s ní nesouhlasit a čísla pod ní vám
-          zůstanou. Audit sestavil člověk, ne sběrač; podkladový sešit se všemi řádky a zdroji
+          Ověřit se dají fakta: jestli smlouva existuje, že je dotace v registru vedená
+          s nulou, že se z rozpočtové položky nevyčerpalo nic. U každého je zdroj, který si
+          můžete otevřít. <strong>Známka je naše hodnocení.</strong> Říká, jak moc se údaje na
+          portálu rozcházejí se skutečností. Můžete s ní nesouhlasit, čísla pod ní platí dál.
+          Audit sestavil člověk ručně. Podkladový sešit se všemi řádky a zdroji
           je <a href={a.sesit} download>ke stažení</a>.
         </p>
 
@@ -315,7 +314,7 @@ const varianty: Varianta[] = maData
         <GrafKarta
           id="vysvedceni-souhrn"
           nadpis="Čtyři pohledy na volební období"
-          popis="Přepínačem se přepnete mezi hodnocením projektů, rozdílem mezi hotovým a slibovaným, dotacemi, které nejsou v registru, a tím, kolik z rozpočtovaných investic se opravdu proinvestovalo."
+          popis="Přepínat můžete mezi hodnocením projektů, rozdílem mezi hotovým a slibovaným, dotacemi, které nejsou v registru, a tím, kolik z rozpočtovaných investic se opravdu proinvestovalo."
           varianty={varianty}
         />
 
@@ -325,9 +324,9 @@ const varianty: Varianta[] = maData
             <p>
               <strong>Co je hotové, je v pořádku.</strong> Ze
               {' '}{cislo(podleStavu.find((r) => r.stav === 'Dokončený')?.celkem ?? 0)}{' '}
-              projektů, které portál hlásí jako dokončené, nemá ani jeden nejhorší dvě známky.
-              Když radnice něco dodělá, deklarace tomu odpovídá — nesrovnalosti bývají
-              v částkách nebo v datech, ne v tom, jestli věc existuje.
+              projektů, které portál hlásí jako dokončené, nemá ani jeden známku 4 nebo 5.
+              Když radnice něco dodělá, údaje na portálu tomu odpovídají. Pokud něco nesedí,
+              bývají to částky nebo data.
             </p>
             <p>
               <strong>Problém je v tom, co se teprve slibuje.</strong> U projektů se stavem
@@ -335,31 +334,31 @@ const varianty: Varianta[] = maData
               {' '}{cislo(podleStavu.find((r) => r.stav === 'Plánovaný')?.problemove ?? 0)}{' '}
               ze
               {' '}{cislo(podleStavu.find((r) => r.stav === 'Plánovaný')?.celkem ?? 0)}{' '}
-              známku 4 nebo 5 — tedy jen papír, nebo zavádějící údaj. Sedm projektů nemá
-              jedinou podepsanou smlouvu ani vypsanou zakázku, a přitom u nich portál uvádí
-              rozpočty za {kcZkraceno(objemZnamky5, true)}.
+              známku 4 nebo 5, tedy jsou jen na papíře, nebo je u nich zavádějící údaj. Sedm
+              projektů nemá jedinou podepsanou smlouvu ani vypsanou zakázku. Portál u nich
+              přitom uvádí rozpočty za {kcZkraceno(objemZnamky5, true)}.
             </p>
             <p>
               <strong>U {cislo(dotaceMimoRegistr.length)} projektů se slíbená dotace nedá ověřit.</strong>{' '}
               Portál u nich dohromady uvádí {kcZkraceno(objemMimoRegistr, true)}, ale v registrech
-              dotací k nim není záznam — u muzejního foyer je dokonce vedená s nulou. Neznamená
-              to, že město dotace nedostalo; znamená to, že si to zatím nikdo nemůže ověřit,
+              dotací k nim záznam není. U muzejního foyer je dotace dokonce vedená s nulou.
+              Neznamená to, že město dotace nedostalo. Zatím si to ale nikdo nemůže ověřit,
               ačkoli je portál uvádí jako hotovou věc.
             </p>
             <p>
               <strong>Město rozpočtuje víc, než stihne postavit.</strong> Za roky 2023–2025 se
-              z upraveného rozpočtu kapitálových výdajů proinvestovalo {proc(plneniObdobi)} — zbylých
-              {' '}{kcZkraceno(nevycerpanoObdobi, true)} zůstalo nevyčerpaných. Rozpočtová položka není
-              slib, ale ukazuje, co si město na daný rok předsevzalo.
+              z upraveného rozpočtu kapitálových výdajů proinvestovalo {proc(plneniObdobi)}. Zbylých
+              {' '}{kcZkraceno(nevycerpanoObdobi, true)} zůstalo nevyčerpaných. Položka v rozpočtu
+              ještě není slib. Ukazuje ale, co si město na daný rok předsevzalo.
             </p>
           </div>
         </section>
 
         <section class="karta">
-          <h2 class="karta__nadpis">Peníze: co portál slibuje a co je doložené</h2>
+          <h2 class="karta__nadpis">Kolik portál slibuje a kolik je doloženo</h2>
           <p class="karta__podnadpis">
-            Prázdná buňka u nákladů znamená <strong>nedohledáno, ne nulu</strong> — u drobných
-            plnění pod limitem zveřejňování smlouva v registru vůbec být nemusí.
+            Prázdná buňka u nákladů znamená, že jsme <strong>nic nedohledali</strong>. Nula to
+            není. Drobné zakázky pod limitem pro zveřejňování v registru smluv vůbec být nemusí.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -375,15 +374,15 @@ const varianty: Varianta[] = maData
                   <td>Deklarované rozpočty všech {cislo(s.projektu)} projektů</td>
                   <td class="cislo">{kcZkraceno(s.deklarovany_rozpocet_czk, true)}</td>
                   <td>
-                    Číslo je nadsazené dvakrát: rekonstrukce Obecního domu (388,2 mil. Kč) je zatím
-                    jen záměr s termínem 2029 a tvoří přes polovinu součtu, a komunitní energetika
-                    je vedená vícekrát — každý podprojekt nese plný rozpočet celé etapy.
+                    Číslo je nadsazené ze dvou důvodů. Rekonstrukce Obecního domu (388,2 mil. Kč)
+                    je zatím jen záměr s termínem 2029 a tvoří přes polovinu součtu. Komunitní
+                    energetika je vedená vícekrát a každý podprojekt nese plný rozpočet celé etapy.
                   </td>
                 </tr>
                 <tr>
                   <td>Deklarované dotace</td>
                   <td class="cislo">{kcZkraceno(s.deklarovana_dotace_czk, true)}</td>
-                  <td>Zahrnuje i dotace, které v žádném veřejném registru nejsou evidované.</td>
+                  <td>Počítají se sem i dotace, které nejsou v žádném veřejném registru.</td>
                 </tr>
                 <tr>
                   <td>Doložené náklady</td>
@@ -393,7 +392,7 @@ const varianty: Varianta[] = maData
                 <tr>
                   <td>Doložené dotace</td>
                   <td class="cislo">{kcZkraceno(s.dolozena_dotace_czk, true)}</td>
-                  <td>Skutečně přiznané nebo vyplacené prostředky podle registrů dotací.</td>
+                  <td>Peníze, které byly podle registrů dotací skutečně přiznané nebo vyplacené.</td>
                 </tr>
               </tbody>
             </table>
@@ -403,15 +402,15 @@ const varianty: Varianta[] = maData
         <section class="karta">
           <h2 class="karta__nadpis">Všech {cislo(s.projektu)} projektů</h2>
           <p class="karta__podnadpis">
-            Od nejhůř hodnocených. „Deklarováno" je to, co o sobě koalice uvádí na projektovém portálu;
-            „ověřeno" je stav zjištěný z nezávislých zdrojů k {datumKratke(a.hodnoceno_k)}.
+            Od nejhůř hodnocených. „Deklarováno“ je to, co o sobě koalice uvádí na projektovém portálu.
+            „Ověřeno“ je stav, který jsme k {datumKratke(a.hodnoceno_k)} zjistili z nezávislých zdrojů.
           </p>
           <p class="karta__podnadpis">
-            U {cislo(sOdkazem)} z {cislo(s.projektu)} projektů vede zdroj přímo na záznam a dá
-            se na něj kliknout. U zbylých {cislo(s.projektu - sOdkazem)} je zdroj popsaný
-            textem — spisovou značkou, číslem zakázky nebo zkráceným identifikátorem —
-            protože v podkladu není celá adresa. Dohledat se dá, ale odkaz z něj nevyrábíme:
-            zkrácená adresa vede na chybovou stránku a to je horší než poctivý text.
+            U {cislo(sOdkazem)} z {cislo(s.projektu)} projektů vede odkaz přímo na záznam.
+            U zbylých {cislo(s.projektu - sOdkazem)} zdroj jen popisujeme spisovou značkou,
+            číslem zakázky nebo zkráceným označením, protože celou adresu v podkladech nemáme.
+            Dohledat se dá. Odkaz z něj neděláme, zkrácená adresa by vedla na chybovou
+            stránku.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -484,12 +483,12 @@ const varianty: Varianta[] = maData
 
         <section class="karta">
           <h2 class="karta__nadpis">
-            Programové prohlášení: {cislo(slibyDolozene.length)} {sklonuj(slibyDolozene.length, 'slib', 'sliby', 'slibů')} s doloženým plněním
+            {cislo(slibyDolozene.length)} {sklonuj(slibyDolozene.length, 'slib', 'sliby', 'slibů')} z programového prohlášení s veřejným dokladem
           </h2>
           <p class="karta__podnadpis">
-            Doslovné citace ze závazku, který si rada dala na volební období 2022–2026. Tady jsou
-            jen ty sliby, u kterých se podařilo najít veřejný doklad — ať už o splnění, nebo
-            o nesplnění (typicky rozpočtová položka čerpaná na nulu).
+            Sliby citujeme doslova ze závazku, který si rada dala na volební období 2022–2026.
+            Tady jsou jen ty, ke kterým se podařilo najít veřejný doklad, že splněné jsou, nebo
+            nejsou. Dokladem nesplnění bývá rozpočtová položka, ze které se nic nevyčerpalo.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -520,10 +519,10 @@ const varianty: Varianta[] = maData
             A {cislo(slibyNedohledane.length)} {sklonuj(slibyNedohledane.length, 'slib', 'sliby', 'slibů')}, o kterých nevíme nic
           </h2>
           <p class="karta__podnadpis">
-            <strong>Tohle nejsou nesplněné sliby.</strong> Je to seznam závazků, ke kterým se
-            nepodařilo dohledat žádný veřejný doklad — ani o plnění, ani o neplnění. Nenález není
-            důkaz: mohlo se stát něco, co se nikam veřejně nezapsalo. Že se to u závazku z programového
-            prohlášení nedá po čtyřech letech zjistit, je ale zjištění samo o sobě.
+            <strong>Tohle nejsou nesplněné sliby.</strong> K těmhle závazkům se nám nepodařilo
+            dohledat žádný veřejný doklad, že se plní, ani že se neplní. Mohlo se stát něco, co
+            se nikam veřejně nezapsalo. U závazku z programového prohlášení se to ale ani po
+            čtyřech letech nedá zjistit, a to za zmínku stojí.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -531,7 +530,7 @@ const varianty: Varianta[] = maData
                 <tr>
                   <th scope="col">Oblast</th>
                   <th scope="col">Slib</th>
-                  <th scope="col">Co se hledalo</th>
+                  <th scope="col">Co jsme hledali</th>
                 </tr>
               </thead>
               <tbody>
@@ -550,8 +549,8 @@ const varianty: Varianta[] = maData
         <section class="karta">
           <h2 class="karta__nadpis">Kolik z investic se opravdu proinvestovalo</h2>
           <p class="karta__podnadpis">
-            Kapitálové výdaje ze závěrečných účtů města. Upravený rozpočet je ten, který platil po
-            všech změnách během roku — skutečnost se porovnává s ním.
+            Kapitálové výdaje podle závěrečných účtů města. Upravený rozpočet je ten, který platil
+            po všech změnách během roku. S ním skutečnost porovnáváme.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -593,7 +592,7 @@ const varianty: Varianta[] = maData
             </table>
           </div>
           <p class="karta__podnadpis">
-            Rok 2026 je jen do 30. 6., proto je jeho plnění nízké z podstaty věci — není to nález.
+            Za rok 2026 máme data jen do 30. 6., plnění je proto nízké a nic z toho nevyvozujeme.
           </p>
         </section>
 
@@ -601,8 +600,8 @@ const varianty: Varianta[] = maData
           <h2 class="karta__nadpis">Investiční akce, na které nakonec nedošlo</h2>
           <p class="karta__podnadpis">
             {cislo(nulove.length)} {sklonuj(nulove.length, 'akce', 'akce', 'akcí')} z let 2023–2025,
-            které měly v rozpočtu peníze, ale čerpání skončilo na nule nebo těsně nad ní. Rozpočtová
-            položka není slib — ale ukazuje, co město na daný rok zamýšlelo.
+            které měly v rozpočtu peníze, ale nevyčerpalo se z nich nic nebo skoro nic. Položka
+            v rozpočtu ještě není slib. Ukazuje ale, co město na daný rok zamýšlelo.
           </p>
           <details class="tabulkovy-pohled">
             <summary>Zobrazit {cislo(nulove.length)} {sklonuj(nulove.length, 'akci', 'akce', 'akcí')}</summary>
@@ -636,8 +635,8 @@ const varianty: Varianta[] = maData
         <section class="karta">
           <h2 class="karta__nadpis">Co na projektovém portálu vůbec není</h2>
           <p class="karta__podnadpis">
-            Témata, která o volebním období rozhodují, ale mezi {cislo(s.projektu)} projekty se
-            neobjevují — včetně řádově největšího energetického závazku celého období.
+            Témata, která o volebním období rozhodují, ale mezi {cislo(s.projektu)} projekty
+            nejsou. Patří k nim i řádově největší energetický závazek celého období.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -665,12 +664,13 @@ const varianty: Varianta[] = maData
 
         <JakPocitame>
           <p>
-            Předmětem je {cislo(s.projektu)} projektů zveřejněných na projektovém portálu koalice
+            Hodnotíme {cislo(s.projektu)} projektů zveřejněných na projektovém portálu koalice
             {a.portal ? (
               <> <a href={a.portal.url} rel="noopener">{a.portal.nazev}</a>{', '}</>
-            ) : ', '}stav ověřen k {datumKratke(a.hodnoceno_k)}. U každého projektu byla nejdřív
-            doslovně vytěžena jeho stránka na portálu a teprve pak se skutečný stav ověřoval proti
-            nezávislým zdrojům. Celý sešit s řádky, zdroji a mírou jistoty
+            ) : ', '}stav jsme ověřovali k {datumKratke(a.hodnoceno_k)}. U každého projektu jsme
+            nejdřív doslova opsali, co o něm píše portál, a teprve potom jsme skutečný stav
+            ověřovali v nezávislých zdrojích. U každého projektu uvádíme zdroj, podle kterého si
+            to zkontrolujete sami. Celý sešit s řádky, zdroji a mírou jistoty
             je <a href={a.sesit} download>ke stažení</a>, takže si můžete přepočítat i to, s čím
             nesouhlasíte.
           </p>
@@ -680,11 +680,11 @@ const varianty: Varianta[] = maData
             ))}
           </ul>
           <p>
-            <strong>Kde je tvrzení slabší.</strong> Nedoložená dotace neznamená, že město dotaci
-            nedostalo — rozhodnutí vydaná v posledních měsících nemusejí být zveřejněná. Proto se
-            tu píše „v žádném veřejném registru není evidována", ne „město ji nedostalo". Stejně tak
-            „nedohledáno" u slibu není důkaz nesplnění; takové sliby proto stojí v samostatné
-            tabulce a nepočítají se mezi nesplněné.
+            <strong>Kde je naše tvrzení slabší.</strong> Když dotaci nemáme doloženou, neznamená
+            to, že ji město nedostalo. Rozhodnutí vydaná v posledních měsících nemusejí být
+            zveřejněná. Píšeme proto „není v žádném veřejném registru“ a nepíšeme „město ji
+            nedostalo“. Stejně tak „nedohledáno“ u slibu nedokazuje, že splněný není. Takové sliby
+            jsou v samostatné tabulce a mezi nesplněné je nepočítáme.
           </p>
         </JakPocitame>
       </>

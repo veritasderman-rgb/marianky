@@ -68,17 +68,17 @@ const vadnych = souhrn.celkem?.vadnych ?? null;
 const dlazdice: Polozka[] = maData
   ? [
       {
-        popisek: 'Objem plateb města',
+        popisek: 'Platby města celkem',
         hodnota: kcZkraceno(celkovyObjem, true),
         doplnek: roky.length ? `za období ${roky[0]}–${roky[roky.length - 1]}` : undefined,
       },
       {
-        popisek: 'Protistran celkem',
+        popisek: 'Firem a organizací',
         hodnota: cislo(protistrany.length),
         doplnek: `${cislo(dodavatelu)} ${sklonuj(dodavatelu, 'dodavatel', 'dodavatelé', 'dodavatelů')} · ${cislo(odberatelu)} ${sklonuj(odberatelu, 'odběratel', 'odběratelé', 'odběratelů')}`,
       },
       {
-        popisek: 'Aktivních protistran',
+        popisek: 'Z toho aktivních',
         hodnota: cislo(aktivnich),
         doplnek: 'mají smlouvu z posledních 12 měsíců',
       },
@@ -106,7 +106,7 @@ function variantaObjem(smer: Smer, popisek: string, titulek: string): Varianta {
   const graf = grafObjemPoLetech(bodyObjemu(smer), titulek);
   if (bezCeny > 0) {
     graf.poznamky.push(
-      `U ${cislo(bezCeny)} ${sklonuj(bezCeny, 'smlouvy', 'smluv', 'smluv')} není v registru uvedená cena${podilBezCeny !== null ? ` (${(podilBezCeny * 100).toFixed(1).replace('.', ',')} % všech)` : ''}. Do objemů se nezapočítávají — chybějící cena není nula.`,
+      `U ${cislo(bezCeny)} ${sklonuj(bezCeny, 'smlouvy', 'smluv', 'smluv')} není v registru uvedená cena${podilBezCeny !== null ? ` (${(podilBezCeny * 100).toFixed(1).replace('.', ',')} % všech)` : ''}. Do součtů je nepočítáme, protože chybějící cena není nula.`,
     );
   }
   return { klic: smer, popisek, graf };
@@ -114,8 +114,8 @@ function variantaObjem(smer: Smer, popisek: string, titulek: string): Varianta {
 
 const variantyObjem: Varianta[] = maData
   ? [
-      variantaObjem('vydaj', 'Co město zaplatilo', 'Objem plateb města po letech'),
-      variantaObjem('prijem', 'Co město inkasovalo', 'Objem příjmů města po letech'),
+      variantaObjem('vydaj', 'Co město zaplatilo', 'Platby města po letech'),
+      variantaObjem('prijem', 'Co město dostalo', 'Příjmy města po letech'),
     ]
   : [];
 
@@ -131,7 +131,7 @@ function variantaSkladana(smer: Smer, popisek: string): Varianta {
   const graf = grafSkladany(roky, serie, popisek);
   if (pocetOstatnich > 0) {
     graf.poznamky.push(
-      `Šest největších protistran má vlastní barvu. Zbylých ${cislo(pocetOstatnich)} je sloučeno do „Ostatní"; jejich částky jsou v tabulce pod grafem.`,
+      `Šest největších firem má vlastní barvu. Zbylých ${cislo(pocetOstatnich)} jsme sloučili do „Ostatní". Jejich částky najdete v tabulce pod grafem.`,
     );
   }
   return { klic: smer, popisek, graf };
@@ -159,21 +159,21 @@ function variantaHeatmapy(smer: Smer, popisek: string): Varianta | null {
 
   if (pasmaObdobi.length > 0) {
     graf.poznamky.push(
-      'Pásma nad osou jsou volební období. Rok voleb se počítá do končícího období — komunální volby jsou na podzim, takže většinu roku voleb úřadovalo ještě staré vedení a smlouvy toho roku jdou převážně za ním.',
+      'Pásma nad osou jsou volební období. Rok voleb počítáme do končícího období. Komunální volby jsou na podzim, takže většinu toho roku úřadovalo ještě staré vedení a smlouvy z něj jdou převážně za ním.',
     );
     if (vetaObdobi) graf.poznamky.push(vetaObdobi);
   }
 
   if (!indexSmluv.dostupny || !indexSmluv.smery.has(smer)) {
-    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech není — po najetí na buňku se ukáže jen částka.');
+    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech nemáme. Po najetí na buňku se ukáže jen částka.');
   }
   if (vynechano > 0) {
     graf.poznamky.push(
-      `Zobrazeno ${cislo(radky.length)} největších protistran z ${cislo(mnozina.length)}. Zbylých ${cislo(vynechano)} najdete v přehledu níže.`,
+      `Ukazujeme ${cislo(radky.length)} největších z ${cislo(mnozina.length)}. Zbylých ${cislo(vynechano)} najdete v přehledu níže.`,
     );
   }
   graf.poznamky.push(
-    'Prázdná buňka s rámečkem znamená rok bez jediné platby. Nejsvětlejší odstín naopak znamená malou, ale skutečnou částku — jsou to dvě různé věci a nesmějí splynout.',
+    'Prázdná buňka s rámečkem znamená rok bez jediné platby. Nejsvětlejší odstín znamená malou, ale skutečnou částku.',
   );
   return { klic: smer, popisek, graf, rampa: { od: graf.rampaOd, doo: graf.rampaDo } };
 }
@@ -232,11 +232,11 @@ function variantaVazeb(
       castka: vyber.reduce((s, x) => s + (x.p ? vRoce(x.p, rok) : 0), 0),
       smluv: null,
     })),
-    `Platby po letech — ${popisek.toLowerCase()}`,
+    `Platby po letech, ${popisek.toLowerCase()}`,
   );
   g.poznamky.push(poznamka);
   g.poznamky.push(
-    `Součet za ${cislo(vyber.length)} ${sklonuj(vyber.length, 'firmu', 'firmy', 'firem')} spárovaných s registrem smluv podle IČO. Graf ukazuje jen celkový součet, ne to, která firma kolik dostala — rozpis je v tabulce pod ním. Počet smluv za rok u tohohle pohledu v datech není.`,
+    `Součet za ${cislo(vyber.length)} ${sklonuj(vyber.length, 'firmu', 'firmy', 'firem')} spárovaných s registrem smluv podle IČO. Graf ukazuje jen celkový součet. Kolik dostala která firma, najdete v tabulce pod ním. Počet smluv za rok u tohoto pohledu v datech nemáme.`,
   );
   return { klic, popisek, graf: g };
 }
@@ -248,13 +248,13 @@ const variantyVazby: Varianta[] = [
     'vse',
     'Všechny firmy s vazbou',
     vAgregaci,
-    'Součet zahrnuje i organizace samotného města — příspěvek zřizovatele vlastní příspěvkové organizaci je většina objemu, ne platba cizí firmě.',
+    'Součet zahrnuje i organizace samotného města. Většinu částky tvoří příspěvky, které město jako zřizovatel posílá vlastním příspěvkovým organizacím.',
   ),
   variantaVazeb(
     'mimo',
     'Jen firmy mimo město',
     mimoMesto,
-    'Jen firmy, které nejsou organizací města. Tenhle pohled odpovídá otázce „kolik od města dostaly cizí firmy, ve kterých je někdo ze samosprávy uvedený".',
+    'Jen firmy, které nejsou organizací města. Odpovídá to otázce „kolik od města dostaly cizí firmy, ve kterých je někdo ze samosprávy uvedený".',
   ),
 ].filter((v): v is Varianta => v !== null);
 
@@ -270,12 +270,12 @@ const schemaHolding = nactiDiagram('holding').data;
   titulek="Peníze města"
   aktivni="penize"
   nadpis="Peníze města"
-  uvod="Kdo od města a jeho organizací dostává peníze, kolik a v jakých letech. Podklad je registr smluv přes Hlídače státu — čísla jsou z něj, nic se nedopočítává ani neodhaduje."
+  uvod="Komu město a jeho organizace platí a kolik. Vycházíme ze smluv, které musí zveřejnit v registru."
 >
   <StavDat
     stav={zProtistran.stav}
     zdroj={zProtistran.zdroj}
-    co="Agregace plateb města"
+    co="Přehled plateb města"
     prazdno={zProtistran.stav === 'ok' && protistrany.length === 0}
     modul="A3 Peníze"
     poznamky={poznamky.filter((p) => p !== zProtistran.poznamka)}
@@ -287,25 +287,26 @@ const schemaHolding = nactiDiagram('holding').data;
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Grafy ukazují hodnotu smluv podle data podpisu, ne skutečné platby v tom roce.</strong>{' '}
-          U víceletých smluv se tak celý závazek objeví v roce, kdy se podepsal. Nejvýraznější
-          případ: in-house smlouva města s vlastní firmou TDS ze 16. prosince 2025 má hodnotu
-          724,5 milionu — <strong>víc, než činily všechny výdaje města za celý rok 2025</strong>{' '}
-          (624,5 milionu podle Monitoru státní pokladny). Není to chyba v datech ani útrata
-          jediného roku, ale závazek rozložený do dalších let. Sloupec za rok 2025 je proto
-          nutné číst takto, ne jako peníze, které v tom roce odešly.
+          <strong>Grafy ukazují hodnotu smluv podle data podpisu. Kolik město v daném roce
+          skutečně zaplatilo, z nich vidět není.</strong>{' '}
+          U víceletých smluv se celý závazek objeví v roce, kdy se smlouva podepsala. Nejvýraznější
+          případ je in-house smlouva města s vlastní firmou TDS ze 16. prosince 2025. Má hodnotu
+          724,5 milionu, tedy <strong>víc, než činily všechny výdaje města za celý rok 2025</strong>{' '}
+          (624,5 milionu podle Monitoru státní pokladny). V datech to chyba není, jde o závazek
+          rozložený do dalších let. Sloupec za rok 2025 proto neukazuje peníze, které v tom
+          roce odešly.
         </p>
 
         {kindexZaznam?.popis && <p class="graf-poznamka">K-index {kindexZaznam.stupen}: {kindexZaznam.popis}</p>}
         {bezIca > 0 && (
           <p class="graf-poznamka">
-            U {cislo(bezIca)} {sklonuj(bezIca, 'protistrany', 'protistran', 'protistran')} nemá registr smluv IČO —
-            slučují se podle názvu. V grafech i součtech jsou započítané, jen je nejde ověřit proti rejstříku.
+            U {cislo(bezIca)} {sklonuj(bezIca, 'firmy', 'firem', 'firem')} nemá registr smluv IČO,
+            a tak je spojujeme podle názvu. V grafech i součtech jsou započítané, jen je nejde ověřit v rejstříku.
           </p>
         )}
         {vadnych !== null && vadnych > 0 && (
           <p class="graf-poznamka">
-            Vážně vadných smluv podle Hlídače státu: {cislo(vadnych)}. Jsou označené u příslušných protistran.
+            Vážně vadných smluv podle Hlídače státu: {cislo(vadnych)}. Jsou označené u příslušných firem.
           </p>
         )}
 
@@ -315,15 +316,15 @@ const schemaHolding = nactiDiagram('holding').data;
 
         <GrafKarta
           id="objem"
-          nadpis="Objem plateb po letech"
-          popis="Součet všech částek za rok. Rok, ve kterém město nic nezaplatilo, je v grafu jako nula — z osy se nevypouští, aby nevypadala kratší, než ve skutečnosti je."
+          nadpis="Platby po letech"
+          popis="Součet všech částek za rok. Rok, ve kterém město nic nezaplatilo, je v grafu jako nula. Z osy ho nevypouštíme, aby řada nevypadala kratší, než je."
           varianty={variantyObjem}
         />
 
         <GrafKarta
           id="dodavatele"
           nadpis="Kdo od města dostává peníze"
-          popis="Šest největších protistran plus „Ostatní“, po letech. Stejná firma má stejnou barvu ve všech pohledech — po přepnutí mezi dodavateli a odběrateli si barvy nevymění."
+          popis="Šest největších firem a „Ostatní“, po letech. Stejná firma má stejnou barvu ve všech pohledech, i když přepnete mezi dodavateli a odběrateli."
           varianty={variantySkladany}
         />
 
@@ -331,7 +332,7 @@ const schemaHolding = nactiDiagram('holding').data;
           <GrafKarta
             id="heatmapa"
             nadpis="Kdo kdy začal a kdy přestal dostávat peníze"
-            popis="Řádek je protistrana, sloupec rok, sytost buňky objem. Aktuální rok je první sloupec vlevo a čas běží doprava do minulosti — současnost je tak vidět hned, i na telefonu bez rolování. Řádky jsou řazené od protistran s nejnovější smlouvou. Pásma nad osou vyznačují volební období, aby bylo vidět, za kterého vedení peníze tekly. Kliknutím na buňku se otevře detail protistrany."
+            popis="Řádek je firma, sloupec rok. Čím sytější buňka, tím víc peněz. Aktuální rok je první sloupec vlevo a čas běží doprava do minulosti, takže současnost uvidíte hned i na telefonu. Řádky řadíme od firem s nejnovější smlouvou. Pásma nad osou jsou volební období, abyste viděli, za kterého vedení se platilo. Kliknutím na buňku otevřete detail firmy."
             varianty={variantyHeatmapy}
           />
         )}
@@ -339,9 +340,9 @@ const schemaHolding = nactiDiagram('holding').data;
         <section class="karta" id="dodavatele-vazby">
           <h2 class="karta__nadpis">Dodavatelé s vazbou na politiky</h2>
           <p class="karta__podnadpis">
-            Firmy, u kterých je některá veřejně činná osoba města uvedená v rejstříku, a které
-            zároveň mají smlouvu s městem nebo jeho organizacemi. Zápis ve firmě je veřejný údaj —
-            samo o sobě z něj nic neplyne. Velká část seznamu jsou přímo organizace města.
+            Firmy, ve kterých je podle rejstříku zapsaný někdo z veřejně činných lidí města
+            a které zároveň mají smlouvu s městem nebo jeho organizacemi. Zápis ve firmě je veřejný
+            údaj a sám o sobě nic neznamená. Velká část seznamu jsou přímo organizace města.
             {' '}
             <a href="/propojeni">Celý přehled vazeb</a> ukazuje i firmy, které s městem neobchodují.
           </p>
@@ -362,8 +363,8 @@ const schemaHolding = nactiDiagram('holding').data;
                 z toho {cislo(mestskychVazeb)} přímo organizace města.
                 {vAgregaci.length > 0 && (
                   <>
-                    {' '}V registru smluv města se jich našlo {cislo(vAgregaci.length)} s objemem{' '}
-                    {kcZkraceno(objemVazeb, true)}; na firmy mimo město z toho připadá{' '}
+                    {' '}V registru smluv města jsme jich našli {cislo(vAgregaci.length)}, dohromady za{' '}
+                    {kcZkraceno(objemVazeb, true)}. Na firmy mimo město z toho připadá{' '}
                     {`${kcZkraceno(
                       mimoMesto.reduce((s, x) => s + (x.p?.celkem_czk ?? 0), 0),
                       true,
@@ -372,8 +373,8 @@ const schemaHolding = nactiDiagram('holding').data;
                 )}
                 {!zeSouboruVazeb && (
                   <>
-                    {' '}Hotový seznam dodavatelů s vazbou zatím není — tenhle je poskládaný
-                    z přehledu osob a jejich firem.
+                    {' '}Hotový seznam dodavatelů s vazbou zatím nemáme. Tenhle jsme poskládali
+                    z přehledu lidí a jejich firem.
                   </>
                 )}
               </p>
@@ -381,8 +382,8 @@ const schemaHolding = nactiDiagram('holding').data;
               {variantyVazby.length > 0 && (
                 <GrafKarta
                   id="vazby-objem"
-                  nadpis="Platby firmám s vazbou na politiky po letech"
-                  popis="Součet plateb firmám ze seznamu níže, po letech. Čísla pocházejí z registru smluv, ne z propojení — propojení jen určuje, které firmy do součtu patří. Přepínač odděluje organizace města od firem mimo město."
+                  nadpis="Platby firmám s vazbou na politiky"
+                  popis="Součet plateb firmám ze seznamu níže, po letech. Částky bereme z registru smluv. Propojení s politiky jen určuje, které firmy do součtu patří. Přepínačem oddělíte organizace města od firem mimo město."
                   varianty={variantyVazby}
                 />
               )}
@@ -446,15 +447,15 @@ const schemaHolding = nactiDiagram('holding').data;
         </section>
 
         <section class="karta">
-          <h2 class="karta__nadpis">Všechny protistrany</h2>
+          <h2 class="karta__nadpis">Všichni dodavatelé a odběratelé</h2>
           <p class="karta__podnadpis">
-            Řazeno podle celkového objemu. {prehled.length < protistrany.length ? `Zobrazeno prvních ${cislo(prehled.length)} z ${cislo(protistrany.length)}.` : `Celkem ${cislo(protistrany.length)}.`}
+            Seřazeno podle celkové částky. {prehled.length < protistrany.length ? `Zobrazeno prvních ${cislo(prehled.length)} z ${cislo(protistrany.length)}.` : `Celkem ${cislo(protistrany.length)}.`}
           </p>
           <div class="tabulka-obal">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Protistrana</th>
+                  <th scope="col">Název</th>
                   <th scope="col">IČO</th>
                   <th scope="col">Směr</th>
                   <th scope="col" class="cislo">Celkem</th>
@@ -484,31 +485,30 @@ const schemaHolding = nactiDiagram('holding').data;
 
         <JakPocitame>
           <p>
-            Zdrojem je registr smluv ve zpracování Hlídače státu. Do součtů vstupují smlouvy
-            města i jeho organizací; částka je ta, kterou u smlouvy uvádí registr, nikde se
-            nedopočítává ani nepřepočítává na dnešní ceny.
+            Vycházíme z registru smluv, jak ho zpracovává Hlídač státu. Počítáme smlouvy města
+            i jeho organizací. Částku bereme tak, jak je u smlouvy v registru, a nepřepočítáváme
+            ji na dnešní ceny.
           </p>
           <ul>
             <li>
-              <strong>Smlouva bez uvedené ceny se nesčítá.</strong> Chybějící cena není nula,
-              takže do objemu nevstupuje — kolik takových smluv je, stojí u grafu.
+              <strong>Smlouvu bez uvedené ceny nesčítáme.</strong> Chybějící cena není nula.
+              Kolik takových smluv je, píšeme u grafu.
             </li>
             <li>
-              <strong>Protistrany se spojují podle IČO.</strong> Kde IČO v registru chybí,
-              slučují se podle názvu a nejde je ověřit proti rejstříku.
+              <strong>Firmy spojujeme podle IČO.</strong> Kde IČO v registru chybí,
+              spojujeme je podle názvu a nejde je ověřit v rejstříku.
             </li>
             <li>
-              <strong>Rok bez plateb je v grafech nula, ne vynechané místo.</strong> Jinak by
-              časová řada vypadala kratší a začátek spolupráce by se posunul.
+              <strong>Rok bez plateb je v grafech nula.</strong> Kdybychom ho vynechali,
+              řada by vypadala kratší a začátek spolupráce by se posunul.
             </li>
             <li>
-              <strong>Vlastnictví protistrany se uvádí u každého pohledu.</strong> Platba
-              vlastní příspěvkové organizaci není totéž co platba cizí firmě a součet, který to
-              nerozlišuje, tvrdí opak pravdy.
+              <strong>U každého pohledu píšeme, komu firma patří.</strong> Platba vlastní
+              příspěvkové organizaci je něco jiného než platba cizí firmě a součet, který to
+              nerozlišuje, by zkresloval.
             </li>
             <li>
-              <strong>Ke každému grafu je tabulka.</strong> Barvy nestačí — čísla musí být
-              dostupná i bez nich.
+              <strong>Ke každému grafu je tabulka</strong>, aby čísla byla dostupná i bez barev.
             </li>
           </ul>
         </JakPocitame>
@@ -521,7 +521,7 @@ const schemaHolding = nactiDiagram('holding').data;
       <section>
         <h2>Kdo do „města" patří</h2>
         <p class="uvod">
-          Schéma se kreslí ze stejných dat jako tahle stránka.
+          Schéma vychází ze stejných dat jako grafy výše.
           <a href="/diagramy">Všechna schémata</a>.
         </p>
         <DiagramKarta diagram={schemaHolding} uroven="h3" sbalene />

@@ -255,157 +255,6 @@ main h2.karta__nadpis {
    popíraly, že jde o jeden projekt. Uložená volba se migruje na světlý
    motiv (skript v layouts/Zaklad.astro). */
 
-/* ══════════════════════════════  Hero  ═══════════════════════════════
- *
- * Úvodní blok domovské stránky. Nese lázeňský detail nejvíc ze všech
- * míst na webu: zlatá arkáda, zlatý vlas, serifový titulek přes dva
- * řádky. Je to jediné místo, kde se to smí — na dalších stránkách by
- * ornament přebíjel data.
- *
- * Čísla jsou odkazy. Kdo přijde z vyhledávače, má se odsud dostat do
- * sekce jedním kliknutím, ne přes menu.
- */
-
-.hero {
-  margin: 0 0 2.5rem;
-  padding: 2rem 0 0;
-}
-
-.hero__nadhled {
-  margin: 0 0 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.hero__nadpis {
-  margin: 0 0 0.9rem;
-  font-family: var(--font-display);
-  font-size: clamp(2.5rem, 6vw, 4rem);
-  line-height: 1.05;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.hero__uvod {
-  max-width: 46rem;
-  margin: 0;
-  font-size: 1.06rem;
-  line-height: 1.6;
-  color: var(--ink-soft);
-}
-
-.hero__mezinadpis {
-  margin: 0 0 0.9rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.hero__pocty {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-  margin: 0 0 1.6rem;
-  padding: 0;
-  list-style: none;
-}
-
-.hero__pocty a {
-  display: block;
-  height: 100%;
-  padding: 0.8rem 0.9rem;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-top: 2px solid var(--zlata);
-  border-radius: var(--radius, 8px);
-  text-decoration: none;
-  color: inherit;
-}
-
-.hero__pocty a:hover,
-.hero__pocty a:focus-visible {
-  border-color: var(--accent);
-  border-top-color: var(--zlata);
-}
-
-.hero__pocty strong {
-  display: block;
-  font-size: 1.55rem;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.hero__pocty span {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.86rem;
-  color: var(--ink-soft);
-}
-
-.hero__akce {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 1.1rem;
-  margin: 0;
-}
-
-.hero__tlacitko {
-  display: inline-block;
-  padding: 0.55rem 1.3rem;
-  background: var(--accent);
-  color: var(--accent-kontrast);
-  border-radius: 0;
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.hero__tlacitko:hover,
-.hero__tlacitko:focus-visible {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-/* Předěl uvnitř hera je div, ne <hr> — ornament nemá dělit obsah
-   sémanticky, jen opticky. */
-.hero .kolonada-predel {
-  margin: 1.9rem 0 1.5rem;
-}
-
-/* ════════════════════════════  Základ  ══════════════════════════════ */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
 /* Nadpisy po vzoru lepsiml.cz: Bebas Neue, VŽDY uppercase, váha 400
    (Bebas jinou nemá). Čtvrtá úroveň už je Inter — display font na malé
    velikosti přestává být čitelný. */
@@ -2829,4 +2678,587 @@ th.cislo {
 
 .zprava__temata {
   margin: 1rem 0 1.5rem;
+}
+
+
+/* ═══════════════════════  Úvodní stránka — magazín  ═══════════════════════
+ *
+ * Směr: městský magazín. Fotka skutečného místa nahoře, jedna velká zpráva,
+ * pod ní data. Žádné přechody, žádné zaoblení, žádné stejné karty v mřížce —
+ * hierarchii dělá velikost písma a linky, ne rámečky.
+ */
+
+/* ── Fotografie ── */
+.fotka {
+  margin: 0;
+}
+.fotka picture,
+.fotka img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fotka img {
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.fotka--hero img {
+  aspect-ratio: 1600 / 690;
+  max-height: 34rem;
+  min-height: 15rem;
+}
+.fotka--hlavni img {
+  aspect-ratio: 4 / 3;
+}
+.fotka--pruh img {
+  aspect-ratio: 1600 / 460;
+  min-height: 9rem;
+}
+.fotka__popisek {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--ink-faint);
+  padding-top: 0.35rem;
+}
+/* Na úvodní fotce leží popisek přímo v ní, vpravo dole: pod fotkou by ho
+   zakryl panel s nadpisem. */
+.fotka--hero {
+  position: relative;
+}
+.fotka--hero .fotka__popisek {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.3rem 0.7rem;
+  background: rgb(0 0 0 / 62%);
+  color: #ffffff;
+}
+
+/* ── Hero: fotka a panel, který do ní zasahuje ── */
+.uvod-hero {
+  position: relative;
+  background: var(--paper);
+}
+.uvod-hero__panel {
+  position: relative;
+  max-width: 40rem;
+  margin-top: -7.5rem;
+  padding: 1.5rem 1.75rem 1.4rem;
+  background: var(--paper);
+  border-top: 4px solid var(--zlata);
+}
+.uvod-hero__nadhled {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.6rem;
+}
+.uvod-hero h1 {
+  font-size: clamp(2.3rem, 1.3rem + 3.6vw, 3.9rem);
+  line-height: 0.98;
+  margin: 0 0 0.75rem;
+  hyphens: manual;
+}
+.uvod-hero__veta {
+  font-size: 1.08rem;
+  line-height: 1.5;
+  max-width: 34rem;
+  margin: 0 0 1.1rem;
+}
+.uvod-hero__hledani {
+  display: flex;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.uvod-hero__hledani input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0.75rem 0.9rem;
+}
+.uvod-hero__hledani input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.uvod-hero__hledani button {
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0 1.4rem;
+  cursor: pointer;
+}
+.uvod-hero__hledani button:hover,
+.uvod-hero__hledani button:focus-visible {
+  background: var(--accent);
+  color: var(--accent-kontrast);
+}
+.uvod-hero__priklady {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  font-size: 0.9rem;
+  margin: 0.7rem 0 0;
+  color: var(--ink-soft);
+}
+@media (max-width: 40rem) {
+  .uvod-hero__panel {
+    margin-top: 0;
+    padding: 1.1rem 0 1rem;
+  }
+}
+
+/* ── Pruh „Tento týden" ── */
+.tyden-pruh {
+  margin: 0.5rem 0 3rem;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+main h2.tyden-pruh__nadpis {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0;
+  padding: 0.6rem 0 0;
+  border: 0;
+  color: var(--ink-soft);
+}
+.tyden-pruh__bunky {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+}
+.tyden-pruh__bunky li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1.25rem 1rem 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.tyden-pruh__bunky li + li {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--rule);
+}
+.tyden-pruh__bunky strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.7rem;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.tyden-pruh__stitek,
+.titulka__stitek {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.tyden-pruh__akce {
+  color: var(--ink);
+}
+.tyden-pruh__akce b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+@media (max-width: 40rem) {
+  .tyden-pruh__bunky li,
+  .tyden-pruh__bunky li + li {
+    padding: 0.8rem 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .tyden-pruh__bunky li:first-child {
+    border-top: 0;
+  }
+}
+
+/* ── Titulka: jedna velká zpráva, vedle řádky ── */
+.titulka {
+  margin: 0 0 3rem;
+}
+.titulka__mriz {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 2.25rem;
+  align-items: start;
+}
+.titulka__datum {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 0.9rem 0 0.35rem;
+}
+.titulka__hlavni h3 {
+  font-size: clamp(1.9rem, 1.3rem + 2vw, 2.8rem);
+  line-height: 1.02;
+  margin: 0 0 0.6rem;
+}
+.titulka__hlavni h3 a,
+.titulka__radky a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.titulka__hlavni h3 a:hover,
+.titulka__hlavni h3 a:focus-visible,
+.titulka__radky a:hover,
+.titulka__radky a:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+.titulka__perex {
+  font-size: 1.05rem;
+  line-height: 1.55;
+  margin: 0;
+}
+.titulka__radky {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+}
+.titulka__radky li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 0 0.95rem;
+  border-bottom: 1px solid var(--rule);
+}
+.titulka__radky time,
+.titulka__radky small {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.titulka__radky a,
+.titulka__radky li > span:not(.titulka__stitek) {
+  font-weight: 600;
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+.titulka__odkazy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0.9rem 0 0;
+  font-weight: 600;
+}
+@media (max-width: 52rem) {
+  .titulka__mriz {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}
+
+/* ── Týdenní vydání jedním řádkem ── */
+.tyden-data {
+  margin: 0 0 3rem;
+}
+.tyden-data__veta,
+.tyden-data__starsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.4rem;
+  margin: 0 0 0.6rem;
+}
+.tyden-data__sekce b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.tyden-data__starsi {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.tyden-data__starsi span {
+  color: var(--ink-soft);
+}
+
+/* ── Mariánky v číslech ── */
+.cisla {
+  margin: 0 0 3.5rem;
+}
+.cisla__seznam {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0 2.5rem;
+}
+.cisla__seznam li {
+  padding: 1rem 0 1.25rem;
+  border-top: 4px solid var(--zlata);
+}
+.cisla__seznam a {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.cisla__seznam strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3.2rem, 2.2rem + 3vw, 4.6rem);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+.cisla__seznam a:hover strong,
+.cisla__seznam a:focus-visible strong {
+  color: var(--accent);
+}
+.cisla__jednotka {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.cisla__seznam p {
+  margin: 0.6rem 0 0.3rem;
+  line-height: 1.5;
+}
+.cisla__seznam small {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+}
+
+/* ── Jak město funguje ── */
+.jak-mesto {
+  margin: 0 0 3.5rem;
+}
+.jak-mesto > h2 {
+  margin-top: 1.5rem;
+}
+.jak-mesto__blok {
+  margin-top: 2.25rem;
+}
+.jak-mesto__blok > h3 {
+  font-size: 1.7rem;
+  margin: 0 0 0.75rem;
+}
+.jak-mesto__blok > p {
+  max-width: 46rem;
+}
+
+/* Organigram: svislá osa s uzly. Linka vlevo je „kdo komu odpovídá". */
+.organigram {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  max-width: 50rem;
+}
+.organigram__uzel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0 0 1.4rem 1.75rem;
+  border-left: 2px solid var(--ink);
+  line-height: 1.5;
+}
+.organigram__uzel:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+.organigram__uzel::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  top: 0.2rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.organigram__uzel--hlavni::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.organigram__uzel--obcane::before {
+  background: var(--zlata);
+  border-color: var(--zlata);
+}
+.organigram__uzel > strong,
+.organigram__uzel > a > strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.organigram__uzel > a {
+  color: var(--ink);
+  align-self: flex-start;
+}
+.organigram__pocet {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.organigram__vetev {
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--zlata-svetla);
+  margin-top: 0.25rem;
+}
+.organigram__vetev em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ink);
+}
+.organigram__lide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.75rem;
+  margin-top: 0.35rem;
+}
+.organigram__clovek {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+.organigram__clovek small {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+/* Organizace: typografický adresář ve sloupcích, ne mřížka log. */
+.organizace {
+  columns: 3 17rem;
+  column-gap: 2.5rem;
+  margin: 1rem 0;
+}
+.organizace__skupina {
+  break-inside: avoid;
+  margin: 0 0 1.5rem;
+  border-top: 2px solid var(--ink);
+  padding-top: 0.55rem;
+}
+.organizace__skupina h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1rem;
+  margin: 0 0 0.15rem;
+}
+.organizace__skupina h4 span,
+.organizace__pocet {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.organizace__popis {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  margin: 0 0 0.4rem;
+}
+.organizace__skupina ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.organizace__skupina li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+/* Kluby: pořadí podle částky, částka je to, co se čte. */
+.kluby {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  max-width: 50rem;
+  border-top: 2px solid var(--ink);
+}
+.kluby li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.kluby a {
+  font-weight: 600;
+}
+.kluby__castka {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+}
+.kluby__meta {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.kluby__ostatni {
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+/* ── Stav sběru jednou větou ── */
+.uvod-stav {
+  margin: 3rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+/* ── Seznam fotografií na stránce Zdroje ── */
+.fotky-zdroje {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+.fotky-zdroje li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--rule);
+}
+.fotky-zdroje span {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
 }

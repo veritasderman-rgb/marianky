@@ -310,7 +310,7 @@ for (const x of plne) {
       hodnota: kcZkraceno(x.objem, true),
       doplnek:
         x.bezCastky > 0
-          ? `${smluv}; u ${x.bezCastky === 1 ? 'jedné' : cislo(x.bezCastky)} registr cenu neuvádí`
+          ? `${smluv}, u ${x.bezCastky === 1 ? 'jedné' : cislo(x.bezCastky)} v registru chybí cena`
           : smluv,
     });
   } else {
@@ -366,11 +366,11 @@ const celkemPolozek = plne.reduce((s, x) => s + x.polozek, 0);
           : stav === 'chyba'
             ? 'zdroj se nepodařilo přečíst'
             : stav === 'chybi'
-              ? 'data se za tohle období nepodařilo získat'
-              : 'zdroj tenhle týden nedal data';
+              ? 'data za tohle období se nám nepodařilo získat'
+              : 'zdroj tenhle týden žádná data nedal';
       return (
         <div class={`stav-dat stav-dat--${druh}`} role="alert">
-          <strong class="stav-dat__nadpis">{`${x.s.nadpis} — ${potize}`}</strong>
+          <strong class="stav-dat__nadpis">{`${x.s.nadpis}: ${potize}`}</strong>
           <span>
             {x.s.poznamka
               ? polidstiData(x.s.poznamka)
@@ -457,8 +457,7 @@ const celkemPolozek = plne.reduce((s, x) => s + x.polozek, 0);
       <div class="stav-dat stav-dat--prazdno">
         <strong class="stav-dat__nadpis">V tomhle období nepřibylo nic</strong>
         <span>
-          Všechny sledované zdroje se načetly, ale ani v jednom nebyl nový záznam. Není to
-          výpadek — je to klidný týden.
+          Všechny zdroje jsme načetli a v žádném nebyl nový záznam. Byl to klidný týden.
         </span>
       </div>
     )
@@ -476,7 +475,7 @@ const celkemPolozek = plne.reduce((s, x) => s + x.polozek, 0);
                 x.s.nejnovejsi_ve_zdroji ? ` (naposled ${datumVolne(x.s.nejnovejsi_ve_zdroji)})` : ''
               }`,
           )
-          .join(' · ')}. Zdroje se načetly, jen v nich za tohle období nic nového nebylo.`}
+          .join(' · ')}. Zdroje jsme načetli, za tohle období v nich nic nového nebylo.`}
       </p>
     )
   }

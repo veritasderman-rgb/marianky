@@ -56,7 +56,7 @@ const id = diagram?.id ?? 'diagram';
       {diagram.typ === 'sit' && kresba.svg && (
         <p class="diagram-vyber" data-vyber-pro={id}>
           <span class="diagram-vyber__text" data-vyber-text aria-live="polite">
-            Klepnutím na jméno nebo firmu zvýrazníte její spojení.
+            Klepněte na jméno nebo firmu a zvýrazní se, s kým je spojená.
           </span>
           <button type="button" class="tlacitko" data-vyber-zrusit hidden>Zrušit výběr</button>
         </p>
@@ -77,7 +77,7 @@ const id = diagram?.id ?? 'diagram';
 
       {tabulka && tabulka.radky.length > 0 && (
         <details class="tabulkovy-pohled">
-          <summary>Totéž v tabulce ({tabulka.radky.length.toLocaleString('cs-CZ')} řádků)</summary>
+          <summary>Zobrazit jako tabulku ({tabulka.radky.length.toLocaleString('cs-CZ')} řádků)</summary>
           <div class="tabulka-obal">
             <table>
               <thead>
@@ -103,7 +103,7 @@ const id = diagram?.id ?? 'diagram';
 
       {diagram.metodika && diagram.metodika.length > 0 && (
         <details class="metodika" open={!sbalene && uroven === 'h2'}>
-          <summary>Jak to čtěte</summary>
+          <summary>Jak schéma číst</summary>
           <ul>
             {diagram.metodika.map((m) => (
               <li>{m}</li>
@@ -203,8 +203,8 @@ const id = diagram?.id ?? 'diagram';
       if (popis) {
         popis.textContent =
           vazeb > 0
-            ? `${jmeno}: ${vazeb} ${vazeb === 1 ? 'vazba' : vazeb >= 2 && vazeb <= 4 ? 'vazby' : 'vazeb'}. Ostatní jsou ztlumené, nezmizely.`
-            : `${jmeno}: v datech není žádná vazba.`;
+            ? `${jmeno}: ${vazeb} ${vazeb === 1 ? 'vazba' : vazeb >= 2 && vazeb <= 4 ? 'vazby' : 'vazeb'}. Ostatní jsme jen ztlumili.`
+            : `${jmeno}: žádnou vazbu neznáme.`;
       }
       if (zrusit) zrusit.hidden = false;
     }

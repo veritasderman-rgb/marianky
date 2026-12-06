@@ -156,7 +156,7 @@ const variantyTisicovky: Varianta[] = maData
         graf: (() => {
           const g = grafVodorovny(skupinyTisicovky, `Z každé tisícovky výdajů ${rok}`, kcCele);
           g.poznamky.push(
-            '„Služby pro fyzické osoby“ jsou školy, kultura, sport a bydlení dohromady — jemnější členění je v přepínači vedle. V tooltipu a tabulce je i částka na obyvatele za rok.',
+            '„Služby pro fyzické osoby“ jsou školy, kultura, sport a bydlení dohromady. Podrobnější členění najdete v přepínači vedle. Po najetí na sloupec a v tabulce je i částka na obyvatele za rok.',
           );
           return g;
         })(),
@@ -165,7 +165,7 @@ const variantyTisicovky: Varianta[] = maData
         klic: 'oddily',
         popisek: 'Podrobněji',
         graf: (() => {
-          const g = grafVodorovny(oddilyTisicovky, `Z každé tisícovky výdajů ${rok} — po oddílech`, kcCele);
+          const g = grafVodorovny(oddilyTisicovky, `Z každé tisícovky výdajů ${rok} po oddílech`, kcCele);
           g.poznamky.push(`Všech ${cislo(oddilyTisicovky.length)} oddílů rozpočtové skladby s výdaji, bez převodů vlastním fondům.`);
           return g;
         })(),
@@ -178,7 +178,7 @@ const variantyTisicovky: Varianta[] = maData
               graf: (() => {
                 const g = grafVodorovny(prijmyTisicovky, `Odkud přišla každá tisícovka příjmů ${rok}`, kcCele);
                 g.poznamky.push(
-                  'Většinu rozpočtu města plní sdílené daně — podíl na DPH a daních z příjmů, který přerozděluje stát podle zákona. Není to tedy „vaše“ tisícovka z místních poplatků; ty jsou jen částí daňových příjmů.',
+                  'Většinu rozpočtu města plní sdílené daně. Je to podíl na DPH a daních z příjmů, který městům rozděluje stát podle zákona. Místní poplatky, které platíte přímo městu, jsou jen část daňových příjmů.',
                 );
                 return g;
               })(),
@@ -200,7 +200,7 @@ const variantyVyvoje: Varianta[] = maData
         popisek: 'Výdaje na obyvatele',
         graf: (() => {
           const g = grafRadaPoLetech(bodyVyvoje, 'Výdaje města na obyvatele po letech', 'Na obyvatele', (v) => `${cislo(Math.round(v / 1000))} tis. Kč`);
-          g.poznamky.push('Bez očištění o inflaci — jsou to koruny daného roku. Srovnání s podobnými městy je v sekci Hospodaření.');
+          g.poznamky.push('Částky nejsou očištěné o inflaci, jsou to koruny daného roku. Srovnání s podobnými městy najdete v sekci Hospodaření.');
           return g;
         })(),
       },
@@ -212,7 +212,7 @@ const variantyVyvoje: Varianta[] = maData
   titulek="Kam šla moje tisícovka"
   aktivni="tisicovka"
   nadpis="Kam šla moje tisícovka"
-  uvod={`Rozpočet města přepočtený na jednoho člověka. Město hospodaří s ${naObyvatele !== null ? `${cislo(Math.round(naObyvatele))} Kč na obyvatele ročně` : 'stovkami milionů'} — a tahle stránka ukazuje, kolik z každé pomyslné tisícovky jde na školy, dopravu, kulturu nebo úřad. Čísla jsou stejná jako v sekci Hospodaření, jen v měřítku, které si jde představit.`}
+  uvod={`Kolik z každé tisícovky, kterou město utratí, jde na školy, dopravu, kulturu nebo úřad. Město hospodaří s ${naObyvatele !== null ? `${cislo(Math.round(naObyvatele))} Kč na obyvatele ročně` : 'stovkami milionů'}.`}
 >
   <StavDat
     stav={stav}
@@ -229,49 +229,49 @@ const variantyVyvoje: Varianta[] = maData
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Tisícovka je optika, ne vaše daňové přiznání.</strong> Rozpočet města plní hlavně
-          sdílené daně, které přerozděluje stát, dotace a vlastní příjmy města — ne přímá platba
-          od vás. Přepočet na obyvatele dává velikosti rozpočtu lidské měřítko; lázeňské město
-          navíc obsluhuje i tisíce hostů, které jmenovatel nezná.
+          <strong>Tisícovka není daň, kterou jste zaplatili vy.</strong> Rozpočet města plní hlavně
+          sdílené daně, které rozděluje stát, a k nim dotace a vlastní příjmy města. Přepočet
+          na obyvatele jen pomáhá představit si, jak je rozpočet velký. Lázeňské město se navíc
+          stará i o tisíce hostů, které mezi obyvatele nepočítáme.
         </p>
 
         <GrafKarta
           id="tisicovka"
           nadpis={`Z každé tisícovky výdajů (${rok})`}
-          popis="Skutečné výdaje města rozpočítané na 1 000 Kč — bez vnitřních převodů mezi fondy města, aby se počítaly jen peníze, které opravdu odtekly. Po najetí na sloupec je vidět i částka na obyvatele za celý rok."
+          popis="Skutečné výdaje města rozpočítané na 1 000 Kč. Převody mezi fondy města vynecháváme, počítáme jen peníze, které z města opravdu odešly. Po najetí na sloupec uvidíte i částku na obyvatele za celý rok."
           varianty={variantyTisicovky}
         />
 
         <GrafKarta
           id="vyvoj"
-          nadpis="Jak se částka na obyvatele vyvíjí"
-          popis="Výdaje města na jednoho obyvatele po letech. Růst posledních let je kombinací inflace, vyšších daňových příjmů a rozjezdu investic."
+          nadpis="Jak se částka na obyvatele mění"
+          popis="Výdaje města na jednoho obyvatele po letech. V posledních letech rostou kvůli inflaci, vyšším daňovým příjmům a rozjezdu investic."
           varianty={variantyVyvoje}
         />
 
         <section class="karta">
           <h2 class="karta__nadpis">Kam dál</h2>
           <ul>
-            <li><a href="/hospodareni">Hospodaření města</a> — celé rozpočty, plnění plánu, majetek, dluhy i srovnání s podobnými městy.</li>
-            <li><a href="/penize">Peníze města</a> — komu konkrétně město platí, po smlouvách.</li>
+            <li><a href="/hospodareni">Hospodaření města</a>: celé rozpočty, plnění plánu, majetek, dluhy i srovnání s podobnými městy.</li>
+            <li><a href="/penize">Peníze města</a>: komu konkrétně město platí, po smlouvách.</li>
           </ul>
         </section>
 
         <JakPocitame>
           <p>
-            Výdaje po konsolidaci a členění bez převodů vlastním fondům přebírá stránka ze sekce
-            Hospodaření (Monitor státní pokladny); počet obyvatel je údaj ČSÚ k 1. lednu roku
-            (tj. „k 31. 12.“ roku předchozího). Nic dalšího se nedopočítává.
+            Čísla jsou stejná jako v sekci Hospodaření, jen přepočtená na jednoho člověka. Výdaje
+            po konsolidaci a členění bez převodů vlastním fondům přebíráme odtud (Monitor státní
+            pokladny). Počet obyvatel je údaj ČSÚ k 1. lednu roku (tj. „k 31. 12.“ roku předchozího).
           </p>
           <ul>
             <li>
-              <strong>Základna tisícovky výdajů</strong> jsou výdaje bez převodů vlastním fondům —
-              stejná řada, na kterou se dělí grafy „kam peníze jdou“ v Hospodaření.
+              <strong>Tisícovku výdajů</strong> počítáme z výdajů bez převodů vlastním fondům.
+              Ze stejné řady vycházejí grafy „kam peníze jdou“ v Hospodaření.
             </li>
             <li>
-              <strong>Základna tisícovky příjmů</strong> jsou třídy příjmů s transfery po odečtení
-              převodů z vlastních fondů; proto se obě tisícovky nesčítají s celkovými čísly
-              po konsolidaci do koruny.
+              <strong>Tisícovku příjmů</strong> počítáme z tříd příjmů, kde od transferů odečítáme
+              převody z vlastních fondů. Obě tisícovky proto nesedí do koruny s celkovými čísly
+              po konsolidaci.
             </li>
             <li>
               <strong>Bez inflace.</strong> Částky jsou v korunách daného roku.

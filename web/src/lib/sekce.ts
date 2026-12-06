@@ -42,14 +42,14 @@ export const SEKCE_ZPRAVY: Sekce = {
   klic: 'zpravy',
   cesta: '/zpravy',
   nazev: 'Zprávy',
-  popis: 'Krátké zprávy z veřejných zdrojů, jedna denně',
+  popis: 'Každý den jedna krátká zpráva z radnice',
 };
 
 export const SEKCE_HLEDAT: Sekce = {
   klic: 'hledat',
   cesta: '/hledat',
   nazev: 'Hledat',
-  popis: 'Fulltext ve všech sebraných záznamech',
+  popis: 'Hledejte jméno, firmu nebo ulici',
 };
 
 export const SKUPINY: SkupinaSekci[] = [
@@ -79,7 +79,7 @@ export const SKUPINY: SkupinaSekci[] = [
         cesta: '/vysvedceni',
         nazev: 'Jak koalice plní sliby',
         kratce: 'Vysvědčení',
-        popis: 'Projekty města porovnané s registry smluv a dotací',
+        popis: 'Co koalice slíbila a co je vidět ve smlouvách',
       },
       {
         klic: 'ucet-obdobi',
@@ -100,7 +100,7 @@ export const SKUPINY: SkupinaSekci[] = [
         cesta: '/informace',
         nazev: 'Žádosti o informace',
         kratce: 'Žádosti',
-        popis: 'Na co se lidé ptali podle stovky šestky',
+        popis: 'Na co se lidé úřadu ptali a co odpověděl',
       },
     ],
   },
@@ -149,14 +149,14 @@ export const SKUPINY: SkupinaSekci[] = [
         klic: 'firmy',
         cesta: '/firmy',
         nazev: 'Firmy',
-        popis: 'Firmy ve městě podle rejstříku',
+        popis: 'Kdo ve městě podniká',
       },
       {
         klic: 'propojeni',
         cesta: '/propojeni',
         nazev: 'Kdo sedí v jakých firmách',
         kratce: 'Propojení',
-        popis: 'Vazby samosprávy na firmy',
+        popis: 'Ve kterých firmách působí zastupitelé',
       },
     ],
   },
@@ -186,7 +186,7 @@ export const SKUPINY: SkupinaSekci[] = [
         klic: 'diagramy',
         cesta: '/diagramy',
         nazev: 'Schémata',
-        popis: 'Jak je poskládané město a odkud se to bere',
+        popis: 'Městské firmy a organizace nakreslené',
       },
     ],
   },

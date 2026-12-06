@@ -62,13 +62,13 @@ const dlazdice: Polozka[] = maData
         hodnota: cislo(souhrn.napojenychNaRegistr ?? zMesta.data.firmy.length),
         doplnek:
           zMesta.data.souhrn.objemVeMeste !== null
-            ? `${kcZkraceno(zMesta.data.souhrn.objemVeMeste, true)} z registru smluv`
+            ? `${kcZkraceno(zMesta.data.souhrn.objemVeMeste, true)} podle registru smluv`
             : undefined,
       },
       {
-        popisek: 'Se zvýrazněním v přehledu',
+        popisek: 'Zvýrazněných firem',
         hodnota: cislo(souhrn.vPrehleduDulezitych ?? dulezite.length),
-        doplnek: 'každá s uvedeným kritériem',
+        doplnek: 'u každé píšeme proč',
       },
       {
         popisek: 'Právnických osob',
@@ -94,12 +94,12 @@ const variantyOboru: Varianta[] = zOboru.data.pohledy
       p.nazev,
     );
     graf.tabulka = {
-      hlavicka: [{ nazev: 'Obor' }, { nazev: 'Subjektů', cislo: true }],
+      hlavicka: [{ nazev: 'Obor' }, { nazev: 'Firem', cislo: true }],
       radky: p.polozky.map((o) => [o.nazev, cislo(o.pocet)]),
     };
     if (p.polozky.length > NEJVYSE_OBORU) {
       graf.poznamky.push(
-        `V grafu je ${cislo(NEJVYSE_OBORU)} nejčetnějších z ${cislo(p.polozky.length)} položek; všechny jsou v tabulce.`,
+        `V grafu je ${cislo(NEJVYSE_OBORU)} nejčastějších z ${cislo(p.polozky.length)} položek. Všechny najdete v tabulce.`,
       );
     }
     if (zOboru.data.mereni) graf.poznamky.push(zOboru.data.mereni);
@@ -115,14 +115,14 @@ if (rokyFirem.length > 1) {
   const gVzniky = grafSpojnice(
     rokyFirem,
     [
-      { klic: 'vzniky', nazev: 'Vzniklo subjektů', hodnoty: rokyFirem.map((r) => zRady.data.vzniky.get(r) ?? 0) },
-      { klic: 'zaniky', nazev: 'Zaniklo subjektů', hodnoty: rokyFirem.map((r) => zRady.data.zaniky.get(r) ?? 0) },
+      { klic: 'vzniky', nazev: 'Vzniklo firem', hodnoty: rokyFirem.map((r) => zRady.data.vzniky.get(r) ?? 0) },
+      { klic: 'zaniky', nazev: 'Zaniklo firem', hodnoty: rokyFirem.map((r) => zRady.data.zaniky.get(r) ?? 0) },
     ],
     'Vzniky a zániky po letech',
-    'subjektů',
+    'firem',
   );
   gVzniky.poznamky.push(
-    'Obě řady jsou ve stejné jednotce, proto mohou být v jednom grafu s jednou osou. Rok bez vzniku i bez zániku zůstává v ose jako nula a nepřeskakuje se.',
+    'Rok, kdy žádná firma nevznikla ani nezanikla, je v grafu jako nula.',
   );
   if (zRady.data.mereniVzniku) gVzniky.poznamky.push(zRady.data.mereniVzniku);
   if (zRady.data.mereniZaniku) gVzniky.poznamky.push(zRady.data.mereniZaniku);
@@ -160,7 +160,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
   titulek="Firmy ve městě"
   aktivni="firmy"
   nadpis="Firmy se sídlem ve městě"
-  uvod="Ekonomické subjekty z rejstříku ARES, jejich obory a proměna v čase. Zvýrazněné jsou firmy s doloženým vztahem k městu — u každé je uvedené, podle čeho je za důležitou označená."
+  uvod="Firmy a podnikatelé se sídlem ve městě podle rejstříku ARES, jejich obory a kdy vznikali a zanikali. Zvlášť uvádíme firmy s doloženým vztahem k městu a u každé píšeme, podle čeho jsme ji vybrali."
 >
   <StavDat
     stav={zSubjektu.stav}
@@ -177,11 +177,11 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
-          Že firma sídlí ve městě, samo o sobě nic neznamená — ani zásluhu, ani podezření. Přehled
-          proto nikoho nehodnotí; odděluje jen doložený vztah k městu od pouhé adresy.
+          Že firma sídlí ve městě, samo o sobě nic neznamená. Není to zásluha ani důvod k podezření.
+          Odlišujeme jen firmy, které mají k městu doložený vztah, od těch, které tu mají jen adresu.
           {souhrn.sidloMimoObec.pocet !== null && souhrn.sidloMimoObec.pocet > 0 && (
             <>
-              {' '}U {cislo(souhrn.sidloMimoObec.pocet)} subjektů platí navíc, že{' '}
+              {' '}U {cislo(souhrn.sidloMimoObec.pocet)} firem navíc platí, že{' '}
               {souhrn.sidloMimoObec.poznamka ?? 'je ARES váže k městu jen historickou adresou'}.
             </>
           )}
@@ -192,7 +192,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
             <strong>Velikost firem:</strong> {souhrn.velikost.poznamka}
             {souhrn.velikost.od10 !== null && (
               <>
-                {' '}Deset a víc zaměstnanců má {cislo(souhrn.velikost.od10)} subjektů, sto a víc{' '}
+                {' '}Deset a víc zaměstnanců má {cislo(souhrn.velikost.od10)} firem, sto a víc{' '}
                 {cislo(souhrn.velikost.od100 ?? 0)}.
               </>
             )}
@@ -204,7 +204,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
             <GrafKarta
               id="obory"
               nadpis="Čím se město živí"
-              popis="Kolik subjektů připadá na jednotlivé obory. Přepínač nabízí tři pohledy zdroje — liší se tím, koho do počtu berou."
+              popis="Kolik firem a podnikatelů je ve kterém oboru. Přepínat můžete mezi třemi pohledy, liší se tím, koho do počtu berou."
               varianty={variantyOboru}
             />
             {zOboru.data.kteryCist && (
@@ -214,7 +214,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
             )}
             {zOboru.data.bezOboru.poznamka && (
               <p class="graf-poznamka">
-                Bez určeného oboru je {cislo(zOboru.data.bezOboru.vsechny ?? 0)} subjektů.{' '}
+                Bez určeného oboru je {cislo(zOboru.data.bezOboru.vsechny ?? 0)} firem.{' '}
                 {zOboru.data.bezOboru.poznamka}
               </p>
             )}
@@ -224,8 +224,8 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
         {variantyCasu.length > 0 && (
           <GrafKarta
             id="vzniky"
-            nadpis="Vzniky a zániky v čase"
-            popis="Kdy dnes existující subjekty vznikly a kdy končily. Vznik i zánik se počítají ve stejné jednotce, dají se proto číst vedle sebe."
+            nadpis="Kdy firmy vznikaly a zanikaly"
+            popis="Kdy vznikly firmy, které dnes existují, a kolik jich který rok zaniklo."
             varianty={variantyCasu}
           />
         )}
@@ -235,13 +235,13 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
             id="osa-firem"
             nadpis="Časová osa firem s vazbou na město"
             udalosti={udalostiFirem}
-            popis="Vodorovný pruh je doba mezi zápisem a výmazem v rejstříku. Firma bez zapsaného výmazu končí značkou u data vzniku, ne čárou do dneška — že v rejstříku pořád je, neznamená, že funguje."
+            popis="Vodorovný pruh je doba mezi zápisem a výmazem v rejstříku. Firma bez zapsaného výmazu má jen značku u data vzniku. Čáru do dneška jí nekreslíme, protože zápis v rejstříku ještě neznamená, že firma funguje."
             zdroje={['rejstřík ARES', 'registr smluv města (podle něj se pozná obchod s městem)']}
-            neuplnost={`Datum výmazu má jen obchodní rejstřík a jen u subjektů vedených jako zaniklé; ${
-              zRady.data.dohledanoZaniku === null ? 'většinu zániků' : `mimo ${cislo(zRady.data.dohledanoZaniku)} dohledaných zániků`
-            } tedy v datech nemáme. Prázdné pole „zánik" znamená NEVÍME, ne „trvá".${
+            neuplnost={`Datum výmazu vede jen obchodní rejstřík a jen u firem, které má jako zaniklé. ${
+              zRady.data.dohledanoZaniku === null ? 'Většinu zániků v datech nemáme' : `V datech máme jen ${cislo(zRady.data.dohledanoZaniku)} dohledaných zániků`
+            }. Prázdné pole „zánik“ znamená, že to nevíme. Firma trvat může i nemusí.${
               dulezite.length > NEJVYSE_NA_OSE
-                ? ` Na ose je ${cislo(naOse.length)} firem z ${cislo(dulezite.length)} zvýrazněných.`
+                ? ` Na ose je ${cislo(naOse.length)} z ${cislo(dulezite.length)} zvýrazněných firem.`
                 : ''
             }`}
           />
@@ -251,8 +251,8 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
           <h2 class="karta__nadpis">Firmy s doloženým vztahem k městu</h2>
           <p class="karta__podnadpis">
             {cislo(dulezite.length)} {sklonuj(dulezite.length, 'firma', 'firmy', 'firem')} z{' '}
-            {cislo(souhrn.celkem ?? vsechny.length)}. U každé je vypsané kritérium — bez něj by
-            „důležitá" bylo jen tvrzení.
+            {cislo(souhrn.celkem ?? vsechny.length)}. U každé píšeme, podle čeho jsme ji
+            vybrali.
           </p>
 
           {zDulezitych.data.poctyPodleKriteria.length > 0 && (
@@ -266,7 +266,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
           )}
 
           {dulezite.length === 0 ? (
-            <p>Zdroj zatím žádnou firmu za zvýrazněnou neoznačuje.</p>
+            <p>Zatím tu žádnou firmu nemáme.</p>
           ) : (
             <div class="tabulka-obal">
               <table>
@@ -274,7 +274,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
                   <tr>
                     <th scope="col">Firma</th>
                     <th scope="col">IČO</th>
-                    <th scope="col">Podle čeho je označená</th>
+                    <th scope="col">Podle čeho je vybraná</th>
                     <th scope="col" class="cislo">Od města</th>
                     <th scope="col">Vlastnictví</th>
                   </tr>
@@ -291,7 +291,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
                           {f.kriteria.map((k) => (
                             <li>
                               <span class="duvod__nazev">{k.nazev}</span>
-                              {k.detail && <span class="duvod__detail"> — {k.detail}</span>}
+                              {k.detail && <span class="duvod__detail">: {k.detail}</span>}
                             </li>
                           ))}
                         </ul>
@@ -313,7 +313,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
 
           {zDulezitych.data.metodika.length > 0 && (
             <details class="tabulkovy-pohled">
-              <summary>Jak to počítáme — podle čeho se firma označí za důležitou</summary>
+              <summary>Podle čeho firmy vybíráme</summary>
               <dl class="metodika">
                 {zDulezitych.data.metodika.map((m) => (
                   <>
@@ -330,20 +330,20 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
           <section class="karta">
             <h2 class="karta__nadpis">Kolik z peněz města zůstává ve městě</h2>
             <p class="karta__podnadpis">
-              Z {cislo(zMesta.data.souhrn.protistranSIcem ?? 0)} protistran města s IČO má{' '}
-              {cislo(zMesta.data.souhrn.veMeste ?? 0)} sídlo ve městě a{' '}
+              Z {cislo(zMesta.data.souhrn.protistranSIcem ?? 0)} firem s IČO, se kterými má město smlouvy, sídlí{' '}
+              {cislo(zMesta.data.souhrn.veMeste ?? 0)} ve městě a{' '}
               {cislo(zMesta.data.souhrn.mimoMesto ?? 0)} mimo něj. Na místní firmy připadá{' '}
               {kcZkraceno(zMesta.data.souhrn.objemVeMeste, true)} z celkových{' '}
               {kcZkraceno(zMesta.data.souhrn.objemVsech, true)}.
             </p>
             <p class="graf-poznamka">
-              Velkou část objemu u místních firem tvoří vlastní organizace města — technické služby,
-              kultura, sportoviště. Sloupec „vlastnictví" v tabulce výše ten rozdíl drží: příspěvek
-              zřizovatele vlastní organizaci není totéž co platba cizí firmě.
+              Velkou část peněz u místních firem dostávají vlastní organizace města, třeba technické
+              služby, kultura a sportoviště. Poznáte je podle sloupce „Vlastnictví“ v tabulce výš.
+              Příspěvek vlastní organizaci je něco jiného než platba cizí firmě.
             </p>
             {zMesta.data.metodika.length > 0 && (
               <details class="tabulkovy-pohled">
-                <summary>Jak se firmy párovaly s registrem smluv</summary>
+                <summary>Jak jsme firmy hledali v registru smluv</summary>
                 <dl class="metodika">
                   {zMesta.data.metodika.map((m) => (
                     <>
@@ -361,7 +361,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
           <section class="karta">
             <h2 class="karta__nadpis">{z.nazev}</h2>
             <p class="karta__podnadpis">
-              Žebříček přebírá zdroj. Pořadí není hodnocení — jen řazení podle jednoho údaje.
+              Žebříček přebíráme hotový. Je to řazení podle jednoho údaje a firmy tím nehodnotíme.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -398,7 +398,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
             <p class="karta__podnadpis">
               Řazeno podle názvu.{' '}
               {vypis.length < vsechny.length
-                ? `Zobrazeno prvních ${cislo(vypis.length)} z ${cislo(vsechny.length)} — celý seznam by stránku zbytečně nafoukl. Firmy s vazbou na město jsou v tabulce výše všechny.`
+                ? `Ukazujeme prvních ${cislo(vypis.length)} z ${cislo(vsechny.length)}, celý seznam by byl na jednu stránku moc dlouhý. Zvýrazněné firmy jsou v tabulce výš všechny.`
                 : `Celkem ${cislo(vsechny.length)}.`}
             </p>
             <div class="tabulka-obal">
@@ -433,10 +433,10 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
         )}
 
         {zSubjektu.data.metodika.length > 0 && (
-          <JakPocitame nadpis="Jak to počítáme — a co data o firmách neříkají">
+          <JakPocitame nadpis="Jak to počítáme a co v datech není">
             <p>
-              Podklad je rejstřík ARES doplněný registrem smluv města. Popis níže je převzatý ze
-              zdroje, aby na webu stálo přesně to, podle čeho data vznikla.
+              Vycházíme z rejstříku ARES a z registru smluv města. Popis postupu níž přebíráme
+              přímo ze zdroje dat.
             </p>
             <dl class="metodika">
               {zSubjektu.data.metodika.map((m) => (

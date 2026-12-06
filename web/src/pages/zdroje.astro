@@ -19,6 +19,7 @@ import Zaklad from '../layouts/Zaklad.astro';
 import { nactiAdresar, nactiJson } from '../lib/data';
 import { GA_ID } from '../lib/souhlas';
 import { cislo, sklonuj } from '../lib/format';
+import { VSECHNY_FOTKY, adresaLicence, adresaOriginalu } from '../lib/fotky';
 
 /* ── Čísla z dat ──────────────────────────────────────────────────────────
    Každé číslo níž má vlastní pojistku: když zdroj chybí, je `null` a věta
@@ -91,19 +92,19 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
 
 <Zaklad
   titulek="Zdroje a poděkování"
-  nadpis="Odkud se to bere a komu za to patří dík"
-  uvod="Tenhle přehled nic nevytváří. Všechno, co je na něm vidět, někdo jiný sebral, vydal nebo propojil — a bez těch lidí a institucí by tu nebylo vůbec nic."
+  nadpis="Odkud bereme data a komu děkujeme"
+  uvod="Všechna data na webu zveřejnil někdo jiný. Tady najdete, od koho jsou, pod jakou licencí používáme fotky a co o vás měříme."
 >
   <section class="karta">
     <h2 class="karta__nadpis">Hlídač státu</h2>
-    <p class="karta__podnadpis">Watchdog, který data spojuje.</p>
+    <p class="karta__podnadpis">Nezisková organizace, která spojuje veřejná data.</p>
 
     <p>
       <a href="https://www.hlidacstatu.cz" rel="noopener">Hlídač státu</a> je česká
-      nezisková organizace, která od roku 2016 shromažďuje, propojuje a zveřejňuje
-      data o hospodaření českého státu. Začala nad <strong>registrem smluv</strong> —
-      zákonnou databází, do které musí veřejné instituce publikovat smlouvy nad
-      zákonný limit, jinak smlouva pozbývá účinnosti — a postupně nabalila další
+      nezisková organizace. Od roku 2016 shromažďuje, propojuje a zveřejňuje
+      data o hospodaření českého státu. Začala u <strong>registru smluv</strong>.
+      To je zákonná databáze, do které musí veřejné instituce dávat smlouvy nad
+      zákonný limit, jinak smlouva pozbývá účinnosti. Postupně přidala další
       zdroje: státní a evropské dotace, veřejné zakázky, insolvenční rejstřík,
       rejstřík trestů právnických osob, sponzorské dary politickým stranám
       z výročních zpráv, platy politiků a vysokých úředníků, rozhodnutí Úřadu pro
@@ -111,25 +112,23 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
     </p>
 
     <p>
-      Klíčové slovo je <strong>propojuje</strong>. Jednotlivé rejstříky existují
-      i samostatně, ale Hlídač je indexuje přes IČO a jména osob, takže se dá ptát
-      „ukaž mi všechno o téhle firmě“ — což je přesně otázka, kterou si klade člověk
-      před podpisem smlouvy. Tenhle přehled dělá nad městem totéž, o patro níž;
-      spodní patro postavil Hlídač.
+      Jednotlivé rejstříky existují i samostatně. Hlídač je ale
+      <strong>propojuje</strong> přes IČO a jména osob, takže o jedné firmě
+      najdete všechno na jednom místě. To se hodí třeba před podpisem smlouvy.
+      My děláme totéž pro město a stavíme při tom na Hlídači.
     </p>
 
     <p>
-      Podstatná je ještě jedna vlastnost: Hlídač data nejen zrcadlí, ale
-      <strong>počítá nad nimi vlastní analýzy</strong>. Nejznámější je
-      <strong>K-index</strong> — Index klíčových rizik, roční známka A až F pro
+      Hlídač nad daty <strong>počítá i vlastní analýzy</strong>. Nejznámější je
+      <strong>K-index</strong> (Index klíčových rizik), roční známka A až F pro
       úřady a veřejné instituce podle toho, jak rizikově nakládají se smlouvami.
     </p>
   </section>
 
   <section class="karta">
-    <h2 class="karta__nadpis">Co z Hlídače stojí na tomhle webu</h2>
+    <h2 class="karta__nadpis">Co máme z Hlídače</h2>
     <p class="karta__podnadpis">
-      Sklizeno ze všeho, co je v registru — a ten rozdíl je tu schválně vidět.
+      U každého čísla píšeme, kolik jsme stáhli a kolik toho v registru je.
     </p>
 
     <ul>
@@ -138,11 +137,11 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
           <li>
             <strong>{cislo(smlouvy.sklizeno)}</strong>{' '}
             {sklonuj(smlouvy.sklizeno, 'smlouva', 'smlouvy', 'smluv')} z{' '}
-            {cislo(smlouvy.vRegistru)}, které registr vede za sledovanými subjekty
-            města. Stojí na nich celá sekce <a href="/penize">Peníze města</a> i řetěz{' '}
-            <a href="/retez">od usnesení k penězům</a>. Zdroj:{' '}
+            {cislo(smlouvy.vRegistru)}, které registr vede u města a jeho
+            organizací. Stojí na nich celá sekce <a href="/penize">Peníze města</a> i stránka{' '}
+            <a href="/retez">od usnesení k penězům</a>. Ověřit je můžete na{' '}
             <a href={HLIDAC_MESTO} rel="noopener">
-              subjekt města u Hlídače
+              stránce města u Hlídače
             </a>
             .
           </li>
@@ -153,9 +152,9 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
           <li>
             <strong>{cislo(dotace.sklizeno)}</strong>{' '}
             {sklonuj(dotace.sklizeno, 'dotace', 'dotace', 'dotací')} ze státních
-            a evropských programů — ale registr jich vede{' '}
-            <strong>{cislo(dotace.vRegistru)}</strong>. Sklizené jsou ty největší
-            objemem, ne náhodný výběr; drobné dotace tu tedy nehledejte.
+            a evropských programů. Registr jich vede{' '}
+            <strong>{cislo(dotace.vRegistru)}</strong>. Stáhli jsme ty
+            s největším objemem, drobné dotace tu nenajdete.
           </li>
         )
       }
@@ -169,13 +168,13 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
               'veřejné zakázky',
               'veřejných zakázek'
             )}{' '}
-            z <strong>{cislo(zakazky.vRegistru)}</strong>. Zase ty největší —
-            pokrytí je tady zdaleka nejmenší z celé stránky.
+            z <strong>{cislo(zakazky.vRegistru)}</strong>. Zase ty největší.
+            Z registru jich tu máme nejmenší část ze všeho na téhle stránce.
           </li>
         )
       }
       <li>
-        Napojení lidí na firmy a sponzorské dary politickým stranám, ze kterých žije
+        Napojení lidí na firmy a sponzorské dary politickým stranám. Z nich vzniká
         stránka <a href="/propojeni">Kdo sedí v jakých firmách</a>.
       </li>
       {
@@ -183,10 +182,10 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
           <li>
             <strong>K-index {kindex.stupen}</strong>
             {kindex.rok ? ` za rok ${kindex.rok}` : ''} pro město. Je to
-            <strong> hodnocení Hlídače, ne naše</strong> — přebíráme ho i s jeho
-            zdůvodněním a nepřepočítáváme. Ověřit se dá{' '}
+            <strong> hodnocení Hlídače</strong>. Přebíráme ho i se
+            zdůvodněním a nepřepočítáváme. Ověřit ho můžete{' '}
             <a href={HLIDAC_MESTO} rel="noopener">
-              na jeho stránce subjektu
+              na jeho stránce města
             </a>
             .
           </li>
@@ -195,21 +194,21 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
     </ul>
 
     <p>
-      Data se berou přes veřejné API Hlídače (token je zdarma po registraci).
-      <strong> Co Hlídač nemá, nemáme ani my</strong> — a co má, ale my jsme
-      nesklidili, je vidět z čísel výš i podrobně rozepsané{' '}
-      <a href="/penize">u peněz města</a>. Dílčí výběr se nesmí číst jako úplný,
-      takže tu nikde nestojí jen to větší z těch dvou čísel.
+      Data bereme přes veřejné API Hlídače (token je zdarma po registraci).
+      <strong> Co Hlídač nemá, nemáme ani my.</strong> Co má a my jsme
+      nestáhli, poznáte z čísel výš a podrobněji{' '}
+      <a href="/penize">u peněz města</a>. Proto vždy uvádíme obě čísla, aby náš
+      výběr nevypadal jako úplná data.
     </p>
   </section>
 
   <section class="karta">
-    <h2 class="karta__nadpis">Město a úředníci, kteří to nahrávají</h2>
-    <p class="karta__podnadpis">Taky dík — a jeden dovětek.</p>
+    <h2 class="karta__nadpis">Město a úředníci, kteří data nahrávají</h2>
+    <p class="karta__podnadpis">Děkujeme i jim a máme jedno přání.</p>
 
     <p>
-      Usnesení rady a zastupitelstva, jmenovitá hlasování, rozpočet, úřední deska,
-      Městský zpravodaj,{' '}
+      Město samo zveřejňuje usnesení rady a zastupitelstva, jmenovitá hlasování,
+      rozpočet, úřední desku, Městský zpravodaj,{' '}
       {zapisu ? (
         <a href="/komise">
           {cislo(zapisu)} {sklonuj(zapisu, 'zápis', 'zápisy', 'zápisů')} z komisí
@@ -225,23 +224,22 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
         </a>
       ) : (
         <a href="/informace">rejstřík žádostí o informace</a>
-      )}{' '}
-      — tohle všechno město zveřejňuje samo a někdo na úřadě to tam po jednotlivých
-      souborech nahrává. Není to samozřejmost a bez toho by tenhle web neexistoval,
-      protože <strong>nemáme jediný vlastní zdroj</strong>. Díky.
+      )}
+      . Někdo na úřadě to tam nahrává soubor po souboru. Samozřejmé to není
+      a bez toho by tenhle web nebyl, protože <strong>žádný vlastní zdroj
+      nemáme</strong>. Díky.
     </p>
     <p>
-      Obě čísla vedou na sekci, kde je u každé položky odkaz na původní dokument
-      na webu města — číslo se dá rozebrat až na jednotlivá PDF.
+      Obě čísla vedou do sekce, kde je u každé položky odkaz na původní dokument
+      na webu města. Dojdete tak až k jednotlivým PDF.
     </p>
 
     <p>
-      A dovětek, o kterém nejspíš tušíte, že přijde: ještě lepší by bylo, kdyby ta
-      informace byla <strong>mimo PDF a rovnou prohledávatelná</strong>. Sken zápisu
-      splní zákon a nikomu neodpoví. Většinu práce, kterou tenhle přehled dělá, dělá
-      jen proto, aby se z dokumentů dostalo ven to, co v nich odjakživa je — a kdyby
-      radnice vydávala rovnou data, celá tahle mezivrstva by mohla zmizet. To by byl
-      dobrý konec projektu.
+      Ještě lepší by bylo, kdyby ty informace byly <strong>mimo PDF a daly se
+      rovnou prohledávat</strong>. Sken zápisu zákon splní, ale odpověď se v něm
+      hledá špatně. Většinu práce tu děláme jen proto, abychom z dokumentů dostali
+      to, co v nich je. Kdyby radnice vydávala rovnou data, nebyla by ta práce
+      potřeba.
     </p>
   </section>
 
@@ -250,30 +248,58 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
 
     <ul>
       <li>
-        <strong>ARES</strong> a veřejný rejstřík — názvy firem, sídla a statutární
+        <strong>ARES</strong> a veřejný rejstřík: názvy firem, sídla a statutární
         orgány.
       </li>
       <li>
-        <strong>Český statistický úřad</strong> — volební výsledky po okrscích
+        <strong>Český statistický úřad</strong>: volební výsledky po okrscích
         a čísla o městě.
       </li>
       <li>
-        <strong>Otevřená geodata</strong> — mapové vrstvy. Zdroj a licenci uvádí
-        každá mapa u sebe.
+        <strong>Otevřená geodata</strong>: mapové vrstvy. Zdroj a licenci uvádíme
+        u každé mapy.
       </li>
       <li>
-        <strong>Městský zpravodaj</strong> — archiv čísel a článků.
+        <strong>Městský zpravodaj</strong>: archiv čísel a článků.
       </li>
     </ul>
   </section>
 
+  <section class="karta" id="fotografie">
+    <h2 class="karta__nadpis">Fotografie</h2>
+    <p>
+      Fotky města na úvodní stránce a u zpráv jsou z{' '}
+      <a href="https://commons.wikimedia.org/wiki/Category:Mari%C3%A1nsk%C3%A9_L%C3%A1zn%C4%9B" rel="noopener">Wikimedia Commons</a>.
+      Autoři je uvolnili pod svobodnou licencí. Ta dovoluje fotku použít,
+      když se uvede autor a licence. Tady je úplný seznam. Fotky jsou
+      zmenšené a ořezané na jednotný poměr stran, jinak neupravené.
+    </p>
+    <ul class="fotky-zdroje">
+      {VSECHNY_FOTKY.map((f) => (
+        <li>
+          <a href={adresaOriginalu(f)} rel="noopener">{f.misto}</a>
+          <span>
+            foto {f.autor}, {f.rok} · <a href={adresaLicence(f)} rel="noopener license">{f.licence}</a>
+          </span>
+        </li>
+      ))}
+    </ul>
+    <p class="graf-poznamka">
+      U zpráv jsou fotky ilustrační. Zprávy píšeme z dokumentů města, reportáže
+      neděláme. Snímek proto ukazuje město, popisovanou událost na něm
+      nehledejte. U každé takové fotky to píšeme. Obrázky vytvořené umělou
+      inteligencí nepoužíváme.
+    </p>
+  </section>
+
   <section class="karta">
     <h2 class="karta__nadpis">Co měříme a co se ukládá ve vašem prohlížeči</h2>
-    <p class="karta__podnadpis">Dvě různé věci — jedna odchází na server, druhá zůstává u vás.</p>
+    <p class="karta__podnadpis">Měření odchází na server. Nastavení webu zůstává u vás.</p>
 
     <p>
-      Web měří návštěvnost přes <strong>Vercel Web Analytics</strong>, ať je vidět,
-      které přehledy někdo opravdu čte. Nic z toho se nepropisuje na web. Podle{' '}
+      Návštěvnost měříme přes <strong>Vercel Web Analytics</strong>, abychom
+      věděli, které přehledy lidé opravdu čtou. Na webu se z toho nic
+      nezobrazuje. Podle{' '}
       <a href="https://vercel.com/docs/analytics/privacy-policy" rel="noopener">
         dokumentace Vercelu
       </a>{' '}
@@ -282,18 +308,19 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
 
     <ul>
       <li>čas, adresa stránky a odkud jste přišli,</li>
-      <li>přibližné místo — země, region, město,</li>
+      <li>přibližné místo, tedy země, region a město,</li>
       <li>typ zařízení, operační systém a prohlížeč včetně verze.</li>
     </ul>
 
     {
       !GA_ID && (
         <p>
-          <strong>Žádné cookies</strong> a měření si do prohlížeče nic neukládá — proto
-          tu není lišta se souhlasem. Návštěvník se rozpozná otiskem spočítaným
-          z požadavku a ten se po <strong>24 hodinách zahazuje</strong>, takže nevzniká
-          profil napříč návštěvami ani napříč weby. Požadavky míří na vlastní doménu
-          tohohle webu, ne na cizí měřicí server; zpracovává je Vercel, u kterého web běží.
+          <strong>Cookies nepoužíváme</strong> a měření si do prohlížeče nic
+          neukládá. Proto tu není lišta se souhlasem. Návštěvník se rozpozná
+          otiskem spočítaným z požadavku a ten se po <strong>24 hodinách
+          zahazuje</strong>, takže nevzniká profil napříč návštěvami ani napříč
+          weby. Požadavky míří na vlastní doménu tohohle webu a zpracovává je
+          Vercel, u kterého web běží. Na cizí měřicí server nejdou.
         </p>
       )
     }
@@ -309,18 +336,18 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
           </p>
 
           <p>
-            Vedle toho běží <strong>Google Analytics</strong> — a to je jiná váha, proto
-            se na něj web ptá lištou se souhlasem. Dokud na ní nekliknete
-            „Souhlasím“, <strong>GA neukládá žádné cookies</strong> a jede v omezeném
-            režimu bez identifikátorů. Teprve po souhlasu si uloží cookies{' '}
+            Vedle toho běží <strong>Google Analytics</strong>. Kvůli němu se vás
+            ptáme lištou se souhlasem. Dokud na ní nekliknete
+            „Souhlasím“, <strong>GA neukládá žádné cookies</strong> a běží v omezeném
+            režimu bez identifikátorů. Až po souhlasu si uloží cookies{' '}
             <code>_ga</code> a <code>_ga_*</code> a data odcházejí na server Googlu,
             tedy mimo doménu tohohle webu.
           </p>
 
           <p>
             Souhlas se týká <strong>jen měření návštěvnosti</strong>. Reklamní účely
-            a personalizace zůstávají zamítnuté i po kliknutí na „Souhlasím“ — web na
-            ně souhlas nežádá, takže ho ani neuděluje.
+            a personalizace zůstávají zamítnuté i po kliknutí na „Souhlasím“.
+            Souhlas k nim nežádáme, takže ho ani nedáváte.
           </p>
         </>
       )
@@ -328,30 +355,30 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
 
     <p>
       Přibližné místo a verze prohlížeče jsou víc, než potřebujeme, a víc, než tu
-      dřív bylo. <strong>Berte to jako cenu za hosting zdarma</strong>, ne jako
-      součást přehledu — a kdyby to někomu vadilo, nic tu na tom měření nestojí,
-      dá se vypnout beze ztráty jediného údaje o městě.
+      dřív bylo. <strong>Berte to jako cenu za hosting zdarma.</strong> Na měření
+      tu nic nestojí. Kdyby to někomu vadilo, dá se vypnout a o městě se tím
+      neztratí jediný údaj.
     </p>
 
     <p>
-      Web si ale <strong>{GA_ID ? 'tři věci' : 'dvě věci'} v prohlížeči ukládá</strong> — a je v tom rozdíl,
-      který stojí za vysvětlení: <strong>neodcházejí nikam</strong>, zůstávají
-      u vás v zařízení a nikdo jiný se k nim nedostane.
+      Do prohlížeče si web ukládá <strong>{GA_ID ? 'tři věci' : 'dvě věci'}</strong>.
+      <strong> Nikam neodcházejí</strong>, zůstávají u vás v zařízení a nikdo
+      jiný se k nim nedostane.
     </p>
 
     <ul>
       <li>
-        <code>motiv</code> — jestli chcete světlý, nebo tmavý vzhled. Bez
+        <code>motiv</code>: jestli chcete světlý, nebo tmavý vzhled. Bez
         toho by web při každém načtení zapomněl, co jste si vybrali.
       </li>
       <li>
-        <code>sledovana-temata</code> — témata, která si označíte na úvodní stránce.
+        <code>sledovana-temata</code>: témata, která si označíte na úvodní stránce.
         Web je statický a bez přihlášení, takže výběr nemá kam jinam uložit.
       </li>
       {
         GA_ID && (
           <li>
-            <code>marianky.cookieConsent.v1</code> — vaše odpověď na liště se
+            <code>marianky.cookieConsent.v1</code>: vaše odpověď na liště se
             souhlasem. Bez ní by se lišta ptala při každém načtení.
           </li>
         )
@@ -365,33 +392,29 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
     </p>
 
     <p>
-      Dřív tu stálo, že se o čtenáři nesbírá nic. To přestalo platit ve chvíli,
-      kdy se měření zaplo, a <strong>nechat tam starou větu by bylo horší než to
-      měření samo</strong> — na webu, který stojí na ověřitelnosti, se nelže ani
-      o sobě.
+      Dřív tu stálo, že se o čtenáři nesbírá nic. Od chvíle, kdy jsme měření
+      zapnuli, to neplatí, a proto jsme ten text přepsali.
     </p>
   </section>
 
   <section class="karta karta--lazenska">
-    <h2 class="karta__nadpis">Kdo za tím stojí a proč: pokus ve spolupráci s AI</h2>
-    <p class="karta__podnadpis">Ukázka, ne hotové řešení — a ten rozdíl je tu schválně napsaný.</p>
+    <h2 class="karta__nadpis">Kdo za webem stojí</h2>
+    <p class="karta__podnadpis">Je to pokus a ukázka, hotové řešení ještě ne.</p>
 
     <p>
-      Tenhle přehled vzniká jako <strong>pokus týmu{' '}
+      Web vzniká jako <strong>pokus týmu{' '}
       <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>{' '}
-      ve spolupráci s umělou inteligencí</strong>. Chceme na něm ukázat, jak myslíme
-      transparentní radnici: ne slibem v programu, ale věcí, na kterou se dá
-      kliknout. Sběr dat, propojování i většinu webu psala AI pod lidským dohledem —
-      i proto je u každého čísla odkaz na zdroj, aby se dalo ověřit bez nás.
+      ve spolupráci s umělou inteligencí</strong>. Chceme na něm ukázat, jak si
+      představujeme otevřenou radnici, a to na něčem, co si můžete sami proklikat.
+      Sběr dat, propojování i většinu webu psala AI pod lidským dohledem.
+      I proto je u každého čísla odkaz na zdroj, abyste si ho mohli ověřit bez nás.
     </p>
     <p>
-      A jedno omezení patří na stůl hned: <strong>skutečný městský dashboard
-      potřebuje přímé napojení na systémy radnice</strong> — na rozpočtový a spisový
-      systém, ne na PDF, která z nich padají ven. Tohle je poskládané výhradně
-      z veřejných a dostupných zdrojů, takže má mezery, které přímé napojení nemá:
-      co město nezveřejnilo nebo co se nepodařilo strojově přečíst, tady chybí.
-      Kde ta mezera je, je to napsané — a přesně tu mezivrstvu chceme z radnice
-      jednou udělat zbytečnou.
+      <strong>Skutečný městský dashboard potřebuje přímé napojení na systémy
+      radnice</strong>, tedy na rozpočtový a spisový systém. My máme jen
+      veřejné a dostupné zdroje včetně PDF, která z těch systémů vycházejí.
+      Proto tu jsou mezery: chybí, co město nezveřejnilo nebo co se nepodařilo
+      strojově přečíst. Kde mezera je, píšeme to.
     </p>
   </section>
 
@@ -399,15 +422,14 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
     <h2 class="karta__nadpis">Za co nikdo z nich nemůže</h2>
 
     <p>
-      Poděkovat někomu není totéž jako zaštítit se jím.
-      <strong> Žádná z jmenovaných institucí za tímhle přehledem nestojí</strong>,
+      <strong>Žádná z jmenovaných institucí za tímhle webem nestojí</strong>,
       nekontrolovala ho a neodpovídá za něj. Není to web města ani projekt Hlídače
-      státu. Výběr, propojení, dopočty i odhady jsou naše — a kde jde o odhad, je to
-      u něj napsané.
+      státu. Výběr, propojení, dopočty i odhady jsou naše. Kde jde o odhad, píšeme
+      to u něj.
     </p>
     <p>
-      Když si všimnete, že je tu něco špatně, chyba je skoro jistě na téhle straně.
-      U každého čísla proto stojí odkaz na zdroj, ať se dá ověřit bez nás.
+      Když si všimnete chyby, je skoro jistě naše. U každého čísla proto najdete
+      odkaz na zdroj, abyste si ho mohli ověřit.
     </p>
   </section>
 </Zaklad>

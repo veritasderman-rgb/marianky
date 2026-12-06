@@ -233,6 +233,9 @@ const svgZnaku =
       </div>
     </header>
 
+    {/* Blok přes celou šířku nad obsahem — úvodní stránka sem dává fotku. */}
+    <slot name="nad" />
+
     <main id="obsah" class="obal" data-pagefind-body>
       {
         !bezNadpisu &&
@@ -260,12 +263,11 @@ const svgZnaku =
     <footer class="paticka-webu">
       <div class="obal">
         <p>
-          Veřejný přehled dění v Mariánských Lázních. Není to web města ani jeho
-          oficiální kanál — data pocházejí z veřejných zdrojů: portálu usnesení
-          města, Městského zpravodaje, registru smluv, Hlídače státu, rejstříku
-          ARES, volebních výsledků a otevřených dat o městě. Čísla a jména se
-          propisují z dat, ne z generovaného textu.
-          <a href="/zdroje">Zdroje a poděkování</a> mají vlastní stránku.
+          Naše Mariánky nejsou web města. Vycházíme z toho, co je veřejné:
+          z portálu usnesení města, Městského zpravodaje, registru smluv, Hlídače
+          státu, rejstříku ARES, volebních výsledků a otevřených dat o městě.
+          Čísla a jména přebíráme přímo odtud, žádné nepíše umělá inteligence.
+          Úplný seznam je na stránce <a href="/zdroje">Zdroje a poděkování</a>.
         </p>
         <nav class="paticka-webu__odkazy" aria-label="Přehled sekcí">
           <div>
@@ -289,6 +291,7 @@ const svgZnaku =
           </div>
           <div>
             <strong>O přehledu</strong>
+            <a href="/o-prehledu">Kdo za webem stojí</a>
             <a href="/zdroje">Zdroje a poděkování</a>
           </div>
           <div>
@@ -298,15 +301,14 @@ const svgZnaku =
           </div>
         </nav>
         <p class="paticka-webu__spoluprace">
-          Přehled je <strong>pokus týmu
+          <strong>Web dělá tým
           <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>
-          ve spolupráci s umělou inteligencí</strong> — ukázka toho, jak myslíme
-          transparentní radnici. Skutečný městský dashboard potřebuje přímé napojení
-          na systémy radnice; tohle je poskládané výhradně z veřejných a dostupných
-          zdrojů, se všemi mezerami, které z toho plynou — a které se tu nezamlčují.
+          s pomocí umělé inteligence.</strong> Chceme ukázat, jak by mohla vypadat
+          otevřená radnice. Do systémů města nevidíme, máme jen to, co zveřejní.
+          Někde proto data chybí, a kde chybí, tam to píšeme.
         </p>
         <p>
-          Mapy se kreslí z otevřených geodat; zdroj a licenci uvádí každá mapa u sebe.
+          Mapy kreslíme z otevřených geodat, zdroj a licenci najdete u každé z nich.
           {
             GA_ID ? (
               <>

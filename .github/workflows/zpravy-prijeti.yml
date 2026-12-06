@@ -1,0 +1,65 @@
+name: Přijetí zpráv
+
+# Pull request, který mění JEN data/zpravy/ a projde kontrolou, se sloučí sám.
+# Slouží denní rutině (docs/RUTINA.md): zprávy píše mimo týdenní běh a do main
+# sama nepushuje. Cokoliv, co sahá na kód, konfiguraci nebo jiná data, tenhle
+# workflow nechá být — to slučuje člověk.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: tydenni-beh
+  cancel-in-progress: false
+
+jobs:
+  prijeti:
+    # Jen větve tohoto repozitáře; fork sem nesmí dostat zápis.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mění jen zprávy?
+        id: rozsah
+        env:
+          ZAKLAD: ${{ github.base_ref }}
+        run: |
+          zmeny=$(git diff --name-only "origin/$ZAKLAD...HEAD")
+          echo "$zmeny"
+          if [ -n "$zmeny" ] && ! echo "$zmeny" | grep -qv '^data/zpravy/'; then
+            echo "jen_zpravy=ano" >> "$GITHUB_OUTPUT"
+          else
+            echo "jen_zpravy=ne" >> "$GITHUB_OUTPUT"
+            echo "Pull request mění i jiné soubory — neslučuje se automaticky."
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.rozsah.outputs.jen_zpravy == 'ano'
+        with:
+          python-version: "3.11"
+
+      - name: Kontrola dat
+        if: steps.rozsah.outputs.jen_zpravy == 'ano'
+        run: |
+          pip install -r requirements.txt
+          python3 kontrola.py --bez-dom
+
+      - name: Sloučit
+        if: steps.rozsah.outputs.jen_zpravy == 'ano'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CISLO: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$CISLO/merge" \
+            -f merge_method=squash -f sha="$SHA"

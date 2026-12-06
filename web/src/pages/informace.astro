@@ -68,17 +68,17 @@ const dlazdice: Polozka[] = [
        se nikdo neptal. */
     popisek: 'Nejstarší zveřejnění',
     hodnota: Object.keys(souhrn.po_letech ?? {})[0] ?? '—',
-    doplnek: 'datum vložení na web, ne datum žádosti',
+    doplnek: 'kdy město odpověď vložilo na web, žádost může být starší',
   },
   {
     popisek: 'Odmítnuto nebo částečně',
     hodnota: cislo(souhrn.odmitnuto ?? 0),
-    doplnek: 'podle slovesa v odpovědi',
+    doplnek: 'poznáme podle slov v odpovědi',
   },
   {
     popisek: 'Se skrytým jménem',
     hodnota: cislo(souhrn.se_skrytym_zadatelem ?? 0),
-    doplnek: 'žadatele nezveřejňujeme',
+    doplnek: 'kdo se ptal, nezveřejňujeme',
   },
 ];
 
@@ -103,20 +103,20 @@ const varianty: Varianta[] =
 function zadostHtml(za: Zadost): string {
   const odbor = za.odbor
     ? `<span class="znacka">${esc(za.odbor)}</span>`
-    : `<span class="stav-dat__zdroj">odbor odpověď neuvádí</span>`;
+    : `<span class="stav-dat__zdroj">odbor v odpovědi není</span>`;
   const odmitnuto = za.odmitnuto
     ? `<span class="znacka znacka--vazba">odmítnuto nebo částečně</span>`
     : '';
   return (
     `<li class="polozka">` +
     `<div class="polozka__hlava">` +
-    `<span>${esc(za.vlozeno ? datumKratke(za.vlozeno) : 'datum neuvedeno')}</span>` +
+    `<span>${esc(za.vlozeno ? datumKratke(za.vlozeno) : 'bez data')}</span>` +
     (za.cislo_jednaci ? `<span class="mono">č. j. ${esc(za.cislo_jednaci)}</span>` : '') +
     `</div>` +
     `<p class="polozka__nazev">${esc(za.predmet ?? za.nadpis ?? 'předmět žádosti se nepodařilo přečíst')}</p>` +
     (za.odpoved ? `<p>${esc(za.odpoved)}</p>` : '') +
     `<div class="polozka__meta">${odbor}${odmitnuto}` +
-    `<a href="${esc(za.url)}" rel="noreferrer noopener">odpověď (PDF)</a>` +
+    `<a href="${esc(za.url)}" rel="noreferrer noopener">Odpověď v PDF</a>` +
     `</div></li>`
   );
 }
@@ -140,7 +140,7 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
   titulek="Žádosti o informace"
   aktivni="informace"
   nadpis="Žádosti o informace"
-  uvod="Na co se lidé úřadu ptali podle zákona 106/1999 Sb. a co jim odpověděl. Je to jediné místo, kde je vidět poptávka po informacích — všude jinde je vidět jen to, co úřad zveřejnit chtěl."
+  uvod="Na co se lidé úřadu ptali podle zákona 106/1999 Sb. a co jim odpověděl. Všude jinde je vidět jen to, co úřad zveřejnit chtěl."
 >
   <StavDat
     stav={z.stav}
@@ -154,23 +154,23 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
 
   <section class="karta">
     <h2 class="karta__nadpis">Kdo se ptal, se tu nedozvíte</h2>
-    <p class="karta__podnadpis">Je to záměr, ne mezera v datech.</p>
+    <p class="karta__podnadpis">Děláme to schválně.</p>
     <p>
-      Web města u starších záznamů uvádí jméno žadatele v názvu souboru i v textu
-      odpovědi. Tenhle přehled ho <strong>neukládá ani nezveřejňuje</strong> — odstraňuje
-      se už při sběru, ne až při zobrazení, protože zdrojová data projektu jsou veřejná.
-      Ptát se úřadu je zákonné právo a přehled z jeho výkonu nedělá dohledatelnou stopu.
+      Web města u starších záznamů uvádí jméno toho, kdo se ptal, v názvu souboru i v textu
+      odpovědi. My ho <strong>neukládáme ani nezveřejňujeme</strong>. Mažeme ho už při
+      stahování, protože i naše podkladová data jsou veřejná. Ptát se úřadu je právo ze
+      zákona a nechceme, aby se dalo dohledat, kdo ho využil.
     </p>
     <p>
-      <strong>Názvy organizací zůstávají.</strong> Žádost spolku, advokátní kanceláře nebo
-      komory je jednání instituce, ne soukromá věc — a bývá to podstatná část příběhu.
-      Zůstává i jméno úředníka, který informaci poskytl: to je výkon funkce.
+      <strong>Názvy organizací necháváme.</strong> Když se ptá spolek, advokátní kancelář nebo
+      komora, ptá se instituce a soukromá věc to není. Často je to podstatná část příběhu.
+      Necháváme i jméno úředníka, který informaci poskytl, protože to patří k výkonu funkce.
     </p>
   </section>
 
   {varianty.length > 0 && <GrafKarta
       nadpis="Kolik odpovědí město ročně zveřejnilo"
-      popis="Rok je datum vložení dokumentu na web města, ne datum žádosti. U starších záznamů se obojí liší — žádost z roku 2013 bývá vložená až později."
+      popis="Počítáme podle roku, kdy město dokument vložilo na web. Žádost může být starší, třeba ta z roku 2013 bývá vložená až později."
       varianty={varianty}
       id="i106-roky"
     />}
@@ -180,8 +180,8 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
       <section>
         <h2>Na co se lidé ptali</h2>
         <p class="uvod">
-          Předmět žádosti a odpověď úřadu tak, jak stojí ve zveřejněném dokumentu, od
-          nejnovější.
+          Na co se lidé ptali a co úřad odpověděl, tak jak to stojí ve zveřejněném dokumentu.
+          Od nejnovějších.
         </p>
         <CastiPoCastech casti={davky} id="zadosti-106" poCastech={1} jednotka="dávek po 30" />
       </section>
@@ -191,17 +191,17 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
   {
     odbory.length > 0 && (
       <section>
-        <h2>Který útvar odpovídal</h2>
+        <h2>Který odbor odpovídal</h2>
         <p class="uvod">
-          Útvar se přiřazuje k seznamu odborů úřadu, nehádá se z textu. U{' '}
-          {cislo(neuvedeno)} {sklonuj(neuvedeno, 'odpovědi', 'odpovědí', 'odpovědí')} ho
-          dokument neuvádí a zůstává prázdný.
+          Odbor přiřazujeme podle seznamu odborů úřadu, z textu ho nehádáme. U{' '}
+          {cislo(neuvedeno)} {sklonuj(neuvedeno, 'odpovědi', 'odpovědí', 'odpovědí')} v dokumentu
+          uvedený není a nechali jsme ho prázdný.
         </p>
         <div class="tabulka-obal">
           <table>
             <thead>
               <tr>
-                <th scope="col">Útvar</th>
+                <th scope="col">Odbor</th>
                 <th scope="col" class="cislo">Odpovědí</th>
               </tr>
             </thead>
@@ -221,26 +221,25 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
 
   <JakPocitame>
     <p>
-      Úřad má podle § 5 odst. 3 zákona 106/1999 Sb. povinnost zveřejnit informaci, kterou
-      poskytl. Zveřejněné odpovědi mají pravidelnou stavbu — předmět žádosti, poskytnutá
-      informace, kdo ji poskytl — a z té se dají údaje vytáhnout strojově.
+      Úřad musí podle § 5 odst. 3 zákona 106/1999 Sb. zveřejnit informaci, kterou poskytl.
+      Zveřejněné odpovědi mají vždy stejnou stavbu: na co se kdo ptal, co úřad poskytl a kdo
+      to vyřídil. Díky tomu z nich umíme údaje vytáhnout automaticky.
     </p>
     <p>
-      <strong>Ne všechno je čitelné.</strong> Web města má v rejstříku{' '}
+      <strong>Ne všechno jde přečíst.</strong> Web města má v seznamu{' '}
       {cislo(souhrn.v_rejstriku ?? 0)}{' '}
-      {sklonuj(souhrn.v_rejstriku ?? 0, 'dokument', 'dokumenty', 'dokumentů')}, textovou
-      vrstvu má {cislo(souhrn.s_textem ?? 0)}. Zbytek jsou skeny — bez OCR z nich text
-      nedostaneme a nepředstírá se, že v nich nic není.
+      {sklonuj(souhrn.v_rejstriku ?? 0, 'dokument', 'dokumenty', 'dokumentů')}, text jde
+      přečíst u {cislo(souhrn.s_textem ?? 0)}. Zbytek jsou skeny, ze kterých text bez OCR
+      nedostaneme.
     </p>
     <p>
-      <strong>„Odmítnuto“ je vodítko, ne právní závěr.</strong> Poznává se ze slovesa
-      v textu odpovědi („odmítnuto“, „neposkytnuto“, „nevyhověno“). Úplný výrok
-      rozhodnutí je v PDF a přehled ho nepřepisuje.
+      <strong>„Odmítnuto“ je jen vodítko.</strong> Poznáváme ho podle slov v textu odpovědi
+      („odmítnuto“, „neposkytnuto“, „nevyhověno“). Právní závěr to není, úplný výrok
+      rozhodnutí najdete v PDF.
     </p>
     <p>
-      <strong>Co tu chybí a chybět bude:</strong> žádosti, které úřad nezveřejnil, a
-      odpovědi starší než nejstarší zveřejněný záznam. Přehled umí ukázat jen to, co je
-      zveřejněné — o zbytku neví nic a netvrdí, že neexistuje.
+      <strong>Co tu chybí a chybět bude.</strong> Žádosti, které úřad nezveřejnil, a
+      odpovědi starší než nejstarší zveřejněný záznam. O těch nevíme nic.
     </p>
   </JakPocitame>
 </Zaklad>

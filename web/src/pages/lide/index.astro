@@ -337,7 +337,7 @@ const schemaVedeni = nactiDiagram('vedeni').data;
   titulek="Kdo je kdo"
   aktivni="lide"
   nadpis="Kdo je kdo"
-  uvod="Lidé, kteří ve městě rozhodují nebo ho reprezentují. U zastupitelů a radních je k profilu připojená hlasovací historie z dat, ne z převyprávění."
+  uvod="Lidé, kteří ve městě rozhodují nebo ho reprezentují. U zastupitelů a radních najdete i to, jak hlasovali."
 >
   {/* Tři zdroje, tři hlášky. Sloučený stav by u výpadku voleb tvrdil, že
       selhaly „Profily osobností", a poslal čtenáře po špatné stopě —
@@ -379,19 +379,18 @@ const schemaVedeni = nactiDiagram('vedeni').data;
         </h2>
         {webZaostava ? (
           <p class="uvod">
-            Zvolení v komunálních volbách {rokPoslednichVoleb}
-            {datumPoslednichVoleb ? ` (hlasování začalo ${datum(datumPoslednichVoleb)})` : ''} podle
-            výsledků ČSÚ — {cislo(soucasni.length)}{' '}
-            {sklonuj(soucasni.length, 'člen', 'členové', 'členů')} zastupitelstva, uskupení je kandidátní listina.
-            Mandát vzniká zvolením; web města ale ještě uvádí složení z období {obdobiWebu}.
+            Kdo byl zvolen v komunálních volbách {rokPoslednichVoleb}{datumPoslednichVoleb ? ` (hlasování začalo ${datum(datumPoslednichVoleb)})` : ''},
+            podle výsledků ČSÚ. Je to {cislo(soucasni.length)}{' '}
+            {sklonuj(soucasni.length, 'člen', 'členové', 'členů')} zastupitelstva. U jména uvádíme kandidátní listinu.
+            Mandát vzniká zvolením, web města ale ještě ukazuje složení z období {obdobiWebu}.
             {odchazejici.length > 0 &&
               ` Mandát volbami zanikl: ${odchazejici.map((z) => podleId.get(z.id)?.jmeno ?? z.jmeno).join(', ')}.`}
           </p>
         ) : (
           <p class="uvod">
-            Aktuální obsazení podle webu města — {cislo(soucasni.length)}{' '}
+            Současné složení podle webu města, {cislo(soucasni.length)}{' '}
             {sklonuj(soucasni.length, 'člen', 'členové', 'členů')} zastupitelstva.
-            U každého je hlasovací historie z dat.
+            U každého najdete, jak hlasoval.
           </p>
         )}
         <ul class="seznam">
@@ -421,13 +420,13 @@ const schemaVedeni = nactiDiagram('vedeni').data;
         <h2>Rada města</h2>
         {webZaostava ? (
           <p class="uvod">
-            Výkonný orgán, který rozhoduje mezi zasedáními zastupitelstva. Tohle je rada
-            z období {obdobiWebu} —{' '}
+            Rada rozhoduje mezi zasedáními zastupitelstva. Tohle je rada
+            z období {obdobiWebu},{' '}
             <strong>
               {cislo(radni.length)} {sklonuj(radni.length, 'člen', 'členové', 'členů')}
             </strong>
-            {'. Podle zákona o obcích vykonává působnost i po volbách, dokud ustavující ' +
-              'zasedání nového zastupitelstva nezvolí novou radu.'}
+            {'. Podle zákona o obcích pracuje i po volbách, dokud nové zastupitelstvo ' +
+              'na ustavujícím zasedání nezvolí novou radu.'}
             {radni.some((r) => !soucasniId.has(r.id)) &&
               ` Mandát zastupitele už nemá: ${radni
                 .filter((r) => !soucasniId.has(r.id))
@@ -436,8 +435,8 @@ const schemaVedeni = nactiDiagram('vedeni').data;
           </p>
         ) : (
           <p class="uvod">
-            Výkonný orgán, který rozhoduje mezi zasedáními zastupitelstva. Radní jsou
-            vždycky i zastupitelé, takže je najdete i v seznamu výš —{' '}
+            Rada rozhoduje mezi zasedáními zastupitelstva. Radní jsou
+            vždycky i zastupitelé, takže je najdete i v seznamu výš. Celkem{' '}
             <strong>
               {cislo(radni.length)} {sklonuj(radni.length, 'člen', 'členové', 'členů')}
             </strong>
@@ -464,14 +463,14 @@ const schemaVedeni = nactiDiagram('vedeni').data;
               const kdo = m.posledni_drzitel ? podleId.get(m.posledni_drzitel) : undefined;
               return (
                 <>
-                  <strong>{`Místo „${m.funkce}" je neobsazené`}</strong>
-                  {m.uvolneno ? ` — uvolnilo se v ${vMesiciRoku(m.uvolneno)}` : ''}
+                  <strong>{`Místo „${m.funkce}“ je neobsazené`}</strong>
+                  {m.uvolneno ? `. Uvolnilo se v ${vMesiciRoku(m.uvolneno)}` : ''}
                   {/* Bez slovesa, aby věta seděla na muže i na ženu — rod se
                       z dat nedá zjistit a „skončil" by u radní byla chyba. */}
                   {kdo ? (
                     <>{', do té doby '}<a href={`/lide/${m.posledni_drzitel}`}>{kdo.jmeno}</a></>
                   ) : ''}
-                  {'. Rada proto jede v neúplném složení; z počtu členů na webu města by to nikdo nepoznal. '}
+                  {'. Rada proto pracuje v neúplném složení. Z počtu členů na webu města to poznat není. '}
                 </>
               );
             })}
@@ -487,11 +486,11 @@ const schemaVedeni = nactiDiagram('vedeni').data;
         <h2>Zastupitelé</h2>
         {obdobi.length > 0 && (
         <p class="uvod">
-          Kdo byl zvolen v jednotlivých komunálních volbách, podle výsledků Českého
-          statistického úřadu. <strong>„Zvolený" není totéž co „seděl celé období"</strong>{' '}
-          — kdo odejde uprostřed, v seznamu zvolených zůstává, a kdo po něm nastoupí
-          jako náhradník, tam nikdy nebyl. Náhradníci jsou proto dohledaní z profilů
-          a označení; zachytí se jen ti, kdo tu profil mají.
+          Kdo byl zvolen v jednotlivých komunálních volbách podle výsledků Českého
+          statistického úřadu. <strong>Zvolený zastupitel nemusel sedět celé období.</strong>{' '}
+          Kdo odejde uprostřed, v seznamu zvolených zůstává. Kdo po něm nastoupí
+          jako náhradník, v něm není. Náhradníky jsme proto dohledali z profilů
+          a označili. Najdete tu jen ty, kteří u nás profil mají.
         </p>
         )}
 
@@ -529,16 +528,16 @@ const schemaVedeni = nactiDiagram('vedeni').data;
             <p class="uvod">
               {obdobi.length > 0 ? (
                 <>
-                  Otevřená data ČSÚ sahají k volbám 2002; starostové z devadesátých let
-                  tedy do žádného ze seznamů výš nespadnou. U jednoho profilu chybí datum
-                  nástupu — <strong>zařadit ho odhadem by z údaje udělalo dohad</strong>,
+                  Otevřená data ČSÚ začínají volbami 2002, takže starostové z devadesátých let
+                  do žádného seznamu výš nepatří. U jednoho profilu chybí datum
+                  nástupu. <strong>Odhadovat ho nechceme</strong>,
                   tak zůstává tady.
                 </>
               ) : (
                 <>
-                  Výsledky voleb se nepodařilo načíst, takže se nedá říct, kdo byl kdy
-                  zvolen. Profily tu zůstávají všechny — <strong>chybějící zdroj není
-                  důvod lidi schovat</strong>, jen se zatím nedají rozdělit po obdobích.
+                  Výsledky voleb se nám nepodařilo načíst, takže nevíme, kdo byl kdy
+                  zvolen. <strong>Profily tu necháváme všechny</strong>, jen je zatím
+                  neumíme rozdělit po obdobích.
                 </>
               )}
             </p>
@@ -590,8 +589,8 @@ const schemaVedeni = nactiDiagram('vedeni').data;
       <div class="stav-dat stav-dat--chybi">
         <strong class="stav-dat__nadpis">Chybějící profily</strong>
         <span>
-          V hlasování se objevuje {cislo(chybejici.length)} osob, které zatím nemají vlastní
-          profil: {chybejici.slice(0, 12).join(', ')}
+          Tihle lidé hlasují, ale profil u nás zatím nemají (celkem {cislo(chybejici.length)}):
+          {chybejici.slice(0, 12).join(', ')}
           {chybejici.length > 12 ? ' a další' : ''}.
         </span>
       </div>
@@ -603,7 +602,7 @@ const schemaVedeni = nactiDiagram('vedeni').data;
       <section>
         <h2>Kdo město řídí</h2>
         <p class="uvod">
-          Schéma se kreslí ze stejných dat jako tahle stránka.
+          Schéma kreslíme ze stejných dat jako seznamy výš.
           <a href="/diagramy">Všechna schémata</a>.
         </p>
         <DiagramKarta diagram={schemaVedeni} uroven="h3" sbalene />

@@ -51,7 +51,7 @@ const HLAVICKA_PAMATEK = [
 function unescoText(p: Pamatka): string {
   if (p.jeStatekUnesco) return 'je to sám statek';
   if (p.jeNarazkovaZona) return 'nárazníková zóna kolem statku';
-  if (p.unesco === true) return 'ano — leží uvnitř';
+  if (p.unesco === true) return 'ano, leží uvnitř';
   if (p.unesco === false) return 'ne';
   return 'v datech není';
 }
@@ -64,7 +64,7 @@ function radkyPamatek(seznam: Pamatka[]): string[][] {
     p.rejstrik ?? '—',
     p.rokZapisu === null ? '—' : String(p.rokZapisu),
     unescoText(p),
-    p.maPolohu ? 'ano' : 'ne — chybí souřadnice',
+    p.maPolohu ? 'ano' : 'ne, chybí souřadnice',
   ]);
 }
 
@@ -101,41 +101,41 @@ interface SkupinaPamatek {
 const SKUPINY: SkupinaPamatek[] = [
   {
     klic: 'unesco',
-    nazev: 'UNESCO — statek světového dědictví',
+    nazev: 'Statek světového dědictví UNESCO',
     popis:
-      'Území zapsané na seznam světového dědictví UNESCO. Bere se z kódu ochrany, který uvádí Národní památkový ústav (SD), ne z názvu.',
+      'Území zapsané na seznam světového dědictví UNESCO. Poznáme ho podle kódu ochrany SD, který uvádí Národní památkový ústav. Podle názvu ho neurčujeme.',
     filtr: (p) => p.jeStatekUnesco,
   },
   {
     klic: 'unesco-zona',
-    nazev: 'UNESCO — nárazníková zóna',
+    nazev: 'Nárazníková zóna UNESCO',
     popis:
-      'Nárazníková zóna kolem statku světového dědictví (kód ochrany NZ). Není součástí zápisu, ale chrání jeho okolí.',
+      'Nárazníková zóna kolem statku světového dědictví (kód ochrany NZ). Do zápisu nepatří, chrání jeho okolí.',
     filtr: (p) => p.jeNarazkovaZona,
   },
   {
     klic: 'rezervace',
     nazev: 'Památkové rezervace a zóny',
-    popis: 'Plošná památková ochrana — rezervace a zóny (kódy ochrany PR a PZ).',
+    popis: 'Památkově chráněná území, tedy rezervace a zóny (kódy ochrany PR a PZ).',
     filtr: (p) => p.ochranaKod === 'PR' || p.ochranaKod === 'PZ',
   },
   {
     klic: 'pamatky-plochy',
-    nazev: 'Kulturní památky — plochy',
-    popis: 'Rozsah jednotlivých kulturních a národních kulturních památek.',
+    nazev: 'Kulturní památky (plochy)',
+    popis: 'Plochy, které zabírají jednotlivé kulturní a národní kulturní památky.',
     filtr: (p) => p.sada === 'plochy památek',
   },
   {
     klic: 'pamatky-v-unesco',
     nazev: 'Památky uvnitř statku UNESCO',
     popis:
-      'Definiční body památek, které leží uvnitř statku světového dědictví. Že tam leží, neznamená, že jsou samy zapsané na seznamu UNESCO — je to údaj o poloze.',
+      'Památky, které leží uvnitř statku světového dědictví, každá jako jeden bod. To, že tam leží, neznamená, že jsou samy zapsané na seznamu UNESCO.',
     filtr: (p) => p.sada === 'body památek' && p.unesco === true,
   },
   {
     klic: 'pamatky-body',
-    nazev: 'Kulturní památky — ostatní body',
-    popis: 'Definiční body památek mimo statek světového dědictví.',
+    nazev: 'Kulturní památky (ostatní body)',
+    popis: 'Památky mimo statek světového dědictví, každá jako jeden bod.',
     filtr: (p) => p.sada === 'body památek',
   },
 ];
@@ -288,7 +288,7 @@ const zdrojeMapy = [
   ...(vrstvyPamatek.length > 0
     ? [
         {
-          nazev: zPamatek.data.dolozka ?? zPamatek.data.zdroj ?? 'Památky — zdroj v datech není',
+          nazev: zPamatek.data.dolozka ?? zPamatek.data.zdroj ?? 'Památky, zdroj neznáme',
           licence: zPamatek.data.licence,
         },
       ]
@@ -307,29 +307,29 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Vrstev v mapě',
         hodnota: cislo(vrstvy.length),
-        doplnek: 'každou lze vypnout a zapnout',
+        doplnek: 'každou můžete vypnout a zapnout',
       },
       {
-        popisek: 'Prvků se souřadnicemi',
+        popisek: 'Položek v mapě',
         hodnota: cislo(sPolohou),
         doplnek:
-          mapa.bezGeometrie > 0 ? `${cislo(mapa.bezGeometrie)} prvků bez souřadnic` : 'všechny prvky mají polohu',
+          mapa.bezGeometrie > 0 ? `${cislo(mapa.bezGeometrie)} položek souřadnice nemá` : 'všechny mají souřadnice',
       },
       {
         popisek: 'Památkových záznamů',
         hodnota: pamatky.length > 0 ? cislo(pamatky.length) : '—',
         doplnek:
           pamatky.length > 0
-            ? `${cislo(pamatky.filter((p) => p.maPolohu).length)} má v datech geometrii`
-            : 'data o památkách zatím nejsou',
+            ? `${cislo(pamatky.filter((p) => p.maPolohu).length)} z nich umíme ukázat v mapě`
+            : 'památky zatím nemáme',
       },
       {
         popisek: 'Uvnitř statku UNESCO',
         hodnota: vStatku.length > 0 ? cislo(vStatku.length) : '—',
         doplnek:
           vStatku.length > 0
-            ? 'památek leží uvnitř statku — je to údaj o poloze, ne o vlastním zápisu'
-            : 'zdroj u žádné památky polohu vůči statku neuvádí',
+            ? 'památek leží uvnitř statku, samy na seznamu zapsané nejsou'
+            : 'u žádné památky nevíme, jestli leží uvnitř statku',
       },
     ]
   : [];
@@ -341,12 +341,12 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
   titulek="Mapa města"
   aktivni="mapa"
   nadpis="Město v mapě"
-  uvod="Památky, ochranná území, prameny a další vrstvy z otevřených dat. Mapa ukazuje jen to, co je v datech — chybějící objekt neznamená, že ve městě není."
+  uvod="Památky, ochranná území, prameny a další místa ve městě na jedné mapě. Vycházíme z otevřených dat, takže co v nich chybí, nenajdete ani tady."
 >
   <StavDat
     stav={zGeo.stav === 'ok' && vrstvy.length === 0 ? zPamatek.stav : zGeo.stav}
     zdroj="otevřená geodata města a seznam památek"
-    co="Geometrie a památky"
+    co="Mapové podklady a památky"
     prazdno={zGeo.stav === 'ok' && zPamatek.stav === 'ok' && vrstvy.length === 0}
     modul="otevřená data — geo a památky"
     poznamky={poznamkyStavu}
@@ -359,21 +359,21 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
 
         <MapaKarta
           id="mapa-mesta"
-          nadpis="Vrstvy města"
-          popis="Každá vrstva se dá vypnout a zapnout; mapa se přitom neposune. Vrstvy s velkým počtem bodů jsou na začátku vypnuté — jinak by mapa byla jeden souvislý flek."
+          nadpis="Mapa"
+          popis="Každou vrstvu můžete vypnout a zapnout, mapa se přitom neposune. Vrstvy s velkým počtem bodů jsou na začátku vypnuté, jinak by pod nimi nebylo nic vidět."
           mapa={mapa}
           vrstvy={vrstvy}
           zdroje={zdrojeMapy}
           poznamky={[
-            'Mapa ukazuje jen to, co je v datech. Chybějící objekt neznamená, že ve městě není — znamená, že ho zdroj neuvádí nebo u něj nemá souřadnice.',
+            'V mapě je jen to, co je v otevřených datech a má souřadnice. Když tu něco nenajdete, ve městě to přesto být může.',
             ...(zkraceneTabulky.length > 0
               ? [
-                  `U ${cislo(zkraceneTabulky.length)} ${sklonuj(zkraceneTabulky.length, 'vrstvy je', 'vrstev je', 'vrstev je')} tabulka zkrácená na prvních ${cislo(MAX_RADKU_VRSTVY)} prvků (${zkraceneTabulky.map((v) => `${v.nazev}: ${cislo(v.prvky.length)}`).join(', ')}). V mapě jsou všechny.`,
+                  `U ${cislo(zkraceneTabulky.length)} ${sklonuj(zkraceneTabulky.length, 'vrstvy je', 'vrstev je', 'vrstev je')} tabulka zkrácená na prvních ${cislo(MAX_RADKU_VRSTVY)} řádků (${zkraceneTabulky.map((v) => `${v.nazev}: ${cislo(v.prvky.length)}`).join(', ')}). V mapě je všechno.`,
                 ]
               : []),
             ...(nalehko.length > 0
               ? [
-                  `Vrstvy s tisíci body (${nalehko.map((v) => v.nazev).join(', ')}) se kreslí zjednodušeně: bez bublinky s podrobnostmi, jen s popiskem po najetí. Plná verze by ke stránce přidala megabajty a k obsahu nic.`,
+                  `Vrstvy s tisíci body (${nalehko.map((v) => v.nazev).join(', ')}) kreslíme zjednodušeně. Po najetí ukážou jen popisek, bez podrobností. Stránka by se jinak načítala zbytečně dlouho.`,
                 ]
               : []),
           ]}
@@ -383,13 +383,13 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
           <section class="karta">
             <h2 class="karta__nadpis">Zápis na seznam UNESCO</h2>
             <p class="karta__podnadpis">
-              Označení se bere výhradně z kódu ochrany, který u záznamu uvádí Národní památkový
-              ústav — ne z názvu a ne z toho, co se o městě obecně ví.
+              Co je zapsané, poznáme podle kódu ochrany, který u záznamu uvádí Národní památkový
+              ústav. Název ani to, co se o městě obecně ví, k tomu nepoužíváme.
               {vStatku.length > 0 && (
                 <>
                   {' '}Dalších {cislo(vStatku.length)}{' '}
                   {sklonuj(vStatku.length, 'památka leží', 'památky leží', 'památek leží')} uvnitř
-                  statku. To je údaj o poloze: samy na seznamu světového dědictví zapsané nejsou.
+                  statku. Říká to jen, kde stojí. Samy na seznamu světového dědictví zapsané nejsou.
                 </>
               )}
             </p>
@@ -422,13 +422,13 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
 
         {(bezPolohy.length > 0 || zbylePamatky.length > 0) && (
           <section class="karta">
-            <h2 class="karta__nadpis">Památkové záznamy mimo mapu</h2>
+            <h2 class="karta__nadpis">Památky, které v mapě nejsou</h2>
             <p class="karta__podnadpis">
               {bezPolohy.length > 0 && (
                 <>
                   {cislo(bezPolohy.length)}{' '}
                   {sklonuj(bezPolohy.length, 'záznam nemá', 'záznamy nemají', 'záznamů nemá')} v datech
-                  geometrii.{' '}
+                  souřadnice.{' '}
                 </>
               )}
               {zbylePamatky.length > 0 && (
@@ -438,7 +438,7 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
                   {' '}do žádné z vrstev výše.
                 </>
               )}
-              {' '}Ze seznamu proto nezmizely.
+              {' '}Najdete je aspoň v tomhle seznamu.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -469,23 +469,23 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
 
         <JakPocitame>
           <p>
-            Vrstvy pocházejí z otevřených dat města, Národního památkového ústavu a dalších
-            veřejných sad; zdroj a licenci uvádí každá mapa přímo u sebe. Nic se nedokresluje —
-            když objekt v datech nemá souřadnice, v mapě chybí a v tabulce zůstává.
+            Vrstvy bereme z otevřených dat města, Národního památkového ústavu a dalších
+            veřejných zdrojů. Zdroj a licenci najdete přímo u mapy. Když něco nemá souřadnice,
+            v mapě to chybí a v tabulce zůstává.
           </p>
           <ul>
             <li>
-              <strong>Zápis na seznam UNESCO se bere z kódu ochrany</strong>, který u záznamu
-              uvádí památkový úřad — ne z názvu a ne z toho, co se o městě obecně ví.
+              <strong>Zápis na seznam UNESCO určujeme podle kódu ochrany</strong>, který u záznamu
+              uvádí památkový úřad. Název ani to, co se o městě obecně ví, k tomu nepoužíváme.
             </li>
             <li>
-              <strong>Měřítko platí pro střed výřezu</strong>, ne pro jeho okraje. Souřadnice
-              zdroj vede v systému S-JTSK a do mapy se promítají do obvyklé webové projekce;
-              v měřítku města je zkreslení zanedbatelné.
+              <strong>Měřítko platí pro střed mapy</strong>, na okrajích už přesně nesedí.
+              Souřadnice jsou původně v systému S-JTSK a do mapy je převádíme do běžného webového
+              zobrazení. Na území města je zkreslení zanedbatelné.
             </li>
             <li>
-              <strong>Ke každé vrstvě patří tabulka.</strong> Barevná plocha je pro část
-              čtenářů nečitelná, seznam pod mapou proto není doplněk, ale rovnocenný obsah.
+              <strong>Ke každé vrstvě patří tabulka.</strong> Barevné plochy část lidí
+              nepřečte, v tabulce pod mapou proto najdete totéž.
             </li>
           </ul>
         </JakPocitame>

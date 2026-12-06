@@ -80,7 +80,7 @@ function grafUkazatele(u: Ukazatel): Varianta | null {
       ...u.rady.map((r) => {
         const h = hodnotaVObdobi(r, o, u.perioda);
         if (h.hodnota !== null) return formatuj(h.hodnota);
-        if (h.duverne) return 'ČSÚ údaj tají (malý počet subjektů)';
+        if (h.duverne) return 'ČSÚ údaj tají (malý počet případů)';
         return 'údaj není';
       }),
     ]),
@@ -91,17 +91,17 @@ function grafUkazatele(u: Ukazatel): Varianta | null {
   ).length;
   if (chybejicich > 0) {
     graf.poznamky.push(
-      `Za ${cislo(chybejicich)} ${sklonuj(chybejicich, 'období', 'období', 'období')} nemá zdroj údaj ani u jedné řady. Osa je přesto vede — mezera v čase je informace, nula by byla lež.`,
+      `Za ${cislo(chybejicich)} ${sklonuj(chybejicich, 'období', 'období', 'období')} nemá ČSÚ údaj ani u jedné čáry. Na ose zůstávají jako mezera.`,
     );
   }
   const tajene = u.rady.some((r) => [...r.body.values()].some((b) => b.duverne));
   if (tajene) {
     graf.poznamky.push(
-      'Některé hodnoty ČSÚ tají kvůli malému počtu subjektů. V tabulce jsou označené; v grafu jsou jako mezera, protože jde o neznámo, ne o nulu.',
+      'Některé hodnoty ČSÚ tají kvůli malému počtu případů. V tabulce jsou označené, v grafu je místo nich mezera.',
     );
   }
   if (u.perioda === 'scitani') {
-    graf.poznamky.push('Body jsou umístěné na spojité ose let, ne po sčítáních — rozestupy mezi sčítáními jsou tedy skutečné.');
+    graf.poznamky.push('Body leží na ose podle roku sčítání, takže rozestupy mezi nimi odpovídají skutečnosti.');
   }
 
   return { klic: u.klic, popisek: u.nazev, graf };
@@ -143,17 +143,17 @@ const variantaIndexu: Varianta | null =
             }),
           };
         });
-        const graf = grafSpojnice(rokyIndexu, serie, 'Srovnání vývoje — index', `index, ${zakladniRok} = 100`, (v) =>
+        const graf = grafSpojnice(rokyIndexu, serie, 'Srovnání vývoje indexem', `index, ${zakladniRok} = 100`, (v) =>
           v.toFixed(0),
         );
         graf.poznamky.push(
-          `Každá řada je přepočtená na index, kde rok ${zakladniRok} = 100. Jde o srovnání SMĚRU a rychlosti změny, ne velikosti — index 120 u obyvatel a u přenocování znamená stejný růst, ne stejný počet.`,
+          `Každou řadu jsme přepočítali tak, aby rok ${zakladniRok} měl hodnotu 100. Graf ukazuje, kterým směrem a jak rychle se čísla mění. Index 120 u obyvatel i u přenocování znamená stejný růst, počty přitom mohou být úplně jiné.`,
         );
         graf.poznamky.push(
-          'Skutečné počty tenhle graf neukazuje — jsou v grafech jednotlivých ukazatelů níže a v jejich tabulkách.',
+          'Skutečné počty najdete v grafech jednotlivých ukazatelů níže a v jejich tabulkách.',
         );
         graf.poznamky.push(
-          'Že dvě křivky jdou stejným směrem, neznamená, že spolu souvisejí. Přehled o žádné souvislosti mezi řadami nic netvrdí.',
+          'Když jdou dvě křivky stejným směrem, ještě to neznamená, že spolu souvisejí.',
         );
         return { klic: 'index', popisek: `Index (${zakladniRok} = 100)`, graf };
       })()
@@ -171,25 +171,25 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Časových řad',
         hodnota: cislo(rady.length),
-        doplnek: `v ${cislo(sady.length)} ${sklonuj(sady.length, 'datové sadě', 'datových sadách', 'datových sadách')}`,
+        doplnek: `v ${cislo(sady.length)} ${sklonuj(sady.length, 'sadě', 'sadách', 'sadách')} dat ČSÚ`,
       },
       {
-        popisek: 'Rozsah dat',
+        popisek: 'Za které roky',
         hodnota: roky.length > 0 ? `${Math.min(...roky)}–${Math.max(...roky)}` : '—',
-        doplnek: 'nejstarší a nejnovější období napříč řadami',
+        doplnek: 'nejstarší a nejnovější údaj ze všech řad',
       },
       {
-        popisek: 'Datových bodů',
+        popisek: 'Jednotlivých údajů',
         hodnota: cislo(bodu),
-        doplnek: tajenych > 0 ? `${cislo(tajenych)} z nich ČSÚ tají` : 'žádný údaj zdroj netají',
+        doplnek: tajenych > 0 ? `${cislo(tajenych)} z nich ČSÚ tají` : 'ČSÚ žádný netají',
       },
       {
-        popisek: 'Společný základ indexu',
+        popisek: 'Výchozí rok srovnání',
         hodnota: zakladniRok ?? '—',
         doplnek:
           zakladniRok === null
-            ? 'řady nemají společný rok s údajem u všech'
-            : 'rok, ve kterém mají údaj všechny srovnávané řady',
+            ? 'srovnávané řady nemají žádný společný rok'
+            : 'první rok, kdy máme údaj u všech srovnávaných řad',
       },
     ]
   : [];
@@ -201,13 +201,13 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
 <Zaklad
   titulek="Statistika města"
   aktivni="statistika"
-  nadpis="Časové řady o městě"
-  uvod="Obyvatelstvo, nezaměstnanost, cestovní ruch a bydlení z otevřených dat ČSÚ. Každý ukazatel má vlastní graf; společné srovnání ukazuje graf indexů, protože počet obyvatel a počet nocí v hotelu se přímo srovnat nedají."
+  nadpis="Město v číslech"
+  uvod="Jak se v čase měnil počet obyvatel, nezaměstnanost, cestovní ruch a bydlení. Vycházíme z otevřených dat ČSÚ."
 >
   <StavDat
     stav={zCsu.stav}
     zdroj={zCsu.zdroj}
-    co="Časové řady o městě"
+    co="Čísla o městě z ČSÚ"
     prazdno={zCsu.stav === 'ok' && rady.length === 0}
     modul="otevřená data — ČSÚ"
   />
@@ -222,8 +222,8 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
         {variantaIndexu && (
           <GrafKarta
             id="index"
-            nadpis="Srovnání vývoje jedním pohledem"
-            popis="Různě velké veličiny jde srovnat jen indexem ke společnému základu: každá řada začíná na sto a další roky ukazují, o kolik procent se od té doby posunula. Dvě různá měřítka v jednom obrázku by naznačovala souvislost, kterou data nedokládají."
+            nadpis="Co rostlo a co klesalo"
+            popis="Počet obyvatel a počet nocí v hotelu se přímo srovnat nedají. Každá řada proto začíná na stovce a další roky ukazují, o kolik procent se od té doby změnila."
             varianty={[variantaIndexu]}
           />
         )}
@@ -237,7 +237,7 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
             <section>
               <h2 id={`sada-${s.kod}`}>{s.nazev}</h2>
               <p class="graf-poznamka">
-                Periodicita: {NAZVY_PERIODY[s.perioda]}
+                Jak často: {NAZVY_PERIODY[s.perioda]}
                 {s.od && s.do && ` · období ${datumVolneKratke(s.od)} – ${datumVolneKratke(s.do)}`}
                 {s.zaznamu !== null && ` · ${cislo(s.zaznamu)} záznamů`}
                 {s.ukazatelu !== null && ` · ${cislo(s.ukazatelu)} ${sklonuj(s.ukazatelu, 'ukazatel', 'ukazatele', 'ukazatelů')}`}
@@ -247,7 +247,7 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
                 <GrafKarta
                   id={`ukazatel-${v.klic}`}
                   nadpis={v.popisek}
-                  popis="Čáry v jednom grafu jsou členění téhož ukazatele, svislá osa proto platí pro všechny. Přerušená čára znamená období bez údaje — není to pokles na nulu."
+                  popis="Všechny čáry v grafu ukazují totéž číslo rozdělené na části, svislá osa proto platí pro všechny. Kde je čára přerušená, údaj za to období chybí."
                   varianty={[v]}
                 />
               ))}
@@ -260,8 +260,8 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
             <h2>Ostatní řady</h2>
             <p class="graf-poznamka">
               {cislo(bezSady.length)}{' '}
-              {sklonuj(bezSady.length, 'řada nepatří', 'řady nepatří', 'řad nepatří')} k žádné sadě
-              popsané v přehledu zdroje.
+              {sklonuj(bezSady.length, 'řada nepatří', 'řady nepatří', 'řad nepatří')} k žádné
+              z popsaných sad dat.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -270,7 +270,7 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
                     <th scope="col">Ukazatel</th>
                     <th scope="col">Členění</th>
                     <th scope="col">Období</th>
-                    <th scope="col" class="cislo">Bodů</th>
+                    <th scope="col" class="cislo">Údajů</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -289,29 +289,27 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
         )}
 
         <p class="graf-poznamka">
-          Čísla pocházejí ze zdroje beze změny — přehled je nepřepočítává, nevyhlazuje ani
-          nedopočítává chybějící období.
+          Čísla ukazujeme tak, jak je ČSÚ zveřejnil. Chybějící období nedopočítáváme.
         </p>
 
         <JakPocitame>
           <p>
-            Řady vede Český statistický úřad. Přehled je jen zobrazuje: nic se nedopočítává,
-            neprůměruje ani neprodlužuje za poslední známý údaj.
+            Čísla vede Český statistický úřad a my je ukazujeme beze změny. Každý ukazatel má
+            vlastní graf, který končí posledním známým údajem.
           </p>
           <ul>
             <li>
-              <strong>Chybějící hodnota není nula.</strong> Zdroj rozlišuje „údaj nemáme" a
-              „údaj se kvůli malému počtu subjektů nezveřejňuje". Obojí je v grafu mezera, ne
-              pokles na nulu.
+              <strong>Chybějící hodnota není nula.</strong> Někdy údaj není vůbec, jindy ho ČSÚ
+              kvůli malému počtu případů nezveřejňuje. V grafu je v obou případech mezera.
             </li>
             <li>
               <strong>V jednom grafu je vždy jedna veličina.</strong> Počet obyvatel a počet
-              přenocování mají jiné jednotky i řády; kdyby stály v jednom obrázku vedle sebe,
-              vypadaly by jako spojité nádoby.
+              přenocování mají jiné jednotky i řády. Vedle sebe v jednom grafu by vypadaly,
+              že spolu souvisejí.
             </li>
             <li>
-              <strong>Srovnání dělá index.</strong> Každá řada se vztáhne ke společnému
-              základnímu roku (sto procent) a dál se sleduje jen její změna.
+              <strong>Srovnáváme indexem.</strong> U každé řady vezmeme společný výchozí rok
+              jako sto procent a sledujeme, jak se od něj změnila.
             </li>
           </ul>
         </JakPocitame>

@@ -122,7 +122,7 @@ function vrstvaUcasti(x: NonNullable<typeof proMapu>): VrstvaMapy {
   return {
     klic: 'ucast',
     nazev: 'Účast v okrscích',
-    popis: `Účast a počty voličů po okrscích — ${popisCyklu(c, v)}.`,
+    popis: `Účast a počty voličů po okrscích, ${popisCyklu(c, v)}.`,
     druh: 'plocha',
     prvky,
     zapnuta: true,
@@ -144,7 +144,7 @@ function vrstvaUcasti(x: NonNullable<typeof proMapu>): VrstvaMapy {
         pocet(o.obalky),
         pocet(o.odevzdane),
         pct(o.ucast) + (o.ucastDopocitana ? ' (dopočet z obálek)' : ''),
-        g.podleCisla.has(o.cislo) ? `podle vrstvy platné k roku ${geo.vrstva.platiK}` : 'v datech není',
+        g.podleCisla.has(o.cislo) ? `podle hranic platných k roku ${geo.vrstva.platiK}` : 'v datech není',
       ]),
     },
   };
@@ -182,7 +182,7 @@ function vrstvaViteze(x: NonNullable<typeof proMapu>): VrstvaMapy {
   return {
     klic: 'vitez',
     nazev: 'Kdo měl v okrsku nejvíc hlasů',
-    popis: `Kandidátka s nejvyšším počtem hlasů v okrsku — ${popisCyklu(c, v)}.`,
+    popis: `Která kandidátka dostala v okrsku nejvíc hlasů, ${popisCyklu(c, v)}.`,
     druh: 'plocha',
     prvky,
     zapnuta: true,
@@ -231,11 +231,11 @@ function doprovodVolicu(v: Volba) {
     'Zapsaní voliči po okrscích',
   );
   graf.poznamky.push(
-    'Plocha okrsku na mapě neodpovídá počtu voličů. Rozlehlý okrsek na okraji města může mít méně voličů než jeden panelový blok — proto tenhle graf patří k mapě, ne za ni.',
+    'Velikost okrsku na mapě neříká nic o počtu voličů. Rozlehlý okrsek na okraji města jich může mít míň než jeden panelový blok.',
   );
   if (sPocty.length < v.okrsky.length) {
     graf.poznamky.push(
-      `U ${cislo(v.okrsky.length - sPocty.length)} okrsků není počet zapsaných voličů v datech; v grafu chybí, v tabulce jsou.`,
+      `U ${cislo(v.okrsky.length - sPocty.length)} okrsků počet zapsaných voličů neznáme. V grafu chybí, v tabulce jsou.`,
     );
   }
   return graf;
@@ -256,7 +256,7 @@ function doprovodHlasuViteze(v: Volba) {
     'Hlasy nejsilnější kandidátky po okrscích',
   );
   graf.poznamky.push(
-    'Stejná barva na mapě může znamenat čtyřicet hlasů i čtyři sta. Absolutní počty jsou tady — bez nich mapa tvrdí víc, než v datech stojí.',
+    'Stejná barva na mapě může znamenat čtyřicet hlasů i čtyři sta. Kolik jich bylo, ukazuje tenhle graf.',
   );
   return graf;
 }
@@ -280,7 +280,7 @@ const variantyUcasti: Varianta[] = NAZVY_TYPU.map(({ klic, kratky, nazev }): Var
       hodnota: v.celkem.ucast === null ? null : v.celkem.ucast * 100,
       poznamka: `zapsaných voličů ${pocet(v.celkem.volicu)}, vydaných obálek ${pocet(v.celkem.obalky)}`,
     })),
-    `Volební účast — ${nazev}`,
+    `Volební účast, ${nazev}`,
     'účast',
     (x) => `${x.toFixed(1).replace('.', ',')} %`,
   );
@@ -299,10 +299,10 @@ const variantyUcasti: Varianta[] = NAZVY_TYPU.map(({ klic, kratky, nazev }): Var
     ]),
   };
   graf.poznamky.push(
-    'Osa má jeden sloupec na jedny volby, ne na každý rok. Rok bez voleb by jako nulový sloupec tvrdil nulovou účast — a to je něco jiného než „nevolilo se". Skutečné rozestupy mezi volbami ukazuje časová osa níže.',
+    'Každý sloupec jsou jedny volby. Roky, kdy se nevolilo, v grafu nejsou. Jak daleko od sebe volby byly, ukazuje časová osa níže.',
   );
   if (klic === 'prezidentske' || klic === 'senatni') {
-    graf.poznamky.push('U dvoukolových voleb je zobrazené první kolo.');
+    graf.poznamky.push('U dvoukolových voleb ukazujeme první kolo.');
   }
   return { klic, popisek: kratky, graf };
 }).filter((v): v is Varianta => v !== null);
@@ -334,14 +334,14 @@ const variantyStran: Varianta[] = NAZVY_TYPU.map(({ klic, kratky, nazev }): Vari
     }),
   }));
 
-  const graf = grafSpojnice(roky, serie, `Podpora stran — ${nazev}`, '% platných hlasů', (x) =>
+  const graf = grafSpojnice(roky, serie, `Podpora stran, ${nazev}`, '% platných hlasů', (x) =>
     `${x.toFixed(1).replace('.', ',')} %`,
   );
   graf.poznamky.push(
-    'Přerušená čára znamená, že kandidátka v těch volbách nekandidovala nebo ji zdroj neuvádí — není to nula procent.',
+    'Kde je čára přerušená, kandidátka v těch volbách nekandidovala nebo ji v datech nemáme. Nula procent to neznamená.',
   );
   graf.poznamky.push(
-    'Zobrazeno šest kandidátek s nejvíce hlasy za celé období. Body jsou rozmístěné po volbách, ne po letech. Názvy kandidátek se mezi volbami mění, i když za nimi stojí stejné strany — přehled je nespojuje.',
+    'Ukazujeme šest kandidátek, které za celé období dostaly nejvíc hlasů. Každý bod jsou jedny volby. Názvy kandidátek se mezi volbami mění, i když za nimi stojí stejné strany. Takové kandidátky nespojujeme.',
   );
   return { klic, popisek: kratky, graf };
 }).filter((v): v is Varianta => v !== null);
@@ -364,7 +364,7 @@ const variantyOkrsku: Varianta[] = konane
             { l: 'Vydaných obálek', v: pocet(o.obalky) },
           ],
         })) as BodVodorovny[],
-      `Účast po okrscích — ${popisCyklu(c, v)}`,
+      `Účast po okrscích, ${popisCyklu(c, v)}`,
       (x) => `${x.toFixed(1).replace('.', ',')} %`,
     );
     graf.tabulka = {
@@ -376,7 +376,7 @@ const variantyOkrsku: Varianta[] = konane
       ],
       radky: v.okrsky.map((o) => [o.cislo, pct(o.ucast), pocet(o.volicu), pocet(o.obalky)]),
     };
-    graf.poznamky.push('Procenta bez počtu voličů klamou — po najetí na sloupec i v tabulce jsou proto absolutní počty.');
+    graf.poznamky.push('Počty voličů najdete po najetí na sloupec a v tabulce. Samotná procenta by u malých okrsků mátla.');
     return { klic: v.id, popisek: `${c.rok} ${NAZVY_TYPU.find((t) => t.klic === c.typ)?.kratky ?? ''}`.trim(), graf };
   });
 
@@ -425,7 +425,7 @@ const posledniVolba = posledniKomunalni ? hlavniVolba(posledniKomunalni) : null;
 const dlazdice: Polozka[] = maData
   ? [
       {
-        popisek: 'Volebních cyklů v datech',
+        popisek: 'Voleb v přehledu',
         hodnota: cislo(cykly.length),
         doplnek: `${cislo(konane.length)} se ve městě konalo${nekonane.length > 0 ? `, ${cislo(nekonane.length)} ne` : ''}`,
       },
@@ -445,8 +445,8 @@ const dlazdice: Polozka[] = maData
         popisek: 'Volebních okrsků',
         hodnota: posledniVolba ? cislo(posledniVolba.okrsky.length) : '—',
         doplnek: proMapu
-          ? `geometrie spárována u ${cislo(proMapu.g.podleCisla.size)}`
-          : 'geometrii okrsků se nepodařilo spárovat',
+          ? `hranice máme u ${cislo(proMapu.g.podleCisla.size)}`
+          : 'hranice okrsků se nám nepodařilo přiřadit',
       },
     ]
   : [];
@@ -456,16 +456,16 @@ const rozsahLet = roky.length > 0 ? `${Math.min(...roky)}–${Math.max(...roky)}
 
 /* Popisy map jsou tady, ne v atributu — obsahují uvozovky. */
 const popisMapyUcasti =
-  'Sytost plochy roste s volební účastí. Okrsek, u kterého účast v datech není, má jinou výplň i přerušovaný obrys — „nezjištěno" znamená něco jiného než „málo".';
+  'Čím sytější barva, tím vyšší účast. Okrsek, u kterého účast neznáme, má jinou výplň a přerušovaný obrys.';
 const popisMapyViteze =
-  'Barva patří kandidátce, ne pořadí ve výsledku — stejná kandidátka má stejnou barvu ve všech pohledech. „Nejvíc hlasů" není totéž co většina: při deseti kandidátkách stačí k prvnímu místu i pětina hlasů.';
+  'Každá kandidátka má svou barvu, stejnou ve všech grafech. Nejvíc hlasů ještě neznamená většinu. Při deseti kandidátkách stačí na první místo i pětina hlasů.';
 ---
 
 <Zaklad
   titulek="Volby"
   aktivni="volby"
   nadpis="Jak se ve městě volilo"
-  uvod="Výsledky po volebních okrscích, účast a proměna voličské podpory v čase. Čísla jsou z otevřených dat ČSÚ tak, jak je zdroj uvádí."
+  uvod="Jak volily jednotlivé okrsky, kolik lidí přišlo a jak se měnila podpora stran. Vycházíme z otevřených dat ČSÚ."
 >
   <StavDat
     stav={zVoleb.stav}
@@ -482,24 +482,23 @@ const popisMapyViteze =
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
-          V datech je {cislo(cykly.length)}{' '}
-          {sklonuj(cykly.length, 'volební cyklus', 'volební cykly', 'volebních cyklů')}
-          {rozsahLet && ` za období ${rozsahLet}`}.
+          Máme tu {cislo(cykly.length)}{' '}
+          {sklonuj(cykly.length, 'volby', 'volby', 'voleb')}
+          {rozsahLet && ` z let ${rozsahLet}`}.
           {nekonane.length > 0 && (
             <>
-              {' '}U {cislo(nekonane.length)} z nich se ve městě nevolilo (senátní volby v letech, kdy nebyl
-              zdejší obvod na řadě) — v datech mají stav „neúčastnila se" a v grafech nejsou.
+              {' '}V {cislo(nekonane.length)} případech se ve městě nevolilo. Šlo o senátní volby
+              v letech, kdy zdejší obvod nebyl na řadě. V grafech proto nejsou.
             </>
           )}
         </p>
 
         {proMapu && vrstvaU && mapaU && (
           <>
-            <h2>Mapa okrsků — {popisCyklu(proMapu.c, proMapu.v)}</h2>
+            <h2>Mapa okrsků ({popisCyklu(proMapu.c, proMapu.v)})</h2>
             <p class="uvod">
-              Mapa barví plochu, ale volí lidé. Vedle každé mapy proto stojí graf s počty voličů:
-              rozlehlý okrsek s hrstkou voličů zabere na mapě víc místa než hustě obydlený
-              panelák.
+              Velký okrsek na mapě nemusí mít hodně voličů. Vedle každé mapy proto najdete graf,
+              kolik lidí v okrsku volí.
             </p>
 
             <MapaKarta
@@ -511,7 +510,7 @@ const popisMapyViteze =
               barviPlochu
               doprovod={{
                 nadpis: 'Kolik voličů okrsek má',
-                popis: 'Zapsaní voliči po okrscích — absolutní počty, ne procenta.',
+                popis: 'Počet zapsaných voličů v každém okrsku.',
                 graf: doprovodVolicu(proMapu.v),
               }}
               zdroje={[
@@ -527,14 +526,14 @@ const popisMapyViteze =
               ]}
               poznamky={[
                 proMapu.geo.sedi
-                  ? `Použitá vrstva hranic platí k roku ${proMapu.geo.vrstva.platiK}, tedy k roku těchto voleb.`
-                  : `POZOR: zdroj nemá hranice okrsků k roku ${proMapu.c.rok}. Použitá vrstva platí k roku ${proMapu.geo.vrstva.platiK} a území okrsků mohlo být v době voleb jiné.`,
+                  ? `Hranice okrsků platí k roku ${proMapu.geo.vrstva.platiK}, tedy k roku těchto voleb.`
+                  : `Hranice okrsků k roku ${proMapu.c.rok} nemáme. Použili jsme hranice platné k roku ${proMapu.geo.vrstva.platiK}, v době voleb mohly okrsky vypadat jinak.`,
                 ...(proMapu.geo.vrstva.poznamka ? [proMapu.geo.vrstva.poznamka] : []),
                 ...(proMapu.g.nesparovano.length > 0
                   ? [
-                      `Pro okrsky ${proMapu.g.nesparovano.join(', ')} se geometrie nenašla — v mapě chybí, v tabulce a v grafech jsou.`,
+                      `Okrsky ${proMapu.g.nesparovano.join(', ')} v mapě chybí, protože k nim nemáme hranice. V tabulce a v grafech jsou.`,
                     ]
-                  : ['Geometrii se podařilo spárovat u všech okrsků v datech.']),
+                  : ['Hranice máme u všech okrsků.']),
               ]}
             />
 
@@ -548,7 +547,7 @@ const popisMapyViteze =
                 barviPlochu
                 doprovod={{
                   nadpis: 'Kolik hlasů to bylo',
-                  popis: 'Hlasy nejsilnější kandidátky v každém okrsku — absolutní počty.',
+                  popis: 'Kolik hlasů dostala nejsilnější kandidátka v každém okrsku.',
                   graf: doprovodHlasuViteze(proMapu.v),
                 }}
                 zdroje={[
@@ -562,7 +561,7 @@ const popisMapyViteze =
                   },
                 ]}
                 poznamky={[
-                  'V komunálních volbách se v okrscích počítají hlasy pro jednotlivé kandidáty, ne pro voliče. Každý volič má tolik hlasů, kolik se volí zastupitelů — proto je „platných hlasů" mnohonásobně víc než voličů a s účastí se ta čísla srovnávat nedají.',
+                  'V komunálních volbách má každý volič tolik hlasů, kolik se volí zastupitelů. Platných hlasů je proto mnohonásobně víc než voličů a s účastí se srovnávat nedají.',
                 ]}
               />
             )}
@@ -573,8 +572,8 @@ const popisMapyViteze =
           <div class="stav-dat stav-dat--chybi">
             <strong class="stav-dat__nadpis">Mapa okrsků zatím není</strong>
             <span>
-              Výsledky po okrscích máme, ale hranice okrsků se nepodařilo najít nebo přiřadit
-              k číslům okrsků. Grafy a tabulky níže fungují i bez mapy.
+              Výsledky po okrscích máme, ale hranice okrsků se nám nepodařilo najít nebo přiřadit
+              k jejich číslům. Grafy a tabulky najdete níže.
             </span>
           </div>
         )}
@@ -582,8 +581,8 @@ const popisMapyViteze =
         {variantyUcasti.length > 0 && (
           <GrafKarta
             id="ucast-cas"
-            nadpis="Účast v čase"
-            popis="Kolik lidí přišlo volit. Přepínač odděluje typy voleb — účast v komunálních a sněmovních volbách se nesrovnává, jsou to jiné volby s jinou logikou."
+            nadpis="Kolik lidí přišlo volit"
+            popis="Každý typ voleb má vlastní graf, přepnete je nahoře. Účast v komunálních a sněmovních volbách se mezi sebou srovnávat nedá."
             varianty={variantyUcasti}
           />
         )}
@@ -591,8 +590,8 @@ const popisMapyViteze =
         {variantyStran.length > 0 && (
           <GrafKarta
             id="strany-cas"
-            nadpis="Jak se měnila voličská podpora"
-            popis="Podíl na platných hlasech po jednotlivých volbách. Podíl, ne počet — počet hlasů kolísá s účastí a sám o sobě o podpoře neříká tolik. Absolutní počty jsou v tabulkách u jednotlivých voleb."
+            nadpis="Jak se měnila podpora stran"
+            popis="Kolik procent platných hlasů kandidátky dostaly v jednotlivých volbách. Počty hlasů kolísají s účastí, najdete je v tabulkách u jednotlivých voleb."
             varianty={variantyStran}
           />
         )}
@@ -606,8 +605,8 @@ const popisMapyViteze =
               `výsledky voleb ČSÚ${zPrehledu.data.zdroj ? ` (${zPrehledu.data.zdroj})` : ''}`,
               ...(zOsy.data.udalosti.length > 0 ? ['jednotná časová osa města'] : []),
             ]}
-            popis="Volby tak, jak po sobě šly. Na rozdíl od sloupcových grafů výše je tahle osa lineární v čase — je z ní vidět, že mezi volbami leží roky, ve kterých se nevolilo."
-            neuplnost="Osa obsahuje jen volby, které jsou v otevřených datech ČSÚ."
+            popis="Volby tak, jak šly po sobě. Na ose je vidět, kolik let mezi nimi uplynulo."
+            neuplnost="Na ose jsou jen volby, které má ČSÚ v otevřených datech."
           />
         )}
 
@@ -615,7 +614,7 @@ const popisMapyViteze =
           <GrafKarta
             id="ucast-okrsky"
             nadpis="Účast po okrscích"
-            popis="Rozdíly mezi okrsky uvnitř jednoho města. U každého okrsku je i počet zapsaných voličů — bez něj by procenta klamala."
+            popis="Jak se účast liší mezi okrsky. U každého okrsku uvádíme i počet zapsaných voličů."
             varianty={variantyOkrsku}
           />
         )}
@@ -648,7 +647,7 @@ const popisMapyViteze =
             <section class="karta" id={`volba-${v.id}`}>
               <h3 class="karta__nadpis">{popisCyklu(c, v)}</h3>
               <p class="karta__podnadpis">
-                {v.datum ? `Konání: ${datumVolne(v.datum)}. ` : 'Datum konání zdroj u těchto voleb neuvádí. '}
+                {v.datum ? `Volilo se ${datumVolne(v.datum)}. ` : 'Kdy přesně se volilo, nevíme. '}
                 Zapsaných voličů {pocet(v.celkem.volicu)}, vydaných obálek {pocet(v.celkem.obalky)},
                 účast {pct(v.celkem.ucast)}. Okrsků: {cislo(v.okrsky.length)}.
                 {v.mandatu !== null && ` Rozdělovalo se ${cislo(v.mandatu)} mandátů.`}
@@ -696,7 +695,7 @@ const popisMapyViteze =
                           <th scope="col">Kandidátka</th>
                           <th scope="col" class="cislo">Hlasů</th>
                           <th scope="col" class="cislo">Podíl</th>
-                          <th scope="col">Povolání podle kandidátky</th>
+                          <th scope="col">Povolání podle kandidátní listiny</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -716,14 +715,14 @@ const popisMapyViteze =
                     </table>
                   </div>
                   <p class="graf-poznamka">
-                    Povolání je údaj z kandidátní listiny v době voleb, ne dnešní stav. Odkaz na
-                    profil vede jen tam, kde zvoleného zastupitele máme v přehledu lidí.
+                    Povolání uvádíme tak, jak stálo na kandidátní listině v době voleb. Na profil
+                    odkazujeme jen u zastupitelů, které máme v přehledu lidí.
                   </p>
                 </>
               )}
 
               {v.strany.length === 0 && (
-                <p>U těchhle voleb má zdroj jen souhrnná čísla — rozpis podle kandidátek v datech není.</p>
+                <p>U těchto voleb máme jen souhrnná čísla, výsledky jednotlivých kandidátek chybí.</p>
               )}
             </section>
           )),
@@ -733,8 +732,7 @@ const popisMapyViteze =
           <section class="karta">
             <h2 class="karta__nadpis">Volby, které se ve městě nekonaly</h2>
             <p class="karta__podnadpis">
-              Zdroj je vede se stavem „neúčastnila se". Není to chybějící údaj — je to informace,
-              že se ve městě v ten rok nevolilo.
+              V datech mají stav „neúčastnila se“. Znamená to, že se ve městě v ten rok nevolilo.
             </p>
             <ul>
               {nekonane.map((c) => (
@@ -747,9 +745,9 @@ const popisMapyViteze =
         )}
 
         <p class="graf-poznamka">
-          Volební okrsky se v čase mění hranicemi i čísly. Srovnání okrsku napříč volebními roky
-          proto není srovnání téhož území. Tenhle přehled okrsky mezi roky nepřepočítává a ani se
-          o to nepokouší — čísla i mapa vždy platí pro uvedené volby.
+          Hranice i čísla okrsků se mezi volbami mění. Stejné číslo okrsku v různých letech proto
+          nemusí znamenat stejné území. Okrsky mezi roky nepřepočítáváme, čísla i mapa platí vždy
+          jen pro uvedené volby.
         </p>
         {zPrehledu.data.licence && (
           <p class="graf-poznamka">
@@ -760,31 +758,31 @@ const popisMapyViteze =
 
         <JakPocitame>
           <p>
-            Výsledky, počty voličů i hranice okrsků pocházejí z otevřených dat ČSÚ. Přehled je
-            nepřepočítává; když zdroj údaj nemá, je na jeho místě napsané „v datech není“.
+            Výsledky, počty voličů i hranice okrsků bereme z otevřených dat ČSÚ a
+            nepřepočítáváme je. Když tam údaj chybí, píšeme „v datech není“.
           </p>
           <ul>
             <li>
-              <strong>U komunálních voleb se hlasy nesrovnávají s účastí.</strong> Volič má
+              <strong>U komunálních voleb nesrovnáváme hlasy s účastí.</strong> Volič má
               tolik hlasů, kolik se volí zastupitelů, takže platných hlasů je mnohonásobně víc
-              než voličů. Postavit ta dvě čísla vedle sebe by dalo nesmysl.
+              než voličů.
             </li>
             <li>
-              <strong>Mapa nikdy nestojí sama.</strong> Vedle barvené plochy patří počty voličů,
-              jinak by rozlehlý okrsek vypadal důležitěji, než podle výsledků je.
+              <strong>U každé mapy je graf s počty voličů.</strong> Rozlehlý okrsek s pár voliči
+              by jinak na mapě vypadal důležitěji, než podle výsledků je.
             </li>
             <li>
-              <strong>Hranice okrsků se mění.</strong> Používá se vrstva platná k roku voleb;
-              když ji zdroj pro daný rok nemá, je to u mapy napsané. Shodné číslo okrsku
-              neznamená shodné území.
+              <strong>Hranice okrsků se mění.</strong> Používáme hranice platné k roku voleb.
+              Když je pro ten rok nemáme, píšeme to u mapy. Stejné číslo okrsku neznamená
+              stejné území.
             </li>
             <li>
-              <strong>Graf účasti má sloupec na jedny volby, ne na každý rok.</strong> Rok bez
-              voleb není nulová účast — kdy se volilo a kdy ne, ukazuje časová osa.
+              <strong>V grafu účasti jsou jedny volby jeden sloupec.</strong> Roky bez voleb
+              v něm nejsou. Kdy se volilo, ukazuje časová osa.
             </li>
             <li>
-              <strong>U dvoukolových voleb se zobrazuje první kolo</strong>, pokud není u grafu
-              uvedeno jinak.
+              <strong>U dvoukolových voleb ukazujeme první kolo</strong>, pokud u grafu
+              nepíšeme jinak.
             </li>
           </ul>
         </JakPocitame>
