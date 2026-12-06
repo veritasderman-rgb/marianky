@@ -54,7 +54,7 @@ const dlazdice: Polozka[] = maData
         hodnota: cislo(retezy.length),
         doplnek:
           pocet(null) > 0
-            ? `u ${cislo(pocet(null))} zdroj jistotu neuvádí`
+            ? `u ${cislo(pocet(null))} jistotu neznáme`
             : 'usnesení spojené se smlouvou',
       },
       {
@@ -77,7 +77,7 @@ const dlazdice: Polozka[] = maData
 
 function popisUsneseni(r: Retez): string {
   const u = r.usneseni;
-  if (!u) return 'usnesení v datech není';
+  if (!u) return 'usnesení v datech nemáme';
   const casti = [
     u.organ ? nazevOrganu(u.organ) : null,
     u.cislo_usneseni ? `usnesení ${u.cislo_usneseni}` : u.cj ? `č. j. ${u.cj}` : null,
@@ -103,7 +103,7 @@ const schemaRetez = nactiDiagram('retez').data;
   titulek="Řetěz"
   aktivni="retez"
   nadpis="Od usnesení ke smlouvě a k penězům"
-  uvod="Pokus spojit tři věci, které město zveřejňuje odděleně: usnesení, uzavřenou smlouvu a peníze, které protistraně od města tečou. Společný identifikátor neexistuje, spojení se skládá z nepřímých indicií — u každé položky je proto vždy vidět, jak jisté párování je."
+  uvod="Zkoušíme spojit usnesení, smlouvu a peníze, které město firmě platí. Společné číslo neexistuje, a tak u každého spojení píšeme, jak jisté je."
 >
   <StavDat
     stav={zRetezu.stav}
@@ -135,9 +135,10 @@ const schemaRetez = nactiDiagram('retez').data;
             })}
           </ul>
           <p class="graf-poznamka">
-            Tenhle přehled není úřední doklad o tom, že smlouva vznikla z daného usnesení. Je to
-            odhad vazby, a proto se u něj vždy uvádí, na čem stojí. Částky se tu nesčítají do
-            jednoho čísla: součet přes položky s nízkou jistotou by tvrdil víc, než v datech je.
+            Není to úřední doklad, že smlouva vznikla z daného usnesení. Usnesení, smlouvy
+            a platby město zveřejňuje odděleně, a tak spojení skládáme z nepřímých indicií.
+            Je to náš odhad, a proto u každého píšeme, na čem stojí. Částky nesčítáme do
+            jednoho čísla. Součet přes spojení s nízkou jistotou by tvrdil víc, než v datech je.
           </p>
         </section>
 
@@ -157,7 +158,7 @@ const schemaRetez = nactiDiagram('retez').data;
                     <div class="polozka__hlava">
                       <span class={`stav-znacka stav-znacka--${p.uroven}`}>
                         <span class="stav-znacka__tecka" aria-hidden="true" />
-                        <span>jistota párování: {p.nazev}</span>
+                        <span>jistota spojení: {p.nazev}</span>
                       </span>
                       {r.usneseni?.datum && <span>{datumKratke(r.usneseni.datum)}</span>}
                       {popisOdstupu(r) && <span>{popisOdstupu(r)}</span>}
@@ -167,11 +168,11 @@ const schemaRetez = nactiDiagram('retez').data;
                       {r.usneseni?.nazev ?? r.smlouva?.predmet ?? 'Bez názvu'}
                     </h3>
 
-                    {r.duvod && <p class="graf-poznamka">Podle čeho se spojilo: {r.duvod}</p>}
+                    {r.duvod && <p class="graf-poznamka">Podle čeho jsme to spojili: {r.duvod}</p>}
                     {s.jistota === 'nizka' && (
                       <p class="graf-poznamka">
                         Tohle spojení je nepotvrzená domněnka. Že usnesení a smlouva spolu opravdu
-                        souvisejí, z dat doložené není.
+                        souvisejí, doložené nemáme.
                       </p>
                     )}
 
@@ -218,7 +219,7 @@ const schemaRetez = nactiDiagram('retez').data;
                       </li>
 
                       <li class="retez-krok">
-                        <span class="retez-krok__popisek">3 · Peníze protistraně</span>
+                        <span class="retez-krok__popisek">3 · Peníze firmě</span>
                         <span class="retez-krok__hlavni">
                           {r.protistrana_celkem_czk === null
                             ? 'v datech není'
@@ -226,12 +227,12 @@ const schemaRetez = nactiDiagram('retez').data;
                         </span>
                         <span class="retez-krok__doplnek">
                           {r.protistrana_smluv === null
-                            ? 'počet smluv zdroj neuvádí'
+                            ? 'počet smluv neznáme'
                             : `celkem ${cislo(r.protistrana_smluv)} ${sklonuj(r.protistrana_smluv, 'smlouva', 'smlouvy', 'smluv')} s městem`}
                         </span>
                         <span class="retez-krok__doplnek">
-                          Jde o objem za celou protistranu, ne o platby k této smlouvě.
-                          {r.interni === true && ' Protistrana je organizace města.'}
+                          Částka platí pro firmu celkem, k této jedné smlouvě se nevztahuje.
+                          {r.interni === true && ' Jde o organizaci města.'}
                         </span>
                       </li>
                     </ol>
@@ -242,7 +243,7 @@ const schemaRetez = nactiDiagram('retez').data;
               {s.polozky.length > karty.length && (
                 <details class="tabulkovy-pohled">
                   <summary>
-                    Zbývajících {cislo(s.polozky.length - karty.length)} jako tabulka
+                    Zbývajících {cislo(s.polozky.length - karty.length)} v tabulce
                   </summary>
                   <div class="tabulka-obal">
                     <table>
@@ -251,7 +252,7 @@ const schemaRetez = nactiDiagram('retez').data;
                           <th scope="col">Datum usnesení</th>
                           <th scope="col">Usnesení</th>
                           <th scope="col">Smlouva</th>
-                          <th scope="col">Protistrana</th>
+                          <th scope="col">Firma</th>
                           <th scope="col" class="cislo">Částka smlouvy</th>
                         </tr>
                       </thead>
@@ -306,8 +307,8 @@ const schemaRetez = nactiDiagram('retez').data;
         <p class="uvod">
           {/* Zdrojová metodika u „varování" popisuje jen umístění v souboru, ne věc samu —
               proto se tady drží vlastní vysvětlení. */}
-          {popisJistoty('varovani').vysvetleni} Důvodů může být víc — od chyby v datech přes
-          dodatek k dřívější smlouvě až po dodatečné schválení. Přehled žádný z nich netvrdí.
+          {popisJistoty('varovani').vysvetleni} Důvodů může být víc: chyba v datech, dodatek
+          k dřívější smlouvě nebo dodatečné schválení. Který z nich platí, nevíme.
         </p>
         <div class="tabulka-obal">
           <table>
@@ -316,7 +317,7 @@ const schemaRetez = nactiDiagram('retez').data;
                 <th scope="col">Datum usnesení</th>
                 <th scope="col">Usnesení</th>
                 <th scope="col">Smlouva</th>
-                <th scope="col">Protistrana</th>
+                <th scope="col">Firma</th>
                 <th scope="col" class="cislo">Částka</th>
                 <th scope="col">Odstup</th>
               </tr>
@@ -365,9 +366,9 @@ const schemaRetez = nactiDiagram('retez').data;
     <h2>Velké smlouvy bez nalezeného usnesení</h2>
     <p class="uvod">
       Smlouvy nad {zNespojenych.data.prah_czk === null ? 'stanovenou hranicí' : kcZkraceno(zNespojenych.data.prah_czk, true)},
-      ke kterým se odpovídající usnesení nenašlo. Nenalezené usnesení neznamená, že neexistuje —
-      může být jinak pojmenované, může jít o pravomoc, kde se o smlouvě nehlasuje, nebo se párování
-      nepovedlo. Seznam je podnět k dohledání, ne zjištění.
+      ke kterým jsme odpovídající usnesení nenašli. Neznamená to, že usnesení neexistuje.
+      Může být jinak pojmenované, může jít o pravomoc, kde se o smlouvě nehlasuje, nebo se nám
+      spojení nepovedlo. Berte seznam jako podnět k dohledání.
     </p>
 
     <StavDat
@@ -386,10 +387,10 @@ const schemaRetez = nactiDiagram('retez').data;
               <tr>
                 <th scope="col">Datum</th>
                 <th scope="col">Předmět</th>
-                <th scope="col">Protistrana</th>
+                <th scope="col">Firma</th>
                 <th scope="col">Za město</th>
                 <th scope="col" class="cislo">Částka</th>
-                <th scope="col">Poznámka zdroje</th>
+                <th scope="col">Poznámka</th>
               </tr>
             </thead>
             <tbody>
@@ -427,8 +428,8 @@ const schemaRetez = nactiDiagram('retez').data;
       <section>
         <h2>Schválené částky bez nalezené smlouvy ({cislo(nespojenaUsneseni.length)})</h2>
         <p class="uvod">
-          Opačný směr: body usnesení s velkou částkou, ke kterým se v registru smluv nic nenašlo.
-          Velká část z nich žádnou smlouvu mít nemůže — rozpočtová opatření, zapojení fondů,
+          Opačný směr: body usnesení s velkou částkou, ke kterým jsme v registru smluv nic nenašli.
+          Velká část z nich žádnou smlouvu mít nemůže. Rozpočtová opatření, zapojení fondů,
           ručení za úvěr nebo záměr prodeje smlouvou nekončí. Registr smluv navíc běží až
           od 1. 7. 2016.
         </p>
@@ -461,7 +462,7 @@ const schemaRetez = nactiDiagram('retez').data;
                         <span>{u.castka_czk === null ? '—' : kc(u.castka_czk)}</span>
                         <br />
                         <span class="stav-dat__zdroj">
-                          {u.poznamka_k_castce ?? 'zdroj u částky varuje, že může být špatně načtená'}
+                          {u.poznamka_k_castce ?? 'částka může být špatně načtená'}
                         </span>
                       </>
                     ) : u.castka_czk === null ? (
@@ -481,10 +482,9 @@ const schemaRetez = nactiDiagram('retez').data;
 
   {
     zRetezu.data.metodika.length > 0 && (
-      <JakPocitame nadpis="Jak to počítáme — podle čeho se usnesení a smlouvy párují">
+      <JakPocitame nadpis="Jak to počítáme">
         <p>
-          Popis metody je převzatý ze zdroje spojení — na webu tak stojí přesně to, podle čeho
-          se dvojice usnesení a smlouvy skládaly.
+          Popis metody přebíráme přímo z dat, podle kterých jsme usnesení a smlouvy spojovali.
         </p>
         <dl class="metodika">
           {zRetezu.data.metodika.map((m) => (
@@ -503,7 +503,7 @@ const schemaRetez = nactiDiagram('retez').data;
       <section>
         <h2>Kde se řetěz trhá</h2>
         <p class="uvod">
-          Schéma se kreslí ze stejných dat jako tahle stránka.
+          Schéma vychází ze stejných dat jako přehled výše.
           <a href="/diagramy">Všechna schémata</a>.
         </p>
         <DiagramKarta diagram={schemaRetez} uroven="h3" sbalene />

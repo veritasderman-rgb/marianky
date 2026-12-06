@@ -72,9 +72,9 @@ const zZaverek = nactiZaverky();
  */
 const pomocneZdroje: { z: Nacteno<unknown>; co: string }[] = [
   { z: zStruktury, co: 'Struktura výdajů (karta „Kam peníze jdou“)' },
-  { z: zPlanu, co: 'Plnění rozpočtu (karta „Jak se plán potkává se skutečností“)' },
+  { z: zPlanu, co: 'Plnění rozpočtu (karta „Jak se plán liší od skutečnosti“)' },
   { z: zMajetku, co: 'Rozvaha a účty (karta „Majetek, peníze na účtech a dluhy“ a dlaždice)' },
-  { z: zKryti, co: 'Srovnání s registrem smluv (karta „Kolik výdajů má stopu v registru smluv“)' },
+  { z: zKryti, co: 'Srovnání s registrem smluv (karta „Kolik výdajů je vidět v registru smluv“)' },
   { z: zPoplatku, co: 'Poplatek z pobytu (karta „Kolik nechají hosté městu“)' },
 ].filter(({ z }) => z.stav !== 'ok');
 
@@ -101,7 +101,7 @@ const kap19 = sk(r2019?.vydaje_struktura.kapitalove_vydaje);
 const kap20 = sk(r2020?.vydaje_struktura.kapitalove_vydaje);
 const covidVeta =
   dan19 && dan20 && kap19 && kap20
-    ? `Covid v číslech města: daňové příjmy spadly z ${kcZkraceno(dan19, true)} (2019) na ${kcZkraceno(dan20, true)} (2020), tedy o ${(((dan19 - dan20) / dan19) * 100).toFixed(0)} %. Město zareagovalo zmrazením investic — kapitálové výdaje klesly z ${kcZkraceno(kap19, true)} na ${kcZkraceno(kap20, true)}. Místo plánovaného schodku ${kcZkraceno(r2020?.saldo.schvaleny ?? null, true)} tak rok 2020 skončil přebytkem ${kcZkraceno(r2020?.saldo.skutecnost ?? null, true)}; část výpadku dorovnal stát vyššími transfery.`
+    ? `Daňové příjmy města za covidu spadly z ${kcZkraceno(dan19, true)} (2019) na ${kcZkraceno(dan20, true)} (2020), tedy o ${(((dan19 - dan20) / dan19) * 100).toFixed(0)} %. Město na to zmrazilo investice a kapitálové výdaje klesly z ${kcZkraceno(kap19, true)} na ${kcZkraceno(kap20, true)}. Rok 2020 proto místo plánovaného schodku ${kcZkraceno(r2020?.saldo.schvaleny ?? null, true)} skončil přebytkem ${kcZkraceno(r2020?.saldo.skutecnost ?? null, true)}. Část výpadku dorovnal stát vyššími transfery.`
     : null;
 
 /* ── Dlaždice ─────────────────────────────────────────────────────────── */
@@ -207,7 +207,7 @@ const variantyPrijmyVydaje: Varianta[] = maData
             COVID,
           );
           g.poznamky.push(
-            'Schválený rozpočet je plán z prosince předchozího roku; upravený je tentýž plán po rozpočtových opatřeních během roku. Skutečnost bývá pod upraveným rozpočtem — město do plánu vkládá rezervy a investice, které se nestihnou.',
+            'Schválený rozpočet je plán z prosince předchozího roku. Upravený rozpočet je tentýž plán po rozpočtových opatřeních během roku. Skutečné výdaje bývají nižší než upravený rozpočet, protože město do plánu dává rezervy a investice, které se nestihnou.',
           );
           return g;
         })(),
@@ -226,7 +226,7 @@ const variantyPrijmyVydaje: Varianta[] = maData
             'Příjmy: plán a skutečnost',
             COVID,
           );
-          g.poznamky.push('Příjmy město dlouhodobě plánuje opatrně — skutečnost je téměř každý rok nad schváleným rozpočtem.');
+          g.poznamky.push('Příjmy město dlouhodobě plánuje opatrně. Skutečnost je téměř každý rok nad schváleným rozpočtem.');
           return g;
         })(),
       },
@@ -251,7 +251,7 @@ const variantySalda: Varianta[] = maData
             COVID,
           );
           g.poznamky.push(
-            'Sloupec nad nulou je přebytek, pod nulou schodek. Město skoro každý rok plánuje schodek (v plánu jsou rezervy a investice), ale skutečnost končí lépe — plánované saldo je v tooltipu a v tabulce.',
+            'Sloupec nad nulou je přebytek, pod nulou schodek. Město skoro každý rok plánuje schodek, protože má v plánu rezervy a investice. Skutečnost ale končí lépe. Plánované saldo uvidíte po najetí na sloupec a v tabulce.',
           );
           return g;
         })(),
@@ -325,10 +325,10 @@ const variantyStruktury: Varianta[] = maData
               graf: (() => {
                 const g = grafSkladany(strukturaUzavrene.map((r) => r.rok), serieSkupin(), 'Výdaje podle skupin rozpočtové skladby');
                 g.poznamky.push(
-                  'Členění je bez převodů vlastním fondům města (paragraf 6330) — to jsou vnitřní přesuny peněz, ne výdaje. Proto je součet skupin nižší než celkové výdaje před konsolidací.',
+                  'Výdaje ukazujeme bez převodů vlastním fondům města (paragraf 6330). Jsou to přesuny peněz uvnitř města, takže je mezi výdaje nepočítáme. Součet skupin je proto nižší než celkové výdaje před konsolidací.',
                 );
                 g.poznamky.push(
-                  '„Služby pro fyzické osoby“ zahrnují školství, kulturu, sport i bydlení — je to největší skupina; podrobnější členění po oddílech je v přepínači vedle.',
+                  '„Služby pro fyzické osoby“ jsou největší skupina. Patří do ní školství, kultura, sport i bydlení. Podrobnější členění po oddílech najdete v přepínači vedle.',
                 );
                 return g;
               })(),
@@ -356,7 +356,7 @@ const variantyStruktury: Varianta[] = maData
                   }));
                 const g = grafVodorovny(oddily, `Oblasti výdajů ${posledniStruktura.rok}`, (v) => kcZkraceno(v, true));
                 g.poznamky.push(
-                  `Všech ${cislo(oddily.length)} oddílů rozpočtové skladby s výdaji v roce ${posledniStruktura.rok}, bez převodů vlastním fondům. Jemnější členění po paragrafech nabízí rozklikávací rozpočet v Monitoru státní pokladny (odkaz dole).`,
+                  `Všech ${cislo(oddily.length)} oddílů rozpočtové skladby s výdaji v roce ${posledniStruktura.rok}, bez převodů vlastním fondům. Ještě podrobnější členění po paragrafech najdete v rozklikávacím rozpočtu v Monitoru státní pokladny (odkaz dole).`,
                 );
                 return g;
               })(),
@@ -369,7 +369,7 @@ const variantyStruktury: Varianta[] = maData
         graf: (() => {
           const g = grafSkladany(roky, seriePrijmovychTrid(), 'Příjmy podle tříd rozpočtové skladby');
           g.poznamky.push(
-            'Transfery jsou dotace od státu, kraje a EU — po odečtení převodů z vlastních fondů města, které nejsou skutečným příjmem. V covidovém roce 2020 transfery skokově narostly (kompenzace státu), zatímco daňové příjmy spadly.',
+            'Transfery jsou dotace od státu, kraje a EU. Odečítáme od nich převody z vlastních fondů města, protože to žádný skutečný příjem není. V covidovém roce 2020 transfery skokově narostly, protože stát městům výpadek kompenzoval. Daňové příjmy ve stejném roce spadly.',
           );
           return g;
         })(),
@@ -398,7 +398,7 @@ const variantyPlneni: Varianta[] = planUzavrene.length > 0
             COVID,
           );
           g.poznamky.push(
-            'Linka na 100 % znamená plán splněný přesně. Příjmy nad 100 % = vybralo se víc, než se čekalo; výdaje pod 100 % = neutratilo se všechno, co bylo v plánu (typicky odložené investice).',
+            'Linka na 100 % znamená, že se plán splnil přesně. Příjmy nad 100 % znamenají, že se vybralo víc, než se čekalo. Výdaje pod 100 % znamenají, že se neutratilo všechno, co bylo v plánu. Typicky jde o odložené investice.',
           );
           return g;
         })(),
@@ -417,7 +417,7 @@ const variantyPlneni: Varianta[] = planUzavrene.length > 0
             COVID,
           );
           g.poznamky.push(
-            'Kolik procent zastupitelstvo během roku k původnímu plánu přidalo (záporné číslo = ubralo). Velká čísla znamenají, že prosincový rozpočet byl spíš výchozí odhad než závazný plán.',
+            'Kolik procent zastupitelstvo během roku k původnímu plánu přidalo. Záporné číslo znamená, že ubralo. Když je číslo velké, byl prosincový rozpočet spíš výchozí odhad než závazný plán.',
           );
           return g;
         })(),
@@ -441,7 +441,7 @@ const variantyMajetku: Varianta[] = majetkove.length > 0
           ];
           const g = grafRadyKc(rokyM, serie, 'Rozvaha města po letech');
           g.poznamky.push(
-            'Hodnoty netto podle rozvahy (po odečtení oprávek). Cizí zdroje nejsou dluh u bank — patří sem i běžné závazky vůči dodavatelům; bankovní úvěry jsou ve vedlejším pohledu.',
+            'Hodnoty jsou netto podle rozvahy, tedy po odečtení oprávek. Cizí zdroje nejsou jen dluh u bank, patří sem i běžné závazky vůči dodavatelům. Bankovní úvěry najdete ve vedlejším pohledu.',
           );
           return g;
         })(),
@@ -455,7 +455,7 @@ const variantyMajetku: Varianta[] = majetkove.length > 0
             hodnota: r.bankovni_ucty?.bezne_ucty_celkem.koncovy_stav ?? null,
           }));
           const g = grafRadaPoLetech(body, 'Peníze na běžných účtech ke konci roku', 'Stav ke konci roku', (v) => kcZkraceno(v, true));
-          g.poznamky.push('Polštář, ze kterého město kryje plánované schodky. Součet běžných účtů podle výkazu FIN 2-12 M.');
+          g.poznamky.push('Z těchto peněz město kryje plánované schodky. Je to součet běžných účtů podle výkazu FIN 2-12 M.');
           return g;
         })(),
       },
@@ -467,7 +467,7 @@ const variantyMajetku: Varianta[] = majetkove.length > 0
           const g = grafRadaPoLetech(body, 'Bankovní úvěry města ke konci roku', 'Úvěry celkem', (v) => kcZkraceno(v, true));
           if (bezUveruOd) {
             g.poznamky.push(
-              `Poslední úvěr město splatilo v roce ${bezUveruOd - 1}; od roku ${bezUveruOd} hospodaří bez bankovních dluhů. Nulový rok má v grafu tenký proužek — nula je vykázaný údaj, ne chybějící.`,
+              `Poslední úvěr město splatilo v roce ${bezUveruOd - 1} a od roku ${bezUveruOd} hospodaří bez bankovních dluhů. Rok s nulou má v grafu tenký proužek, protože nulu město opravdu vykázalo.`,
             );
           }
           return g;
@@ -499,10 +499,10 @@ const variantyKryti: Varianta[] = krytiRoky.length > 0
             COVID,
           );
           g.poznamky.push(
-            'TOHLE NENÍ MÍRA TRANSPARENTNOSTI. Hodnota smlouvy platí za celou dobu plnění, ne za rok podpisu — proto může podíl přesáhnout 100 %. Smlouvy do 50 tisíc se nezveřejňují a rok 2016 je jen půlrok (registr běží od 1. 7. 2016).',
+            'Podle tohoto grafu se nedá soudit, jak otevřeně město hospodaří. Hodnota smlouvy platí za celou dobu plnění, i když ji počítáme do roku podpisu. Podíl proto může přesáhnout 100 %. Smlouvy do 50 tisíc se nezveřejňují a rok 2016 je jen půlrok (registr běží od 1. 7. 2016).',
           );
           const s2016 = krytiRoky.find((r) => r.stav_registru === 'castecny_rok');
-          if (s2016) g.poznamky.push(`Rok ${s2016.rok} zahrnuje jen smlouvy od července — registr smluv dřív neexistoval.`);
+          if (s2016) g.poznamky.push(`Rok ${s2016.rok} zahrnuje jen smlouvy od července, dřív registr smluv neexistoval.`);
           return g;
         })(),
       },
@@ -537,15 +537,15 @@ const variantyPoplatku: Varianta[] = poplatekUzavrene.length > 0
           );
           if (pop19 && pop20) {
             g.poznamky.push(
-              `Poplatek platí hosté za každou noc pobytu — je to nejpřímější rozpočtový otisk návštěvnosti. V covidovém roce 2020 spadl z ${kcZkraceno(pop19, true)} na ${kcZkraceno(pop20, true)}, tedy o ${(((pop19 - pop20) / pop19) * 100).toFixed(0)} %.`,
+              `Poplatek platí hosté za každou noc pobytu, takže je na něm návštěvnost vidět nejpříměji z celého rozpočtu. V covidovém roce 2020 spadl z ${kcZkraceno(pop19, true)} na ${kcZkraceno(pop20, true)}, tedy o ${(((pop19 - pop20) / pop19) * 100).toFixed(0)} %.`,
             );
           }
           g.poznamky.push(
-            'Do roku 2019 je řada součtem poplatku za lázeňský pobyt a poplatku z ubytovací kapacity; od roku 2020 je oba slučuje jediný poplatek z pobytu (zákon 278/2019 Sb.). Skok po roce 2021 je z velké části zvýšená sazba, ne jen návrat hostů — sazbu určuje vyhláška města.',
+            'Do roku 2019 sčítáme poplatek za lázeňský pobyt a poplatek z ubytovací kapacity. Od roku 2020 je oba nahradil jediný poplatek z pobytu (zákon 278/2019 Sb.). Skok po roce 2021 způsobila z velké části vyšší sazba, nejen návrat hostů. Sazbu určuje vyhláška města.',
           );
           if (poplatekBezici) {
             g.poznamky.push(
-              `Rozpracovaný rok ${poplatekBezici.rok} (k období ${poplatekBezici.obdobi}): zatím ${kcZkraceno(sk(poplatekBezici.celkem), true)} — do grafu celých roků nepatří.`,
+              `Rozpracovaný rok ${poplatekBezici.rok} (k období ${poplatekBezici.obdobi}): zatím ${kcZkraceno(sk(poplatekBezici.celkem), true)}. Do grafu celých roků ho nedáváme.`,
             );
           }
           return g;
@@ -579,7 +579,7 @@ function variantaSrovnani(pole: 'vydaje_na_obyvatele' | 'prijmy_na_obyvatele', p
   const g = grafRadyKc(
     srovnaniRoky.map((r) => r.rok),
     serieSrovnani(pole),
-    `${popisek} — srovnání měst`,
+    `${popisek}, srovnání měst`,
   );
   for (const m of zSrovnani.data.metodika ?? []) g.poznamky.push(m);
   return { klic: pole, popisek, graf: g };
@@ -606,9 +606,9 @@ function variantaDotaci(rada: typeof dotaceMesto, klic: string, popisek: string)
     hodnota: r.czk,
     poznamka: `${cislo(r.pocet)} ${sklonuj(r.pocet, 'dotace', 'dotace', 'dotací')}`,
   }));
-  const g = grafRadaPoLetech(body, `Přiznané dotace po letech — ${popisek.toLowerCase()}`, 'Přiznáno', (v) => kcZkraceno(v, true));
+  const g = grafRadaPoLetech(body, `Přiznané dotace po letech, ${popisek.toLowerCase()}`, 'Přiznáno', (v) => kcZkraceno(v, true));
   g.poznamky.push(
-    'Souhrnná řada ze statistik Hlídače státu pokrývá jen poslední roky — starší dotace v ní nejsou, protože je okno zdroje nenese. Není to tvrzení, že dřív město dotace nebralo.',
+    'Souhrnná řada ze statistik Hlídače státu pokrývá jen poslední roky. Starší dotace v ní chybí, protože tak daleko tyto statistiky nesahají. Neznamená to, že dřív město dotace nebralo.',
   );
   return { klic, popisek, graf: g };
 }
@@ -644,7 +644,7 @@ const NAZVY_VLASTNICTVI: Record<string, string> = {
   mesto: 'organizace města',
   mesto_100: 'městská (100 %)',
   mesto_cast: 'městská (podíl)',
-  mimo_mesto: 'mimo město — kontext',
+  mimo_mesto: 'mimo město (pro kontext)',
 };
 
 const firmySMezerami = firmyZaverek.filter((f) => mezeryZaverek(f).length > 0);
@@ -711,7 +711,7 @@ for (const o of organizace) {
 }
 const covidOrganizace =
   hospPocet > 0 && hosp19 > 0
-    ? `Covid dopadl i na organizace města: výnosy z vlastní (hospodářské) činnosti — vstupné, pronájmy, kurzy — spadly u ${cislo(hospPocet)} organizací s údaji za oba roky z ${kcZkraceno(hosp19, true)} (2019) na ${kcZkraceno(hosp20, true)} (2020), tedy o ${(((hosp19 - hosp20) / hosp19) * 100).toFixed(0)} %.`
+    ? `Covid dopadl i na organizace města. Výnosy z vlastní (hospodářské) činnosti, tedy ze vstupného, pronájmů a kurzů, spadly u ${cislo(hospPocet)} organizací s údaji za oba roky z ${kcZkraceno(hosp19, true)} (2019) na ${kcZkraceno(hosp20, true)} (2020), tedy o ${(((hosp19 - hosp20) / hosp19) * 100).toFixed(0)} %.`
     : null;
 
 const variantyOrganizaci: Varianta[] = aktualniOrganizace.length > 0
@@ -734,7 +734,7 @@ const variantyOrganizaci: Varianta[] = aktualniOrganizace.length > 0
             `Náklady organizací města ${rokOrganizaci}`,
             (v) => kcZkraceno(v, true),
           );
-          g.poznamky.push('Součet hlavní a hospodářské činnosti podle výkazu zisku a ztráty. Výsledek hospodaření každé organizace je v tooltipu a v tabulce níž.');
+          g.poznamky.push('Součet hlavní a hospodářské činnosti podle výkazu zisku a ztráty. Výsledek hospodaření každé organizace uvidíte po najetí na sloupec a v tabulce níž.');
           return g;
         })(),
       },
@@ -770,7 +770,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
   titulek="Hospodaření města"
   aktivni="hospodareni"
   nadpis="Hospodaření města"
-  uvod="Rozpočet Mariánských Lázní od roku 2010: kolik město vybere a utratí, kam peníze jdou, jak se plán liší od skutečnosti a co město vlastní a dluží. Zdrojem jsou výkazy z Monitoru státní pokladny Ministerstva financí — stejná čísla, jaká město povinně vykazuje státu."
+  uvod="Kolik Mariánské Lázně od roku 2010 vyberou a utratí, kam peníze jdou a co město vlastní a dluží. Vycházíme z výkazů, které město posílá Ministerstvu financí."
 >
   <StavDat
     stav={zOsy.stav}
@@ -795,21 +795,21 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <p class="graf-poznamka graf-poznamka--duraz">
             <strong>Rozpracovaný rok {bezici.rok}</strong> (stav k období {bezici.obdobi}): příjmy zatím{' '}
             {kcZkraceno(sk(bezici.prijmy), true)}, výdaje {kcZkraceno(sk(bezici.vydaje), true)}. Do meziročních
-            grafů se nekreslí — část roku vedle celých roků by vypadala jako propad, který se nestal.
+            grafů ho nedáváme. Část roku vedle celých roků by vypadala jako propad, který se nestal.
           </p>
         )}
 
         <GrafKarta
           id="prijmy-vydaje"
           nadpis="Příjmy a výdaje po letech"
-          popis="Skutečné příjmy a výdaje města po konsolidaci — bez převodů mezi vlastními fondy, tedy peníze, které do města opravdu přitekly a odtekly. Podbarvené roky 2020–2021 jsou covidová léta. Přepínačem se přidá srovnání s plánem."
+          popis="Skutečné příjmy a výdaje města po konsolidaci, tedy bez převodů mezi vlastními fondy. Jsou to peníze, které do města opravdu přišly a odešly. Podbarvené roky 2020–2021 jsou covidová léta. Přepínačem přidáte srovnání s plánem."
           varianty={variantyPrijmyVydaje}
         />
 
         <GrafKarta
           id="saldo"
-          nadpis="Saldo: přebytek, nebo schodek?"
-          popis="Rozdíl příjmů a výdajů v každém roce. Nula je vodorovná osa — co je nad ní, hospodaření přidalo na účty, co je pod ní, muselo se vzít z úspor."
+          nadpis="Přebytek, nebo schodek?"
+          popis="Rozdíl příjmů a výdajů v každém roce. Sloupec nad nulou znamená, že městu peníze na účtech přibyly. Sloupec pod nulou znamená, že muselo sáhnout do úspor."
           varianty={variantySalda}
         />
 
@@ -817,7 +817,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <GrafKarta
             id="struktura"
             nadpis="Kam peníze jdou a odkud přicházejí"
-            popis="Výdaje podle skupin rozpočtové skladby a příjmy podle tříd. Všechno bez vnitřních převodů mezi fondy města — ukazují se jen skutečné toky ven a dovnitř."
+            popis="Výdaje podle skupin rozpočtové skladby a příjmy podle tříd. Převody mezi fondy města nepočítáme, zůstávají jen peníze, které městu opravdu přišly nebo z něj odešly."
             varianty={variantyStruktury}
           />
         )}
@@ -825,8 +825,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
         {variantyPlneni.length > 0 && (
           <GrafKarta
             id="plneni"
-            nadpis="Jak se plán potkává se skutečností"
-            popis="Rozpočet se schvaluje v prosinci na příští rok a během roku se rozpočtovými opatřeními mění. Tady je vidět, jak přesný plán bývá — a jak moc se přepisuje."
+            nadpis="Jak se plán liší od skutečnosti"
+            popis="Rozpočet se schvaluje v prosinci na příští rok a během roku se mění rozpočtovými opatřeními. Tady uvidíte, jak přesný plán bývá a jak moc se během roku přepisuje."
             varianty={variantyPlneni}
           />
         )}
@@ -836,7 +836,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
             <h2 class="karta__nadpis">Kde se plán a skutečnost rozešly nejvíc ({posledniPlan.rok})</h2>
             <p class="karta__podnadpis">
               Oddíly rozpočtové skladby s největším rozdílem mezi schváleným rozpočtem a skutečností,
-              bez převodů vlastním fondům. Kladný rozdíl = utratilo se víc, než prosincový plán čekal.
+              bez převodů vlastním fondům. Kladný rozdíl znamená, že se utratilo víc, než prosincový plán čekal.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -871,7 +871,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <GrafKarta
             id="majetek"
             nadpis="Majetek, peníze na účtech a dluhy"
-            popis="Rozvaha města: co vlastní, co dluží a kolik má na účtech. Mariánské Lázně dnes nemají žádný bankovní úvěr — kdy přesně dluh zmizel, ukazuje třetí pohled."
+            popis="Co město vlastní, co dluží a kolik má na účtech. Mariánské Lázně dnes nemají žádný bankovní úvěr. Kdy přesně dluh zmizel, ukazuje třetí pohled."
             varianty={variantyMajetku}
           />
         )}
@@ -879,8 +879,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
         {variantyKryti.length > 0 && (
           <GrafKarta
             id="kryti"
-            nadpis="Kolik výdajů má stopu v registru smluv"
-            popis="Orientační srovnání dvou různých světů: hodnota smluv podepsaných v daném roce proti skutečným výdajům téhož roku. Smlouva platí na celou dobu plnění, takže to není míra transparentnosti — ale ukazuje, jak velká část peněz města má veřejně dohledatelný smluvní podklad."
+            nadpis="Kolik výdajů je vidět v registru smluv"
+            popis="Hodnota smluv podepsaných v daném roce vedle skutečných výdajů téhož roku. Srovnání je jen orientační, protože smlouva platí na celou dobu plnění. Ukazuje, k jak velké části peněz města se dá veřejně dohledat smlouva."
             varianty={variantyKryti}
           />
         )}
@@ -888,8 +888,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
         {variantyPoplatku.length > 0 && (
           <GrafKarta
             id="poplatek"
-            nadpis="Kolik nechají hosté městu: poplatek z pobytu"
-            popis="Místní poplatek, který platí každý ubytovaný host za každou noc — nejpřímější otisk lázeňského provozu v rozpočtu města. Covidová léta jsou podbarvená; propad roku 2020 je tu hlubší než kdekoliv jinde v rozpočtu."
+            nadpis="Kolik nechají hosté městu"
+            popis="Místní poplatek z pobytu platí každý ubytovaný host za každou noc. Lázeňský provoz je na něm v rozpočtu města vidět nejpříměji. Covidová léta jsou podbarvená. Propad v roce 2020 je tu hlubší než kdekoliv jinde v rozpočtu."
             varianty={variantyPoplatku}
           />
         )}
@@ -898,7 +898,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <StavDat
             stav={zSrovnani.stav}
             zdroj={zSrovnani.zdroj}
-            co="Srovnání s podobnými městy (scrapers/srovnani.py)"
+            co="Srovnání s podobnými městy"
             modul="Monitor státní pokladny + ČSÚ"
             poznamky={zSrovnani.poznamka ? [zSrovnani.poznamka] : []}
           />
@@ -907,18 +907,18 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <GrafKarta
             id="srovnani"
             nadpis="Jak si stojíme vedle podobných měst"
-            popis="Skutečné příjmy a výdaje na obyvatele — Mariánské Lázně vedle dalších lázeňských měst, všechna ze stejného zdroje (Monitor státní pokladny) a stejné metodiky. Přepočet na obyvatele srovnává města různých velikostí; není to žebříček hospodárnosti."
+            popis="Skutečné příjmy a výdaje na obyvatele v Mariánských Lázních a v dalších lázeňských městech. Všechna čísla jsou z Monitoru státní pokladny a počítáme je stejně. Díky přepočtu na obyvatele jdou srovnat různě velká města. O tom, kdo hospodaří líp, graf nic neříká."
             varianty={variantySrovnani}
           />
         )}
 
         <section class="karta" id="dotace">
-          <h2 class="karta__nadpis">Dotace: co si město přitáhlo zvenčí</h2>
+          <h2 class="karta__nadpis">Dotace pro město</h2>
           <p class="karta__podnadpis">
             Peníze od státu, kraje a EU pro město a jeho organizace podle Hlídače státu.
-            Dotace tu stojí zvlášť od transferů ve výkazech: částka dotace platí zpravidla
-            pro celý (i víceletý) projekt, zatímco transfery ve FIN jsou peníze skutečně
-            přijaté v daném roce.
+            Dotace ukazujeme zvlášť od transferů ve výkazech. Částka dotace platí zpravidla
+            pro celý projekt, i víceletý. Transfery ve výkazu FIN jsou peníze, které město
+            v daném roce skutečně dostalo.
           </p>
 
           <StavDat
@@ -934,7 +934,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
             <GrafKarta
               id="dotace-graf"
               nadpis="Přiznané dotace po letech"
-              popis="Součet dotací přiznaných v daném roce podle statistik Hlídače státu. Řada pokrývá jen okno zdroje (od roku 2023) — starší dotace jsou v rozpisu níže."
+              popis="Součet dotací přiznaných v daném roce podle statistik Hlídače státu. Řada začíná rokem 2023, dál do minulosti tyto statistiky nesahají. Starší dotace najdete v rozpisu níže."
               varianty={variantyDotaci}
             />
           )}
@@ -942,12 +942,12 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           {topDotace.length > 0 && (
             <>
               <p class="graf-poznamka">
-                Největší jednotlivé dotace z registrů DotInfo a CEDR — výběr{' '}
+                Největší jednotlivé dotace z registrů DotInfo a CEDR. Je to výběr{' '}
                 {cislo(zDotaci.data.rozpis.polozek)}{' '}
                 {sklonuj(zDotaci.data.rozpis.polozek, 'velké dotace', 'velkých dotací', 'velkých dotací')} za{' '}
-                {kcZkraceno(zDotaci.data.rozpis.celkem_czk, true)} celkem, ne úplný registr.
+                {kcZkraceno(zDotaci.data.rozpis.celkem_czk, true)} celkem, úplný registr tu není.
                 {zDotaci.data.rozpis.bez_roku > 0 &&
-                  ` U ${cislo(zDotaci.data.rozpis.bez_roku)} ${sklonuj(zDotaci.data.rozpis.bez_roku, 'záznamu', 'záznamů', 'záznamů')} zdroj neuvádí rok.`}
+                  ` U ${cislo(zDotaci.data.rozpis.bez_roku)} ${sklonuj(zDotaci.data.rozpis.bez_roku, 'záznamu', 'záznamů', 'záznamů')} není v registru uvedený rok.`}
               </p>
               <div class="tabulka-obal">
                 <table>
@@ -978,12 +978,12 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
         </section>
 
         <section class="karta" id="zaverky">
-          <h2 class="karta__nadpis">Závěrky městských firem ve sbírce listin</h2>
+          <h2 class="karta__nadpis">Závěrky městských firem</h2>
           <p class="karta__podnadpis">
             Obchodní společnosti města (TDS, Lázeňské lesy, Infocentrum…) státu výkazy
-            nepodávají — jejich hospodaření je vidět jen v účetních závěrkách, které mají
-            ze zákona ukládat do sbírky listin obchodního rejstříku. Tady je vidět,
-            kdo je ukládá a za které roky; k číslům se čtenář prokliká přímo do sbírky.
+            nepodávají. Jak hospodaří, je vidět jen z účetních závěrek, které mají
+            ze zákona ukládat do sbírky listin obchodního rejstříku. V tabulce najdete,
+            kdo je ukládá a za které roky. K číslům se dostanete odkazem přímo do sbírky.
           </p>
 
           <StavDat
@@ -1002,8 +1002,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
                   {firmySMezerami
                     .map((f) => `${f.nazev} (chybí ${mezeryZaverek(f).join(', ')})`)
                     .join('; ')}
-                  . Povinnost založit závěrku ukládá zákon o účetnictví — chybějící rok znamená,
-                  že ve sbírce prostě není.
+                  . Založit závěrku ukládá zákon o účetnictví. Chybějící rok znamená,
+                  že závěrka ve sbírce není.
                 </p>
               )}
               <div class="tabulka-obal">
@@ -1037,10 +1037,10 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
                 </table>
               </div>
               <p class="graf-poznamka">
-                Mezery se posuzují jen uvnitř vlastní řady — mezi první a poslední založenou
-                závěrkou. Nejnovější rok se nehodnotí: lhůta pro jeho založení může ještě běžet.
-                Čísla z PDF závěrek se nečtou — jsou to skeny i strojová PDF v mnoha šablonách
-                a deterministický parser na ně neexistuje; proto odkaz, ne graf.
+                Mezery hledáme jen mezi první a poslední založenou závěrkou. Nejnovější rok
+                nehodnotíme, lhůta pro jeho založení může ještě běžet. Čísla ze závěrek nečteme.
+                Jsou to skeny i strojová PDF v mnoha šablonách a spolehlivě je automaticky
+                přečíst neumíme. Proto tu je odkaz a žádný graf.
               </p>
             </>
           )}
@@ -1057,8 +1057,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <h2 class="karta__nadpis">Hospodaření organizací města</h2>
           <p class="karta__podnadpis">
             Školy, školky, knihovna, muzeum, divadlo a další příspěvkové organizace podávají státu
-            rozvahu a výkaz zisku a ztráty — tady je jejich poslední uzavřený rok.
-            Kdo od města kolik dostává, ukazuje <a href="/penize">sekce Peníze</a>.
+            rozvahu a výkaz zisku a ztráty. Tady je jejich poslední uzavřený rok.
+            Kdo od města kolik dostává, najdete v <a href="/penize">sekci Peníze</a>.
           </p>
 
           <StavDat
@@ -1075,7 +1075,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
             <GrafKarta
               id="organizace"
               nadpis={`Organizace města podle velikosti (${rokOrganizaci})`}
-              popis="Náklady a výnosy za hlavní i hospodářskou činnost dohromady. Řazeno podle nákladů — je vidět, že největší organizací města jsou školy a domov pro seniory."
+              popis="Náklady a výnosy za hlavní i hospodářskou činnost dohromady, seřazené podle nákladů. Největší organizace města jsou školy a domov pro seniory."
               varianty={variantyOrganizaci}
             />
           )}
@@ -1112,20 +1112,19 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
 
           {bezVykazu.length > 0 && (
             <p class="graf-poznamka">
-              {cislo(bezVykazu.length)} {sklonuj(bezVykazu.length, 'subjekt města', 'subjekty města', 'subjektů města')} v
-              Monitoru není: {bezVykazu.map((s) => s.nazev).join(', ')}. Obchodní společnosti (s.r.o., o.p.s.)
-              nejsou vybrané účetní jednotky a státu výkazy nepodávají — jejich závěrky vede sbírka listin
-              obchodního rejstříku, viz <a href="#zaverky">Závěrky městských firem</a> níže.
+              {cislo(bezVykazu.length)} {sklonuj(bezVykazu.length, 'organizace města', 'organizace města', 'organizací města')} v
+              Monitoru chybí: {bezVykazu.map((s) => s.nazev).join(', ')}. Obchodní společnosti (s.r.o., o.p.s.)
+              nepatří mezi vybrané účetní jednotky, takže státu výkazy nepodávají. Jejich závěrky jsou ve sbírce
+              listin obchodního rejstříku, viz <a href="#zaverky">Závěrky městských firem</a> níže.
             </p>
           )}
         </section>
 
         {(kontrolaDopoctu || overeniUsneseni) && (
           <section class="karta">
-            <h2 class="karta__nadpis">Proč těm číslům věřit</h2>
+            <h2 class="karta__nadpis">Jak čísla kontrolujeme</h2>
             <p class="karta__podnadpis">
-              Dvě nezávislé kontroly běží při každém přepočtu dat — jejich výsledek se ukládá k datům
-              a stojí tady, ne v dokumentaci.
+              Při každém přepočtu dat běží dvě nezávislé kontroly. Tady je jejich poslední výsledek.
             </p>
             <ul>
               {overeniUsneseni && (
@@ -1148,49 +1147,49 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
         <section class="karta">
           <h2 class="karta__nadpis">Kam dál</h2>
           <ul>
-            <li><a href="/penize">Peníze města</a> — komu město platí, po jednotlivých smlouvách a protistranách.</li>
-            <li><a href="/retez">Od usnesení k penězům</a> — co rada schválila, jaká smlouva se podepsala a kolik odteklo.</li>
+            <li><a href="/penize">Peníze města</a>: komu město platí, po jednotlivých smlouvách a dodavatelích.</li>
+            <li><a href="/retez">Od usnesení k penězům</a>: co rada schválila, jaká smlouva se podepsala a kolik se zaplatilo.</li>
             <li>
               <a href="https://monitor.statnipokladna.gov.cz/ucetni-jednotka/00254061" rel="noopener">
                 Město v Monitoru státní pokladny
-              </a>{' '}
-              — zdrojová aplikace Ministerstva financí s rozklikávacím rozpočtem do poslední položky.
+              </a>: aplikace Ministerstva financí, kde si rozpočet rozkliknete do poslední položky.
             </li>
           </ul>
         </section>
 
         <JakPocitame>
           <p>
-            Zdrojem jsou otevřená data Monitoru státní pokladny: výkaz FIN 2-12 M (plnění rozpočtu),
-            rozvaha a výkaz zisku a ztráty. Částky jsou v celých korunách tak, jak je město vykázalo;
-            nic se nepřepočítává na dnešní ceny. Srovnání měst bere tytéž výkazy ostatních měst
-            a počty obyvatel z otevřených dat ČSÚ; dotace pocházejí z Hlídače státu a přehled
-            závěrek městských firem ze sbírky listin obchodního rejstříku.
+            Vycházíme z otevřených dat Monitoru státní pokladny: z výkazu FIN 2-12 M (plnění rozpočtu),
+            rozvahy a výkazu zisku a ztráty. Jsou to stejná čísla, jaká město povinně vykazuje státu.
+            Částky jsou v celých korunách tak, jak je město vykázalo. Na dnešní ceny je nepřepočítáváme.
+            Pro srovnání měst bereme stejné výkazy ostatních měst a počty obyvatel z otevřených dat ČSÚ.
+            Dotace jsou z Hlídače státu a přehled závěrek městských firem ze sbírky listin obchodního
+            rejstříku.
           </p>
           <ul>
             <li>
-              <strong>Příjmy a výdaje jsou po konsolidaci</strong> — bez převodů mezi vlastními fondy
-              města. Před konsolidací by v roce 2025 vyšlo přes 1,7 miliardy „výdajů“, z toho přes
-              miliardu tvoří jen přesuny mezi vlastními účty.
+              <strong>Příjmy a výdaje jsou po konsolidaci</strong>, tedy bez převodů mezi vlastními fondy
+              města. Před konsolidací by v roce 2025 vyšlo přes 1,7 miliardy „výdajů“. Přes miliardu
+              z toho jsou jen přesuny mezi vlastními účty.
             </li>
             <li>
               <strong>Členění výdajů je bez paragrafu 6330</strong> (převody vlastním fondům). Jinak by
-              největší kapitolou města vyšly „finanční operace“ — a byly by to tytéž vnitřní přesuny.
+              největší kapitolou města vyšly „finanční operace“, a to jsou tytéž vnitřní přesuny.
             </li>
             <li>
-              <strong>Plnění se měří proti upravenému rozpočtu.</strong> Proti schválenému by měřilo
+              <strong>Plnění měříme proti upravenému rozpočtu.</strong> Proti schválenému by vyšlo
               hlavně to, kolikrát se rozpočet během roku měnil.
             </li>
             <li>
-              <strong>Chybějící hodnota je mezera, ne nula.</strong> Nula znamená, že výkaz nulu skutečně
-              uvádí — třeba u úvěrů po roce {bezUveruOd ?? 2014}.
+              <strong>Chybějící hodnota je v grafu mezera.</strong> Nulu ukazujeme jen tam, kde ji výkaz
+              skutečně uvádí, třeba u úvěrů po roce {bezUveruOd ?? 2014}.
             </li>
             <li>
-              <strong>Rozpracovaný rok se s celými roky nesrovnává.</strong> Stav k půlce roku je
+              <strong>Rozpracovaný rok s celými roky nesrovnáváme.</strong> Stav k půlce roku je
               uvedený zvlášť nad grafy.
             </li>
             <li>
-              <strong>Ke každému grafu je tabulka</strong> — čísla musí být dostupná i bez barev.
+              <strong>Ke každému grafu je tabulka</strong>, aby čísla byla dostupná i bez barev.
             </li>
           </ul>
         </JakPocitame>

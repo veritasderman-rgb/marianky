@@ -179,7 +179,7 @@ function spojeniHtml(s: Spojeni): string {
     `</div>` +
     `<p class="polozka__nazev">${esc(s.doporuceni.text)}</p>` +
     `<p class="retez-komise__sipka" aria-hidden="true">↓</p>` +
-    `<p>${odkazNaUsneseni(s.usneseni)} — ${esc(s.usneseni.nazev)}</p>` +
+    `<p>${odkazNaUsneseni(s.usneseni)}: ${esc(s.usneseni.nazev)}</p>` +
     `<div class="polozka__meta">` +
     `<span class="znacka znacka--odhad">${esc(POPIS_JISTOTY[s.jistota] ?? s.jistota)}</span>` +
     `</div>` +
@@ -244,29 +244,29 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
 <section id="co-s-tim-rada-udelala">
   <h2>Co s tím rada udělala</h2>
   <p class="uvod">
-    Zápis komise a usnesení rady spolu nemají žádné společné číslo. Část spojení jde
-    přesto doložit — usnesení samo jmenuje komisi i datum jejího jednání. Zbytek je
-    odhad podle tématu a je tak i označený.
+    Zápis komise a usnesení rady nemají žádné společné číslo. Část spojení se přesto
+    dá doložit, protože usnesení samo jmenuje komisi i datum jejího jednání. Zbytek je
+    odhad podle tématu a tak ho i označujeme.
   </p>
 
   <section class="karta">
-    <h3 class="karta__nadpis">Doložené a odhadnuté není totéž</h3>
-    <p class="karta__podnadpis">Rozdíl je v tom, kdo to tvrdí.</p>
+    <h3 class="karta__nadpis">Co je doložené a co odhad</h3>
+    <p class="karta__podnadpis">Liší se tím, kdo to tvrdí.</p>
     <p>
-      <strong>Doložené</strong> znamená, že to říká zdroj: „Rada města bere na vědomí
+      <strong>Doložené</strong> znamená, že to říká samo usnesení: „Rada města bere na vědomí
       zápis z jednání Komise kultury ze dne 13. 03. 2023.“ Tenhle zápis v datech máme
-      a datum sedí, takže se nic nedohaduje. U {cislo(sDuvodem)}{' '}
+      a datum sedí. U {cislo(sDuvodem)}{' '}
       {sklonuj(sDuvodem, 'usnesení', 'usnesení', 'usnesení')} jde rada ještě dál a sama
       uvádí doporučení komise jako důvod svého rozhodnutí.
     </p>
     <p>
-      <strong>Odhad</strong> znamená, že to tvrdíme my: komise něco doporučila a rada pak
-      rozhodla o něčem, co zní stejně. Drží to jen shoda neobvyklých slov, případně
-      částka a čas. Proto je u každého odhadu napsané, jak silný je a z čeho vyšel.
+      <strong>Odhad</strong> znamená, že to tvrdíme my. Komise něco doporučila a rada pak
+      rozhodla o něčem, co zní stejně. Opíráme se jen o shodu neobvyklých slov, případně
+      o částku a čas. U každého odhadu proto píšeme, jak silný je a z čeho vyšel.
     </p>
     <p>
-      <strong>Ani jedno neříká, proč rada rozhodla.</strong> Že se o zápisu jednalo,
-      neznamená, že se jím rada řídila — a shoda tématu to neznamená vůbec.
+      <strong>Ani jedno neříká, proč rada rozhodla.</strong> Když rada zápis projednala,
+      neznamená to, že se jím řídila. Ze shody tématu to neplyne už vůbec.
     </p>
   </section>
 
@@ -278,8 +278,8 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
           {cislo(projednani.length)}{' '}
           {sklonuj(projednani.length, 'spojení', 'spojení', 'spojení')} u{' '}
           {cislo(zapisu)} {sklonuj(zapisu, 'zápisu', 'zápisů', 'zápisů')}. U{' '}
-          {cislo(usnesenim)} z nich rada přijala usnesení o zápisu; u {cislo(naProgramu)}{' '}
-          je zápis jen na programu jednání a samostatné usnesení o něm zdroj nezveřejnil.
+          {cislo(usnesenim)} z nich rada přijala usnesení o zápisu. U {cislo(naProgramu)}{' '}
+          je zápis jen na programu jednání a samostatné usnesení o něm zveřejněné není.
         </p>
         <CastiPoCastech
           casti={davky(projednaniSerazene, projednaniHtml, 30)}
@@ -294,21 +294,21 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
   {
     serazene.length > 0 && (
       <section>
-        <h3>Doporučení a pozdější usnesení — odhad</h3>
+        <h3>Doporučení a pozdější usnesení (odhad)</h3>
         <p class="uvod">
           Pro {cislo(sOdhadem)} z {cislo(navrhuCelkem)}{' '}
-          {sklonuj(navrhuCelkem, 'doporučení', 'doporučení', 'doporučení')} se našlo
-          usnesení rady nebo zastupitelstva o téže věci. <strong>Je to domněnka</strong>,
-          ne doklad: spojení drží shoda neobvyklých slov, případně částka a čas. Řazeno
+          {sklonuj(navrhuCelkem, 'doporučení', 'doporučení', 'doporučení')} jsme našli
+          usnesení rady nebo zastupitelstva o téže věci. <strong>Je to domněnka.</strong>{' '}
+          Opíráme se o shodu neobvyklých slov, případně o částku a čas. Řadíme
           od nejjistějšího.
         </p>
         {zmereno && (
           <p class="uvod">
-            <strong>Jak často to sedí, jsme změřili.</strong> Na vzorku{' '}
+            <strong>Změřili jsme, jak často to sedí.</strong> Na vzorku{' '}
             {cislo(zmereno.posouzeno ?? 0)}{' '}
-            {sklonuj(zmereno.posouzeno ?? 0, 'spojení', 'spojení', 'spojení')} — všechna
-            s vysokou a střední jistotou a každé čtvrté s nízkou — jsme ručně porovnali
-            text doporučení s usnesením. Sedělo {cislo(zmereno.sedi ?? 0)} z{' '}
+            {sklonuj(zmereno.posouzeno ?? 0, 'spojení', 'spojení', 'spojení')} jsme ručně
+            porovnali text doporučení s usnesením. Ve vzorku jsou všechna spojení s vysokou
+            a střední jistotou a každé čtvrté s nízkou. Sedělo {cislo(zmereno.sedi ?? 0)} z{' '}
             {cislo(zmereno.posouzeno ?? 0)}
             {urovne.length > 0 && (
               <>
@@ -324,8 +324,8 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
             )}
             . Verdikt u každé dvojice i s důvodem je v{' '}
             <code>config/vzorek_retez_komise.json</code>, takže se dá překontrolovat.{' '}
-            <strong>U nízké jistoty počítej s tím, že zhruba každé druhé spojení je
-            vedle</strong> — proto je označená jako domněnka.
+            <strong>U nízké jistoty počítejte s tím, že zhruba každé druhé spojení je
+            vedle.</strong> Proto ji označujeme jako domněnku.
           </p>
         )}
         <CastiPoCastech
@@ -341,9 +341,9 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
               {sklonuj(slabe.length, 'spojení', 'spojení', 'spojení')} s nízkou jistotou
               {zmereno?.dle_jistoty?.nizka && (
                 <>
-                  {' '}— z posouzeného vzorku jich sedělo{' '}
+                  {' '}(z posouzeného vzorku jich sedělo{' '}
                   {cislo(zmereno.dle_jistoty.nizka.sedi)} z{' '}
-                  {cislo(zmereno.dle_jistoty.nizka.posouzeno)}
+                  {cislo(zmereno.dle_jistoty.nizka.posouzeno)})
                 </>
               )}
             </summary>
@@ -352,9 +352,9 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
                 je vedle. Kdo je chce vidět, rozklikne; komu se ukážou samy,
                 přečte je jako zjištění. */}
             <p class="uvod">
-              Tahle spojení drží jen shoda tématu. Nejsou to zjištění a nedá se z nich
-              vyvozovat, že se rada doporučením řídila — jsou tu proto, aby šlo dohledat,
-              kde by souvislost mohla být.
+              Tahle spojení drží jen shoda tématu. Nedá se z nich vyvozovat, že se rada
+              doporučením řídila. Uvádíme je proto, aby šlo dohledat, kde by souvislost
+              mohla být.
             </p>
             <CastiPoCastech
               casti={davky(slabe, spojeniHtml, 25)}
@@ -374,9 +374,8 @@ const sOdhadem = new Set(retezy.map((s) => s.doporuceni.id)).size;
         <h3>Doporučení, ke kterým jsme nic nenašli</h3>
         <p class="uvod">
           <strong>Není to seznam přehlížených návrhů.</strong> Rozhodnutí může být
-          zapsané jinými slovy, může patřit stavebnímu úřadu místo radě, může být teprve
-          před námi — nebo ho tohle párování prostě nenašlo. Je to seznam k dohledání,
-          ne obvinění.
+          zapsané jinými slovy, může patřit stavebnímu úřadu místo radě, může teprve
+          přijít, nebo jsme ho prostě nenašli. Berte to jako seznam k dohledání.
         </p>
         <CastiPoCastech
           casti={davky(bezSerazene, bezOdezvyHtml, 30)}

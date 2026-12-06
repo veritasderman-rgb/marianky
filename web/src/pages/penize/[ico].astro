@@ -91,7 +91,7 @@ const zeSmluv: UdalostOsy[] =
             odkaz: s.url ?? null,
             jistota: 'fakt',
             zdroj: 'registr smluv',
-            detail: `${s.smer === 'prijem' ? 'město inkasuje' : 'město platí'} ${kc(s.castka_czk)} · ${s.odKoho}${s.vada ? ' · Hlídač označuje smlouvu za vadnou' : ''}`,
+            detail: `${s.smer === 'prijem' ? 'město dostává' : 'město platí'} ${kc(s.castka_czk)} · ${s.odKoho}${s.vada ? ' · Hlídač označuje smlouvu za vadnou' : ''}`,
             firmy: protistrana.ico ? [protistrana.ico] : [],
           }),
         );
@@ -106,9 +106,9 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
     {protistrana.ico ? (
       <>IČO <span class="mono">{protistrana.ico}</span></>
     ) : (
-      <>bez IČO — registr smluv ho u téhle protistrany neuvádí, záznamy se slučují podle názvu</>
+      <>bez IČO, registr smluv ho tady neuvádí a záznamy spojujeme podle názvu</>
     )} ·
-    {smer === 'vydaj' ? ' dodavatel — město platí' : ' odběratel — město inkasuje'}
+    {smer === 'vydaj' ? ' dodavatel, město mu platí' : ' odběratel, platí městu'}
     {protistrana.ico && (
       <>
         {' · '}
@@ -152,15 +152,15 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
       <GrafKarta
         id="detail-objem"
         nadpis="Platby po letech"
-        popis="Rok bez jediné platby je nulový sloupec, ne vynechané místo — jinak by nebylo poznat, kdy spolupráce začala a kdy skončila."
+        popis="Rok bez jediné platby je v grafu nulový sloupec. Díky tomu je vidět, kdy spolupráce začala a kdy skončila."
         varianty={varianty}
       />
     ) : (
       <section class="karta">
         <h2 class="karta__nadpis">Platby po letech</h2>
         <p>
-          V datech není u téhle protistrany žádná platba, kterou by šlo zařadit do roku —
-          typicky proto, že její smlouvy registr označuje za vadné. Samotné smlouvy jsou vypsané níže.
+          V datech tu nemáme žádnou platbu, kterou by šlo zařadit do roku. Bývá to tím,
+          že smlouvy registr označuje za vadné. Samotné smlouvy jsou vypsané níže.
         </p>
       </section>
     )
@@ -172,9 +172,9 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
         id="osa-protistrany"
         nadpis="Časová osa vztahu s městem"
         udalosti={naOse}
-        popis="Jednotlivé záznamy jako značky na spojité časové ose. Na rozdíl od grafu po letech je z ní vidět i rozložení uvnitř roku — jestli šlo o jednu velkou zakázku, nebo o pravidelný přísun."
+        popis="Každý záznam je značka na časové ose. Na rozdíl od grafu po letech tu vidíte i rozložení uvnitř roku, tedy jestli šlo o jednu velkou zakázku, nebo o pravidelné platby."
         zdroje={zdrojeOsy}
-        neuplnost="Osa obsahuje jen to, co je zveřejněné v registru smluv a v našich datech. Plnění, faktury ani objednávky mimo registr v ní nejsou. Spojení usnesení se smlouvou je odhad — na ose má dutou značku a nesmí se číst jako doložený fakt."
+        neuplnost="Na ose je jen to, co je zveřejněné v registru smluv a v našich datech. Plnění, faktury ani objednávky mimo registr tu nejsou. Spojení usnesení se smlouvou je odhad. Na ose má dutou značku a doložené není."
       />
     )
   }
@@ -182,11 +182,11 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
   {
     protistrana.subjekty && protistrana.subjekty.length > 0 && (
       <section class="karta">
-        <h2 class="karta__nadpis">Od kterých subjektů města peníze tekly</h2>
+        <h2 class="karta__nadpis">Od kterých organizací města peníze šly</h2>
         <ul>
           {protistrana.subjekty.map((s) => (
             <li>
-              {nazvySubjektu.get(s) ?? 'Subjekt'} <span class="mono">({s})</span>
+              {nazvySubjektu.get(s) ?? 'Organizace'} <span class="mono">({s})</span>
             </li>
           ))}
         </ul>
