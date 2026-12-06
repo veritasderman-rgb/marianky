@@ -114,6 +114,8 @@ const JMENA: [string, boolean[]][] = [
   ['mánesov[aěou]', [true]],
   ['křižíkov[aěou]', [true]],
   ['ibsenov[aěou]', [true]],
+  ['anglick[áéou]', [true]],
+  ['f\\. chopina', [true, true]],
   ['chopinov[aěou]', [true]],
   ['libušin[aěou]', [true]],
   ['dyleňsk\\p{L}*', [true]],

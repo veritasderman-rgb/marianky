@@ -158,7 +158,7 @@ Proto: sloupec vlastnictví v tabulkách, přepínač „všechny / jen mimo mě
 
 ### 3.6 Mapy
 
-Kreslit jako **SVG generované při buildu z GeoJSON**, stejně jako ostatní grafy. Žádná mapová knihovna ani dlaždice z cizího serveru — data jsou známá při buildu a runtime knihovna by jen zpomalovala a přidala závislost na cizí službě.
+Kreslit jako **SVG generované při buildu z GeoJSON**, stejně jako ostatní grafy. Žádná mapová knihovna: data jsou známá při buildu a runtime knihovna by jen zpomalovala. Jediná výjimka z pravidla „nic z cizího serveru“ je podkladová mapa na `/mapa`: dlaždice OpenStreetMap, které prohlížeč stáhne, až když se čtenář k mapě posune. U mapy musí být uvedení autorů („přispěvatelé OpenStreetMap“) a věta, že podklad jde z cizího serveru. Vrstvy samotné zůstávají SVG z buildu a fungují i bez podkladu.
 
 Souřadnice převádět do jednotné projekce při buildu. Vždy uvést **zdroj a licenci** dat (OpenStreetMap to vyžaduje).
 

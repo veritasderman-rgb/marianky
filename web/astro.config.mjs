@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import nazvyPoBuildu from './nazvy-po-buildu.mjs';
 
 /* Veřejná adresa webu je na JEDNOM místě: config/zpravy.json, pole `web`.
    Čte ji i pipeline (odkazy v e-mailech a RSS). Tady z ní vzniká `site`:
@@ -30,6 +31,7 @@ export default defineConfig({
         return { ...polozka, url: u.href };
       },
     }),
+    nazvyPoBuildu(),
   ],
   output: 'static',
   trailingSlash: 'ignore',
