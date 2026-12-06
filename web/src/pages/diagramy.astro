@@ -23,9 +23,55 @@ const zRejstriku = nactiRejstrikDiagramu();
    se to sbírá. Čtenář přišel kvůli městu, ne kvůli našemu běhu. */
 const PORADI = ['holding', 'vedeni', 'propojeni', 'retez', 'komise-rada', 'tagy', 'zdroje', 'beh', 'model'];
 
-const diagramy: Diagram[] = PORADI.map((id) => nactiDiagram(id).data).filter(
-  (d): d is Diagram => Boolean(d),
-);
+/* Dvě schémata jsou o tom, jak web funguje uvnitř (týdenní sběr a uložení
+   dat). Jejich texty z dat jsou psané pro vývojáře („sběrače“, „JSON
+   soubory“), tak je tu říkáme čtenáři. Čísla se berou z původního popisu,
+   nic se nevymýšlí. Když popis tvar nemá, nechá se, jak je. */
+function proCtenare(d: Diagram): Diagram {
+  if (d.id === 'beh') {
+    const m = d.popis.match(/(\d+)\s+sběrač\S*,\s*(\d+)\s+navazující\S*\s+modul\S*,\s*z toho\s+(\d+)\s+povinn/);
+    const popis = m
+      ? `Každou neděli běží ${cislo(Number(m[1]))} ${sklonuj(Number(m[1]), 'krok, který stahuje', 'kroky, které stahují', 'kroků, které stahují')} data ze zdrojů, ` +
+        `a ${cislo(Number(m[2]))} ${sklonuj(Number(m[2]), 'další, který z nich počítá', 'další, které z nich počítají', 'dalších, které z nich počítají')} přehledy. ` +
+        `Povinných je ${cislo(Number(m[3]))}: když některý z nich selže, nové vydání nevyjde. Schéma se čte zleva doprava.`
+      : d.popis;
+    return {
+      ...d,
+      nazev: 'Jak každý týden sbíráme data',
+      popis,
+      metodika: [
+        'Schéma kreslíme přímo ze seznamu kroků, které program v neděli spouští. Se skutečností se proto nemůže rozejít.',
+        'Povinný krok je nakreslený plně. Když selže, nové vydání nevyjde. Nepovinný krok jen chybí a sekce, které se týká, to o sobě napíše.',
+        'Pořadí uvnitř jedné vrstvy je závazné. Spojení usnesení se smlouvami a propojení lidí s firmami potřebují hotový součet peněz. Časová osa potřebuje obojí a týdenní vydání úplně všechno.',
+      ],
+    };
+  }
+  if (d.id === 'model') {
+    const m = d.popis.match(/(\d+)\s+entit\S*\s+a\s+(\d+)\s+vztah/);
+    const popis = m
+      ? `${cislo(Number(m[1]))} ${sklonuj(Number(m[1]), 'druh', 'druhy', 'druhů')} údajů, třeba jednání, osoba, smlouva nebo firma, ` +
+        `a ${cislo(Number(m[2]))} ${sklonuj(Number(m[2]), 'vztah', 'vztahy', 'vztahů')} mezi nimi. Údaje nejsou v databázi, ukládáme je do obyčejných datových souborů.`
+      : d.popis;
+    return {
+      ...d,
+      popis,
+      metodika: [
+        'Údaje nejsou v databázi. Leží v datových souborech a spojuje je společná hodnota: IČO firmy, označení osoby nebo číslo bodu usnesení.',
+        'Vztah označený jako odhad ve zdrojích oporu nemá, spočítali jsme ho sami. Týká se to spojení usnesení se smlouvou. Je to nejcennější a zároveň nejméně jistá věc v celém přehledu.',
+        'Vztah označený jako ověřovaný vzniká dohledáním jména v rejstříku. Má vlastní stav ověření a nejistou shodu nevydáváme za potvrzenou.',
+      ],
+    };
+  }
+  if (d.id === 'propojeni' && /sedí/.test(d.nazev)) {
+    /* Hlídač státu dokládá zápis ve firmě, ne to, že tam člověk dnes sedí. */
+    return { ...d, nazev: 'Kdo je v jakých firmách uvedený' };
+  }
+  return d;
+}
+
+const diagramy: Diagram[] = PORADI.map((id) => nactiDiagram(id).data)
+  .filter((d): d is Diagram => Boolean(d))
+  .map(proCtenare);
 
 const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
 const nakreslene = diagramy.filter((d) => d.stav === 'ok');
@@ -39,7 +85,7 @@ const seznam = (d: Diagram[]) => d.map((x) => x.nazev.charAt(0).toLowerCase() + 
 const n = diagramy.length;
 const uvod =
   n > 0
-    ? `${cislo(n)} ${sklonuj(n, 'schéma ukazuje', 'schémata ukazují', 'schémat ukazuje')}, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding nebo kdo sedí v kterých firmách.`
+    ? `${cislo(n)} ${sklonuj(n, 'schéma ukazuje', 'schémata ukazují', 'schémat ukazuje')}, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding nebo kdo je v kterých firmách uvedený.`
     : 'Schémata ukazují, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding.';
 const veta =
   nakreslene.length > 0
@@ -75,7 +121,7 @@ const popis = popisZDat(
   {veta && <Odpoved veta={veta} />}
   <p class="diagramy-doplnek">
     Schémata jsou doplněk. Kreslí údaje, které jsou podrobně v tabulkách jinde na webu, třeba
-    v sekcích <a href="/penize">Peníze města</a>, <a href="/lide">Lidé</a> a <a href="/retez">Od usnesení k penězům</a>.
+    v sekcích <a href="/penize">Peníze města</a>, <a href="/lide">Lidé</a> a <a href="/retez">Od usnesení ke smlouvě a k penězům</a>.
   </p>
 
   <StavDat
@@ -83,7 +129,7 @@ const popis = popisZDat(
     zdroj={zRejstriku.zdroj}
     co="Schémata"
     prazdno={zRejstriku.stav === 'ok' && diagramy.length === 0}
-    modul="pipeline/diagramy.py"
+    modul="naše týdenní přepočty"
     poznamky={[
       'Schémata každý týden přepočítáváme. Když do holdingu přibude firma, objeví se i ve schématu.',
     ]}
@@ -108,10 +154,9 @@ const popis = popisZDat(
 
   <JakPocitame>
     <p>
-      Schémata nekreslíme ručně. Počítá je modul <code>pipeline/diagramy.py</code> ze
-      stejných dat jako zbytek webu a web z nich při sestavení skládá obrázek. Když se změní
-      data, změní se i schéma. Barvy bere z nastavení vzhledu, takže funguje ve světlém
-      i tmavém režimu.
+      Schémata nekreslíme ručně. Program je počítá každý týden ze stejných dat jako zbytek
+      webu. Když se změní data, změní se i schéma. Barvy jsou stejné jako na celém webu,
+      takže schémata fungují ve světlém i tmavém režimu.
     </p>
     {zDat.length > 0 && (
       <p>
@@ -119,8 +164,8 @@ const popis = popisZDat(
           Z dat {zDat.length === 1 ? 'je' : 'jsou'} {cislo(zDat.length)}{' '}
           {sklonuj(zDat.length, 'schéma', 'schémata', 'schémat')}:
         </strong>{' '}
-        {seznam(zDat)}. Týdenní běh čteme přímo z <code>run_tyden.py</code>, takže odpovídá
-        tomu, co se v neděli opravdu spustí.
+        {seznam(zDat)}. Schéma týdenního sběru kreslíme přímo z programu, který data sbírá,
+        takže odpovídá tomu, co se v neděli opravdu spustí.
       </p>
     )}
     {zeZadani.length > 0 && (
@@ -128,14 +173,8 @@ const popis = popisZDat(
         <strong>
           {cislo(zeZadani.length)} {sklonuj(zeZadani.length, 'schéma jsme sestavili', 'schémata jsme sestavili', 'schémat jsme sestavili')} sami:
         </strong>{' '}
-        {seznam(zeZadani)}. Ze stažených dat se odvodit nedají, jsou napsané v{' '}
-        {[...new Set(zeZadani.map((d) => d.zdroj))].map((z, i) => (
-          <>
-            {i > 0 && ', '}
-            <code>{z}</code>
-          </>
-        ))}
-        . Píšeme to i přímo u schématu, aby bylo jasné, co tvrdíme my a co vyplývá z dat.
+        {seznam(zeZadani)}. Ze stažených dat se odvodit nedají, popisují, jak je web postavený.
+        Píšeme to i přímo u schématu, aby bylo jasné, co tvrdíme my a co vyplývá z dat.
       </p>
     )}
     <p>

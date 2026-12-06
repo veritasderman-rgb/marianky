@@ -24,11 +24,14 @@ import { cislo, datum, datumKratke, kc, kcZkraceno, nazevOrganu, polidstiData, s
 import { jsonLdDataset, popisZDat } from '../lib/seo';
 import { bezVerzalek } from '../lib/text';
 import Tabulka from './retez/_Tabulka.astro';
+import { cistyNazev } from '../lib/penize';
 import {
   KARET,
   NADPISY,
   UKAZKA,
+  NAZEV_STRANKY,
   adresaDruhu,
+  lidskaMetodikaRetezu,
   nactiRetezAVse,
   popisJistotyCisty,
   type Druh,
@@ -86,7 +89,7 @@ const dlazdice: Polozka[] = maData
   : [];
 
 const veta = maData
-  ? `Mezi usneseními a smlouvami jsme našli ${cislo(retezy.length)} možných spojení. Pevně doložených je ${cislo(pocet('vysoka'))}, u ${cislo(pocet('nizka'))} jde jen o domněnku.`
+  ? `Mezi usneseními a smlouvami jsme našli ${cislo(retezy.length)} možných spojení. Pevně doložených je ${cislo(pocet('vysoka'))}, se střední jistotou ${cislo(pocet('stredni'))} (jedna z indicií chybí) a u ${cislo(pocet('nizka'))} jde jen o domněnku.${pocet(null) > 0 ? ` U ${cislo(pocet(null))} zdroj jistotu neuvádí.` : ''}`
   : '';
 const popis = popisZDat(
   maData
@@ -111,7 +114,7 @@ function popisOdstupu(r: Retez): string | null {
   const tvar = sklonuj(d, 'den', 'dny', 'dní');
   return r.odstup_dni >= 0
     ? `smlouva podepsaná ${cislo(d)} ${tvar} po usnesení`
-    : `smlouva podepsaná ${cislo(d)} ${tvar} PŘED usnesením`;
+    : `smlouva podepsaná ${cislo(d)} ${tvar} před usnesením`;
 }
 
 /* Schéma k této sekci. Kompletní sada je na /diagramy. */
@@ -119,11 +122,11 @@ const schemaRetez = nactiDiagram('retez').data;
 ---
 
 <Zaklad
-  titulek="Od usnesení ke smlouvě a k penězům"
+  titulek={NAZEV_STRANKY}
   aktivni="retez"
-  nadpis="Od usnesení ke smlouvě a k penězům"
+  nadpis={NAZEV_STRANKY}
   popis={popis}
-  drobecky={[{ nazev: 'Od usnesení ke smlouvě' }]}
+  drobecky={[{ nazev: NAZEV_STRANKY }]}
   jsonLd={jsonLdDataset({
     nazev: 'Spojení usnesení a smluv města Mariánské Lázně',
     popis,
@@ -234,9 +237,9 @@ const schemaRetez = nactiDiagram('retez').data;
                         {r.smlouva?.protistrana && (
                           <span class="retez-krok__doplnek">
                             {r.smlouva.ico && zname.has(r.smlouva.ico) ? (
-                              <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(r.smlouva.protistrana)}</a>
+                              <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(cistyNazev(r.smlouva.protistrana))}</a>
                             ) : (
-                              bezVerzalek(r.smlouva.protistrana)
+                              bezVerzalek(cistyNazev(r.smlouva.protistrana))
                             )}
                           </span>
                         )}
@@ -366,12 +369,15 @@ const schemaRetez = nactiDiagram('retez').data;
           usnesení a smlouvy spojovali.
         </p>
         <dl class="metodika">
-          {zRetezu.data.metodika.map((m) => (
-            <>
-              <dt>{m.klic.replace(/_/g, ' ')}</dt>
-              <dd>{polidstiData(m.text)}</dd>
-            </>
-          ))}
+          {zRetezu.data.metodika.map((m) => {
+            const l = lidskaMetodikaRetezu(m.klic, m.text);
+            return (
+              <>
+                <dt>{l.nadpis}</dt>
+                <dd>{polidstiData(l.text)}</dd>
+              </>
+            );
+          })}
         </dl>
       </JakPocitame>
     )

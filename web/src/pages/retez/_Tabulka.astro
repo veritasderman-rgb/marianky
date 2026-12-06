@@ -4,6 +4,8 @@
  * (ukázka) i podstránky `/retez/<druh>` (úplný seznam po stránkách).
  */
 import { bezVerzalek } from '../../lib/text';
+import { cistyNazev } from '../../lib/penize';
+import NapovedaPosunu from '../penize/_NapovedaPosunu.astro';
 import { cislo, datumKratke, kc, nazevOrganu, orez, sklonuj } from '../../lib/format';
 import type { NespojeneUsneseni, NespojenaSmlouva, Retez } from '../../lib/vazby';
 import type { Druh } from './_spolecne';
@@ -32,6 +34,7 @@ const smlouvy = druh === 'bez-usneseni' ? (radky as NespojenaSmlouva[]) : [];
 const usneseni = druh === 'bez-smlouvy' ? (radky as NespojeneUsneseni[]) : [];
 ---
 
+<NapovedaPosunu />
 <div class="tabulka-obal">
   <table>
     {
@@ -71,9 +74,9 @@ const usneseni = druh === 'bez-smlouvy' ? (radky as NespojeneUsneseni[]) : [];
                 </td>
                 <td>
                   {r.smlouva?.ico && zname.has(r.smlouva.ico) ? (
-                    <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(r.smlouva.protistrana)}</a>
+                    <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(cistyNazev(r.smlouva.protistrana))}</a>
                   ) : (
-                    bezVerzalek(r.smlouva?.protistrana) || '—'
+                    bezVerzalek(cistyNazev(r.smlouva?.protistrana)) || '—'
                   )}
                 </td>
                 <td class="cislo">{kc(r.smlouva?.castka_czk ?? null)}</td>
@@ -110,9 +113,9 @@ const usneseni = druh === 'bez-smlouvy' ? (radky as NespojeneUsneseni[]) : [];
                 </td>
                 <td>
                   {s.ico && zname.has(s.ico) ? (
-                    <a href={`/penize/${s.ico}`}>{bezVerzalek(s.protistrana ?? s.ico)}</a>
+                    <a href={`/penize/${s.ico}`}>{bezVerzalek(cistyNazev(s.protistrana ?? s.ico))}</a>
                   ) : (
-                    bezVerzalek(s.protistrana ?? 'neuvedena')
+                    bezVerzalek(cistyNazev(s.protistrana ?? 'neuvedena'))
                   )}
                 </td>
                 <td>{s.subjekt ?? '—'}</td>

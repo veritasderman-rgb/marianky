@@ -35,6 +35,15 @@ const KLUBU_ROVNOU = 12;
 const klubySeSmlouvou = sport.kluby.filter((k) => k.odMesta !== null);
 const klubyOstatni = sport.kluby.filter((k) => k.odMesta === null);
 const maOrganigram = o.stav === 'ok' && (o.zastupitelu ?? 0) > 0;
+
+/* Názvy komisí mají uvnitř čárky („lázeňství, CR a UNESCO“), proto se
+   oddělují středníkem. Zkratky z úředních názvů se rozepíšou. */
+const ZKRATKY_KOMISI: [RegExp, string][] = [
+  [/\bCR\b/g, 'cestovního ruchu'],
+  [/\bMA21\b/g, 'místní Agendy 21'],
+];
+const nazevKomise = (nazev: string) =>
+  ZKRATKY_KOMISI.reduce((t, [vzor, za]) => t.replace(vzor, za), nazev.replace(/^Komise /i, ''));
 ---
 
 <section class="jak-mesto" id="jak-mesto-funguje" aria-labelledby="jak-mesto-nadpis">
@@ -87,7 +96,7 @@ const maOrganigram = o.stav === 'ok' && (o.zastupitelu ?? 0) > 0;
                 <span class="organigram__vetev">
                   Radí jí <a href="/komise"><em>{cislo(o.komise.length)} {sklonuj(o.komise.length, 'komise', 'komise', 'komisí')}</em></a>:{' '}
                   {o.komise.map((k, i) => (
-                    <>{i > 0 && ', '}{k.nazev.replace(/^Komise /i, '')}</>
+                    <>{i > 0 && '; '}{nazevKomise(k.nazev)}</>
                   ))}
                 </span>
               )}
@@ -115,7 +124,7 @@ const maOrganigram = o.stav === 'ok' && (o.zastupitelu ?? 0) > 0;
               )}
               <span>
                 Úředníci chystají podklady pro radu a zastupitelstvo a zařizují,
-                co se schválí. U nich také vyřídíte občanku, stavební povolení
+                co se schválí. U nich také vyřídíte občanský průkaz, stavební povolení
                 nebo poplatky.
                 {o.tajemnik && <> Úřad vede tajemník {o.tajemnik.jmeno}.</>}
               </span>

@@ -13,24 +13,19 @@ import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
 import Odpoved from '../components/Odpoved.astro';
+import TabulkaUkolu from '../components/TabulkaUkolu.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiSlibnik, type Ukol } from '../lib/radnice';
 import { grafRadaPoLetech, type BodRady } from '../lib/grafy_rady';
 import { souvisleRoky } from '../lib/grafy';
-import { cislo, datumKratke, nazevOrganu, sklonuj } from '../lib/format';
+import { cislo, datumKratke, sklonuj } from '../lib/format';
 import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 const zSlibniku = nactiSlibnik();
 const souhrn = zSlibniku.data.souhrn;
 const ukoly = zSlibniku.data.ukoly ?? [];
 const maData = ukoly.length > 0;
-
-const NAZVY_STAVU: Record<string, string> = {
-  bezi: 'termín běží',
-  termin_uplynul: 'termín uplynul, výsledek není veřejný',
-  bez_terminu: 'bez termínu',
-};
 
 /* ── Dlaždice ─────────────────────────────────────────────────────────── */
 
@@ -49,8 +44,7 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Termín uplynul',
         hodnota: cislo(souhrn.termin_uplynul),
-        doplnek: 'jak to dopadlo, není veřejné',
-        stav: souhrn.termin_uplynul > 0 ? { uroven: 'pozor', text: 'kontrola plnění je neveřejná' } : undefined,
+        doplnek: 'termín už je pryč',
       },
       {
         popisek: 'S navazujícím usnesením',
@@ -102,7 +96,7 @@ const tabulkyTerminu = [
     id: 'po-terminu',
     nadpis: `Úkoly po termínu (${cislo(poTerminu.length)})`,
     podnadpis:
-      'Od nejnovějšího termínu. „Termín uplynul“ neříká, že úkol splněn nebyl. Výsledek kontroly plnění město nezveřejňuje. Navazující usnesení uvádíme jen tehdy, když na úkol výslovně odkazuje číslem.',
+      'Od nejnovějšího termínu. Prvních 20 je vidět hned, zbytek se rozbalí pod tabulkou. Navazující usnesení uvádíme jen tehdy, když na úkol výslovně odkazuje číslem.',
     radky: poTerminu,
   },
   {
@@ -115,7 +109,7 @@ const tabulkyTerminu = [
 const stavK = zSlibniku.data.hodnoceno_k ?? null;
 
 const uvod =
-  'Úkoly, které rada a zastupitelstvo v usneseních uložily, a jejich termíny. Jestli byly splněny, z veřejných dat zjistit nejde.';
+  'Úkoly, které rada a zastupitelstvo v usneseních uložily, a jejich termíny.';
 const popis = popisZDat(
   maData
     ? `Slibník města Mariánské Lázně: ${cislo(souhrn.ukolu)} úkolů z usnesení rady a zastupitelstva, ${cislo(souhrn.termin_uplynul)} z nich je po termínu. Jestli byly splněny, veřejná data neříkají.`
@@ -161,49 +155,7 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
             <section class="karta" id={t.id}>
               <h2 class="karta__nadpis">{t.nadpis}</h2>
               <p class="karta__podnadpis">{t.podnadpis}</p>
-              <div class="tabulka-obal">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Uloženo</th>
-                      <th scope="col">Úkol</th>
-                      <th scope="col">Komu</th>
-                      <th scope="col" class="cislo">Termín</th>
-                      <th scope="col">Stav</th>
-                      <th scope="col">Navazující usnesení</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.radky.map((u) => (
-                      <tr>
-                        <td class="cislo">
-                          {datumKratke(u.datum_ulozeni)}
-                          <br />
-                          <span class="stav-dat__zdroj">{nazevOrganu(u.organ ?? '')}</span>
-                        </td>
-                        <td>
-                          {u.url ? <a href={u.url} rel="noopener">{u.nazev ?? u.cislo_usneseni}</a> : (u.nazev ?? u.cislo_usneseni)}
-                          <br />
-                          <span class="stav-dat__zdroj">{u.citace.slice(0, 180)}{u.citace.length > 180 ? '…' : ''}</span>
-                        </td>
-                        <td>{u.adresat_typ}</td>
-                        <td class="cislo">{datumKratke(u.termin)}</td>
-                        <td>{NAZVY_STAVU[u.stav] ?? u.stav}</td>
-                        <td>
-                          {u.navazujici.length === 0
-                            ? '—'
-                            : u.navazujici.map((n, i) => (
-                                <>
-                                  {i > 0 && ', '}
-                                  {n.url ? <a href={n.url} rel="noopener">{n.cislo_usneseni ?? datumKratke(n.datum)}</a> : (n.cislo_usneseni ?? datumKratke(n.datum))}
-                                </>
-                              ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TabulkaUkolu radky={t.radky} limit={20} />
             </section>
           ))
         }

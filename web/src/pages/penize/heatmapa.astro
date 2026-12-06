@@ -12,11 +12,13 @@ import GrafKarta from '../../components/GrafKarta.astro';
 import JakPocitame from '../../components/JakPocitame.astro';
 import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
-import { nactiLidi, nactiProtistrany, nactiSmlouvy, spojStavy } from '../../lib/data';
+import { nactiLidi, spojStavy } from '../../lib/data';
 import { popisObdobi, volebniObdobi } from '../../lib/obdobi';
 import { grafHeatmapa } from '../../lib/grafy';
 import {
   indexujSmlouvy,
+  nactiProtistranyCiste,
+  nactiSmlouvyCiste,
   podleSmeru,
   radkyHeatmapy,
   rokyZProtistran,
@@ -31,8 +33,8 @@ const POCET_LET = 11;
 /** Kolik firem na pohled. Víc by stránku zbytečně nafouklo. */
 const MAX_RADKU = 25;
 
-const zProtistran = nactiProtistrany();
-const zSmluv = nactiSmlouvy();
+const zProtistran = nactiProtistranyCiste();
+const zSmluv = nactiSmlouvyCiste();
 const { poznamky } = spojStavy(zProtistran, zSmluv);
 
 const protistrany = zProtistran.data.protistrany ?? [];
@@ -70,14 +72,14 @@ function varianta(smer: Smer, popisek: string): Varianta | null {
     if (vetaObdobi) graf.poznamky.push(vetaObdobi);
   }
   if (!indexSmluv.dostupny || !indexSmluv.smery.has(smer)) {
-    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech nemáme. Po najetí na buňku se ukáže jen částka.');
+    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech nemáme. Po najetí na buňku se ukáže jen hodnota smluv.');
   }
   graf.poznamky.push(
     `Ukazujeme ${cislo(radky.length)} největších z ${cislo(mnozina.length)} firem se smlouvou v letech ${odRoku}–${doRoku}.` +
       (vynechano > 0 ? ` Ostatní jsou v úplném seznamu.` : ''),
   );
   graf.poznamky.push(
-    'Prázdná buňka s rámečkem znamená rok bez jediné platby. Nejsvětlejší odstín znamená malou, ale skutečnou částku.',
+    'Prázdná buňka s rámečkem znamená rok bez jediné smlouvy. Nejsvětlejší odstín znamená malou, ale skutečnou hodnotu smluv.',
   );
   return { klic: smer, popisek, graf, rampa: { od: graf.rampaOd, doo: graf.rampaDo } };
 }
@@ -87,7 +89,7 @@ const varianty = maData
   : [];
 
 const veta = maData
-  ? `Mřížka ukazuje ${cislo(MAX_RADKU)} největších dodavatelů města a roky z období ${odRoku}–${doRoku}, ve kterých podle registru smluv dostávali peníze.`
+  ? `Mřížka ukazuje ${cislo(MAX_RADKU)} největších dodavatelů města a roky z období ${odRoku}–${doRoku}, ve kterých podle registru smluv měli smlouvy s městem.`
   : '';
 const popis = popisZDat(
   maData
@@ -114,7 +116,7 @@ const popis = popisZDat(
   <StavDat
     stav={zProtistran.stav}
     zdroj={zProtistran.zdroj}
-    co="Přehled plateb města"
+    co="Přehled smluv města"
     prazdno={zProtistran.stav === 'ok' && protistrany.length === 0}
     modul="A3 Peníze"
     poznamky={poznamky.filter((p) => p !== zProtistran.poznamka)}
@@ -128,7 +130,7 @@ const popis = popisZDat(
         <GrafKarta
           id="heatmapa"
           nadpis="Firmy podle let"
-          popis="Řádek je firma, sloupec rok. Čím sytější buňka, tím víc peněz. Aktuální rok je vlevo a čas běží doprava do minulosti. Řádky jsou seřazené od firem s nejnovější smlouvou. Kliknutím na buňku otevřete detail firmy."
+          popis="Řádek je firma, sloupec rok. Čím sytější buňka, tím vyšší hodnota smluv. Aktuální rok je vlevo a čas běží doprava do minulosti. Řádky jsou seřazené od firem s nejnovější smlouvou. Kliknutím na buňku otevřete detail firmy."
           varianty={varianty}
         />
 

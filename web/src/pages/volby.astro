@@ -20,7 +20,7 @@ import JakPocitame from '../components/JakPocitame.astro';
 import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
-import { nactiLidi, spojStavy } from '../lib/data';
+import { nactiJson, nactiLidi, spojStavy } from '../lib/data';
 import {
   hlavniVolba,
   nactiGeometrieOkrsku,
@@ -395,7 +395,7 @@ const zCyklu: UdalostOsy[] = konane.flatMap((c) =>
       presnost: v.datum ? 'den' : 'rok',
       druh: 'volby',
       nadpis: popisCyklu(c, v),
-      odkaz: `#volba-${v.id}`,
+      odkaz: `/volby/${v.id}`,
       jistota: 'fakt',
       zdroj: zPrehledu.data.zdroj ?? c.zdroj ?? c.cesta,
       detail: `účast ${pct(v.celkem.ucast)}, zapsaných voličů ${pocet(v.celkem.volicu)}${
@@ -464,12 +464,24 @@ const popisMapyViteze =
 
 /* ── Odpověď nahoře a popis stránky ────────────────────────────────────── */
 
-const stavK = ((zPrehledu.data as { generovano?: string } | null)?.generovano ?? '').slice(0, 10) || null;
+const stavK = (nactiJson<{ generovano?: string }>('opendata/volby/prehled.json', {}).data?.generovano ?? '').slice(0, 10) || null;
+
+/* Poznámky zdrojových souborů někdy mluví jazykem programu. Čtenáři se tu přepisují. */
+function poznamkaCesky(t: string | null | undefined): string | null {
+  if (!t) return null;
+  return t
+    .replace(
+      /Datum `plati_od` u každého okrsku je tvrzení zdroje o tom, odkdy ta hranice platí\./,
+      'Odkdy která hranice platí, uvádí zdroj u každého okrsku.',
+    )
+    .replace(/NEPLATÍ/g, 'neplatí')
+    .replace(/`/g, '');
+}
 const nejvicMandatu = (() => {
   const strany = posledniVolba?.strany ?? [];
   const max = Math.max(0, ...strany.map((x) => x.mandaty ?? 0));
   if (max === 0) return null;
-  return { max, nazvy: strany.filter((x) => x.mandaty === max).map((x) => x.zkratka ?? x.nazev) };
+  return { max, nazvy: strany.filter((x) => x.mandaty === max).map((x) => x.nazev) };
 })();
 const vetaVolby =
   posledniKomunalni && posledniVolba
@@ -566,7 +578,7 @@ const popis = popisZDat(vetaVolby ? `${vetaVolby} Výsledky po okrscích, účas
                 proMapu.geo.sedi
                   ? `Hranice okrsků platí k roku ${proMapu.geo.vrstva.platiK}, tedy k roku těchto voleb.`
                   : `Hranice okrsků k roku ${proMapu.c.rok} nemáme. Použili jsme hranice platné k roku ${proMapu.geo.vrstva.platiK}, v době voleb mohly okrsky vypadat jinak.`,
-                ...(proMapu.geo.vrstva.poznamka ? [proMapu.geo.vrstva.poznamka] : []),
+                ...(poznamkaCesky(proMapu.geo.vrstva.poznamka) ? [poznamkaCesky(proMapu.geo.vrstva.poznamka) as string] : []),
                 ...(proMapu.g.nesparovano.length > 0
                   ? [
                       `Okrsky ${proMapu.g.nesparovano.join(', ')} v mapě chybí, protože k nim nemáme hranice. V tabulce a v grafech jsou.`,
@@ -660,111 +672,53 @@ const popis = popisZDat(vetaVolby ? `${vetaVolby} Výsledky po okrscích, účas
         {zVyhrady.data.poznamka && (
           <section class="karta">
             <h2 class="karta__nadpis">Co o okrscích víme a co ne</h2>
-            <p>{zVyhrady.data.poznamka}</p>
+            <p>{poznamkaCesky(zVyhrady.data.poznamka)}</p>
             <dl class="metodika">
               {zVyhrady.data.coVime && (
                 <>
                   <dt>Víme</dt>
-                  <dd>{zVyhrady.data.coVime}</dd>
+                  <dd>{poznamkaCesky(zVyhrady.data.coVime)}</dd>
                 </>
               )}
               {zVyhrady.data.coNevime && (
                 <>
                   <dt>Nevíme</dt>
-                  <dd>{zVyhrady.data.coNevime}</dd>
+                  <dd>{poznamkaCesky(zVyhrady.data.coNevime)}</dd>
                 </>
               )}
             </dl>
           </section>
         )}
 
-        <h2>Výsledky jednotlivých voleb</h2>
-
-        {konane.map((c) =>
-          c.volby.map((v) => (
-            <section class="karta" id={`volba-${v.id}`}>
-              <h3 class="karta__nadpis">{popisCyklu(c, v)}</h3>
-              <p class="karta__podnadpis">
-                {v.datum ? `Volilo se ${datumVolne(v.datum)}. ` : 'Kdy přesně se volilo, nevíme. '}
-                Zapsaných voličů {pocet(v.celkem.volicu)}, vydaných obálek {pocet(v.celkem.obalky)},
-                účast {pct(v.celkem.ucast)}. Okrsků: {cislo(v.okrsky.length)}.
-                {v.mandatu !== null && ` Rozdělovalo se ${cislo(v.mandatu)} mandátů.`}
-                {v.kandidatu !== null && ` Kandidátů: ${cislo(v.kandidatu)}.`}
-              </p>
-
-              {v.strany.length > 0 && (
-                <div class="tabulka-obal">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Kandidátka</th>
-                        <th scope="col" class="cislo">Hlasů</th>
-                        <th scope="col" class="cislo">Podíl</th>
-                        <th scope="col" class="cislo">Mandátů</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {v.strany.map((s) => (
-                        <tr>
-                          <td>
-                            {s.nazev}
-                            {s.zkratka && s.zkratka !== s.nazev && (
-                              <span class="stav-dat__zdroj"> ({s.zkratka})</span>
-                            )}
-                          </td>
-                          <td class="cislo">{pocet(s.hlasy)}</td>
-                          <td class="cislo">{pct(s.podil)}</td>
-                          <td class="cislo">{s.mandaty === null ? 'nerozdělují se' : cislo(s.mandaty)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+        <h2 id="vsechny-volby">Výsledky jednotlivých voleb</h2>
+        <p class="uvod">
+          Každé volby mají vlastní stránku s tabulkou kandidátek, hlasy, mandáty a zvolenými
+          zastupiteli. Tady je přehled.
+        </p>
+        <div class="tabulka-obal">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Volby</th>
+                <th scope="col">Konaly se</th>
+                <th scope="col" class="cislo">Účast</th>
+                <th scope="col">Nejvíc hlasů</th>
+              </tr>
+            </thead>
+            <tbody>
+              {konane.flatMap((c) =>
+                c.volby.map((v) => (
+                  <tr>
+                    <td><a href={`/volby/${v.id}`}>{popisCyklu(c, v)}</a></td>
+                    <td>{v.datum ? datumVolne(v.datum) : '—'}</td>
+                    <td class="cislo">{pct(v.celkem.ucast)}</td>
+                    <td>{v.strany[0]?.nazev ?? 'v datech není'}</td>
+                  </tr>
+                )),
               )}
-
-              {v.zvoleni.length > 0 && (
-                <>
-                  <h4>Zvolení zastupitelé</h4>
-                  <div class="tabulka-obal">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Jméno</th>
-                          <th scope="col">Kandidátka</th>
-                          <th scope="col" class="cislo">Hlasů</th>
-                          <th scope="col" class="cislo">Podíl</th>
-                          <th scope="col">Povolání podle kandidátní listiny</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {v.zvoleni.map((z) => {
-                          const odkaz = odkazNaOsobu(z.osoba_id);
-                          return (
-                            <tr>
-                              <td>{odkaz ? <a href={odkaz}>{z.jmeno}</a> : z.jmeno}</td>
-                              <td>{z.strana ?? 'v datech není'}</td>
-                              <td class="cislo">{pocet(z.hlasy)}</td>
-                              <td class="cislo">{pct(z.hlasyProc)}</td>
-                              <td>{z.povolani ?? '—'}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p class="graf-poznamka">
-                    Povolání uvádíme tak, jak stálo na kandidátní listině v době voleb. Na profil
-                    odkazujeme jen u zastupitelů, které máme v přehledu lidí.
-                  </p>
-                </>
-              )}
-
-              {v.strany.length === 0 && (
-                <p>U těchto voleb máme jen souhrnná čísla, výsledky jednotlivých kandidátek chybí.</p>
-              )}
-            </section>
-          )),
-        )}
+            </tbody>
+          </table>
+        </div>
 
         {nekonane.length > 0 && (
           <section class="karta">

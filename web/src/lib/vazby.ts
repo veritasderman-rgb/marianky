@@ -161,8 +161,26 @@ function rokZ(datum: string | null): number | null {
 /* Typ i popis žijí v `vztahy.ts`, protože je potřebuje i skript v prohlížeči
    a tenhle soubor sahá na disk. Re-export je tu, aby se nemusely přepisovat
    importy po celém webu. */
-export { popisVztahu, type VztahKMestu } from './vztahy';
+export type { VztahKMestu } from './vztahy';
 import type { VztahKMestu } from './vztahy';
+
+/** Popis vztahu firmy k městu. Mluví o smlouvách, ne o „obchodování“:
+ *  u spolků a klubů jde většinou o dotace a pronájmy. */
+export function popisVztahu(v: VztahKMestu): string {
+  if (v === 'mestsky-subjekt') return 'městská organizace nebo firma města';
+  if (v === 'obchoduje-s-mestem') return 'má smlouvy s městem';
+  if (v === 'bez-vazby-na-mesto') return 'smlouvu s městem v registru nemá';
+  return 'v datech není uvedeno';
+}
+
+/** Druh daru politické straně česky. Zdroj píše „FinancniDar“ a „NefinancniDar“. */
+export function popisDaru(druh: string | null): string {
+  if (!druh) return '—';
+  const k = druh.toLowerCase().replace(/[\s_-]/g, '');
+  if (k === 'financnidar') return 'finanční dar';
+  if (k === 'nefinancnidar') return 'věcný dar';
+  return druh;
+}
 
 export interface FirmaOsoby {
   ico: string | null;

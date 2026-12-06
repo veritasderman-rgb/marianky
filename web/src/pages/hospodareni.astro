@@ -13,6 +13,7 @@
  *      půlrok vedle celých roků by vypadal jako propad.
  *   3. `null` je „výkaz neuvádí", ne nula. Kde chybí, je mezera.
  */
+import NapovedaPosunu from './penize/_NapovedaPosunu.astro';
 import Zaklad from '../layouts/Zaklad.astro';
 import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
@@ -878,6 +879,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
               Oddíly rozpočtové skladby s největším rozdílem mezi schváleným rozpočtem a skutečností,
               bez převodů vlastním fondům. Kladný rozdíl znamená, že se utratilo víc, než prosincový plán čekal.
             </p>
+            <NapovedaPosunu />
             <div class="tabulka-obal">
               <table>
                 <thead>
@@ -989,6 +991,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
                 {zDotaci.data.rozpis.bez_roku > 0 &&
                   ` U ${cislo(zDotaci.data.rozpis.bez_roku)} ${sklonuj(zDotaci.data.rozpis.bez_roku, 'záznamu', 'záznamů', 'záznamů')} není v registru uvedený rok.`}
               </p>
+              <NapovedaPosunu />
               <div class="tabulka-obal">
                 <table>
                   <thead>
@@ -1046,6 +1049,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
                   že závěrka ve sbírce není.
                 </p>
               )}
+              <NapovedaPosunu />
               <div class="tabulka-obal">
                 <table>
                   <thead>
@@ -1121,6 +1125,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           )}
 
           {radkyOrganizaci.length > 0 && (
+            <NapovedaPosunu />
             <div class="tabulka-obal">
               <table>
                 <thead>

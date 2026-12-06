@@ -6,10 +6,10 @@
  * v registru vedena s nulou, rozpočtová položka byla čerpána na 0 Kč) jsou
  * ověřitelná — u každého je zdroj. Známka je HODNOCENÍ člověka, který audit
  * dělal. Stránka to říká na začátku, u tabulky i v metodice, protože rozdíl
- * mezi „tohle si můžete ověřit" a „takhle to hodnotíme" je celý smysl webu.
+ * mezi „tohle si můžete ověřit“ a „takhle to hodnotíme“ je celý smysl webu.
  *
  * A JEDNA VĚC, KTEROU STRÁNKA NETVRDÍ. U slibů z programového prohlášení má
- * sedm z dvanácti „pětek" stav „nedohledáno" — nepodařilo se najít veřejný
+ * sedm z dvanácti „pětek“ stav „nedohledáno“ — nepodařilo se najít veřejný
  * doklad o plnění. To NENÍ důkaz, že se nic nestalo, a stránka to nesmí
  * počítat mezi nesplněné. Stejná zásada, na které stojí /slibnik.
  */
@@ -31,6 +31,58 @@ const nacteno = nactiVysvedceni();
 const a = nacteno.data;
 const maData = a.projekty.length > 0;
 const s = a.souhrn;
+
+/* Texty z podkladového sešitu psal analytik pro sebe: rovné uvozovky, názvy polí,
+   poznámky k vykazování. Čtenáři se tu upravují na čitelnou češtinu. Obsah se nemění. */
+function cteni(t: string | null | undefined): string {
+  if (!t) return '';
+  return t
+    .replace(/„([^„“"\n]*)"/g, '„$1“')
+    .replace(/(^|[\s(])'([^'\n]+)'(?=[\s.,;:)]|$)/g, '$1„$2“')
+    .replace(/(^|[\s(])"([^"\n]+)"(?=[\s.,;:)]|$)/g, '$1„$2“')
+    .replace(/krajský záznam s amount_Approved = 0/g, 'krajský záznam, schválená částka je nula')
+    .replace(/amount_Approved/g, 'schválená částka')
+    .replace(/amount_Received/g, 'přijatá částka')
+    .replace(/POZNÁMKA K VYKAZOVÁNÍ:/g, 'Poznámka:')
+    .replace(/Zahájíme výstavu/g, 'Zahájíme výstavu [sic]')
+    .replace(/Vykázání jednoho ročníku běžné agendy jako samostatného „projektu“ nafukuje bilanci portálu\./, 'Vykázání jednoho ročníku běžné agendy jako samostatného „projektu“ zvyšuje počet projektů na portálu.');
+}
+
+/* Dvě položky metodiky v sešitu jsou psané jako interní pokyny pro autora.
+   Čtenáři se předkládají jako vysvětlení, kde je hodnocení slabší a kde nejpevnější. */
+function metodikaProCtenare(m: { nadpis: string; text: string }): { nadpis: string; text: string } {
+  if (/^Kde je tvrzení slabší/.test(m.nadpis)) {
+    return {
+      nadpis: 'Kde je naše tvrzení slabší',
+      text: cteni(
+        m.text
+          .replace(/^1\) Nedoložená dotace neznamená automaticky, že nebyla přiznána – rozhodnutí vydaná v posledních měsících nemusejí být publikována\. Formulujte jako „v žádném veřejném registru není evidována“, ne jako „město dotaci nedostalo“\./, '1) Nedoložená dotace neznamená, že nebyla přiznána. Rozhodnutí vydaná v posledních měsících nemusejí být zveřejněná. Proto píšeme „v žádném veřejném registru není evidována“ a nepíšeme „město dotaci nedostalo“.')
+          .replace(/ověřte ručně z běžného prohlížeče\./, 'ověřit to bude potřeba ručně z běžného prohlížeče.'),
+      ),
+    };
+  }
+  if (/^Co je naopak neprůstřelné/.test(m.nadpis)) {
+    return { nadpis: 'Co je doložené nejpevněji', text: cteni(m.text) };
+  }
+  return { nadpis: m.nadpis, text: cteni(m.text) };
+}
+
+const ZKRATKY: [string, string][] = [
+  ['PD', 'projektová dokumentace'],
+  ['SoD', 'smlouva o dílo'],
+  ['FVE', 'fotovoltaická elektrárna'],
+  ['EPC', 'energetické služby se zaručenou úsporou'],
+  ['design & build', 'zakázka, ve které zhotovitel projekt zpracuje a stavbu také postaví'],
+  ['NSA', 'Národní sportovní agentura'],
+  ['SFŽP', 'Státní fond životního prostředí'],
+  ['SFDI', 'Státní fond dopravní infrastruktury'],
+  ['OPŽP', 'Operační program Životní prostředí'],
+  ['IROP', 'Integrovaný regionální operační program'],
+  ['OPST', 'Operační program Spravedlivá transformace'],
+  ['ModF', 'Modernizační fond'],
+  ['ERÚ', 'Energetický regulační úřad'],
+  ['ČTK', 'Česká tisková kancelář'],
+];
 
 const tis = (t: number | null): string => (t === null ? '—' : `${cislo(Math.round(t))} tis. Kč`);
 const proc = (x: number | null): string => (x === null ? '—' : `${cislo(Math.round(x * 100))} %`);
@@ -121,7 +173,7 @@ const podleStavu: StavRadek[] = ['Dokončený', 'V realizaci', 'Plánovaný']
 
 const grafStavu = (): BodVodorovny[] =>
   podleStavu.map((r) => ({
-    nazev: `Portál hlásí „${r.stav}"`,
+    nazev: `Portál hlásí „${r.stav}“`,
     hodnota: Math.round((r.problemove / r.celkem) * 100),
     doplnky: [
       { l: 'Projektů celkem', v: cislo(r.celkem) },
@@ -133,7 +185,7 @@ const grafStavu = (): BodVodorovny[] =>
  *
  * Počítá se jen tam, kde portál dotaci UVÁDÍ a doložená je nula nebo nic.
  * Formulace je záměrně o registru, ne o městě: rozhodnutí z posledních
- * měsíců nemusí být zveřejněné, takže „není evidována" ≠ „nedostali ji".
+ * měsíců nemusí být zveřejněné, takže „není evidována“ ≠ „nedostali ji“.
  */
 const dotaceMimoRegistr: Projekt[] = a.projekty
   .filter((p) => (p.deklarovana_dotace_czk ?? 0) > 0 && !(p.dolozena_dotace_czk ?? 0))
@@ -142,9 +194,9 @@ const dotaceMimoRegistr: Projekt[] = a.projekty
 const objemMimoRegistr = dotaceMimoRegistr.reduce((n, p) => n + (p.deklarovana_dotace_czk ?? 0), 0);
 
 /* Kolik projektů má zdroj, ze kterého jde udělat odkaz. Zbytek má v sešitu
- * jen popis („hlidacstatu.cz – registr smluv a VZ IČO 00254061") nebo
+ * jen popis („hlidacstatu.cz – registr smluv a VZ IČO 00254061“) nebo
  * zkrácený identifikátor s výpustkou — dohledatelné to je, ale kliknout na to
- * nejde. Stránka to musí říct číslem, ne slibem: „u každého je odkaz" by
+ * nejde. Stránka to musí říct číslem, ne slibem: „u každého je odkaz“ by
  * u sedmnácti z osmatřiceti projektů nebyla pravda. */
 const sOdkazem = a.projekty.filter((p) => p.zdroje.some((z) => zdrojJakoOdkaz(z) !== null)).length;
 
@@ -213,7 +265,7 @@ const varianty: Varianta[] = maData
         graf: (() => {
           const g = grafVodorovny(grafStavu(), 'Podíl projektů se známkou 4 nebo 5', (v) => `${cislo(v)} %`);
           g.poznamky.push(
-            'Co město hlásí jako dokončené, dokončené opravdu je. Ani jeden ze sedmnácti hotových projektů nemá známku 4 ani 5. Rozpory jsou až u toho, co je teprve slibované.',
+            `Co město hlásí jako dokončené, dokončené opravdu je. Ani jeden z ${cislo(podleStavu.find((r) => r.stav === 'Dokončený')?.celkem ?? 0)} hotových projektů nemá známku 4 ani 5. Rozpory jsou až u toho, co je teprve slibované.`,
           );
           g.poznamky.push(
             'Známka 4 znamená „jen na papíře nebo zavádějící deklarace“, známka 5 „bez jediné smlouvy či zakázky, nebo slíbená dotace v žádném registru neexistuje“.',
@@ -233,7 +285,7 @@ const varianty: Varianta[] = maData
                   (v) => kcZkraceno(v, true),
                 );
                 g.poznamky.push(
-                  `Takových projektů je ${cislo(dotaceMimoRegistr.length)} a portál u nich dohromady uvádí ${kcZkraceno(objemMimoRegistr, true)}. Graf ukazuje osm největších.`,
+                  `Slíbená dotace není v žádném registru u ${cislo(dotaceMimoRegistr.length)} ${sklonuj(dotaceMimoRegistr.length, 'projektu', 'projektů', 'projektů')}. Portál u nich dohromady uvádí ${kcZkraceno(objemMimoRegistr, true)}. Graf ukazuje osm největších.`,
                 );
                 g.poznamky.push(
                   'Když dotace v registru není, neznamená to, že ji město nedostalo. Rozhodnutí vydaná v posledních měsících nemusejí být zveřejněná. Zatím si ji ale nikdo nemůže ověřit, přestože ji portál uvádí jako fakt.',
@@ -255,7 +307,7 @@ const varianty: Varianta[] = maData
                   'Kapitálové výdaje: proinvestováno a nevyčerpáno',
                 );
                 g.poznamky.push(
-                  'Celý sloupec je upravený rozpočet, tedy ten, který platil po všech změnách během roku. Za roky 2023–2025 se proinvestovalo 54 % z něj.',
+                  `Celý sloupec je upravený rozpočet, tedy ten, který platil po všech změnách během roku. Za roky 2023–2025 se proinvestovalo ${proc(plneniObdobi)} z něj.`,
                 );
                 g.poznamky.push(
                   'Rok 2026 v grafu chybí schválně. Data jsou jen do 30. 6. a půlka roku by vypadala jako propad. Najdete ho v tabulce níž.',
@@ -328,7 +380,7 @@ const popis = popisZDat(
             </p>
             <p>
               <strong>Problém je v tom, co se teprve slibuje.</strong> U projektů se stavem
-              „Plánovaný" má
+              „Plánovaný“ má
               {' '}{cislo(podleStavu.find((r) => r.stav === 'Plánovaný')?.problemove ?? 0)}{' '}
               ze
               {' '}{cislo(podleStavu.find((r) => r.stav === 'Plánovaný')?.celkem ?? 0)}{' '}
@@ -436,7 +488,7 @@ const popis = popisZDat(
                       {p.rozpor && (
                         <>
                           <br />
-                          <span class="stav-dat__zdroj">{p.rozpor}</span>
+                          <span class="stav-dat__zdroj">{cteni(p.rozpor)}</span>
                         </>
                       )}
                     </td>
@@ -450,7 +502,7 @@ const popis = popisZDat(
                       </span>
                     </td>
                     <td>
-                      {p.skutecny_stav}
+                      {cteni(p.skutecny_stav)}
                       <br />
                       <span class="stav-dat__zdroj">
                         náklady {p.dolozene_naklady_czk === null ? 'nedohledáno' : kcZkraceno(p.dolozene_naklady_czk, true)}
@@ -502,9 +554,9 @@ const popis = popisZDat(
                 {slibyDolozene.map((x) => (
                   <tr>
                     <td>{x.oblast}</td>
-                    <td>{x.slib}</td>
+                    <td>{cteni(x.slib)}</td>
                     <td><strong>{x.stav}</strong></td>
-                    <td>{x.doklad}</td>
+                    <td>{cteni(x.doklad)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -650,9 +702,9 @@ const popis = popisZDat(
                 {a.mimo_portal.map((m) => (
                   <tr>
                     <td><strong>{m.tema}</strong></td>
-                    <td>{m.slibeno}</td>
-                    <td>{m.stalo_se}</td>
-                    <td>{m.hodnoceni}</td>
+                    <td>{cteni(m.slibeno)}</td>
+                    <td>{cteni(m.stalo_se)}</td>
+                    <td>{cteni(m.hodnoceni)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -699,10 +751,14 @@ const popis = popisZDat(
             nesouhlasíte.
           </p>
           <ul>
-            {a.metodika.map((m) => (
+            {a.metodika.map(metodikaProCtenare).map((m) => (
               <li><strong>{m.nadpis}:</strong> {m.text}</li>
             ))}
           </ul>
+          <p>
+            <strong>Zkratky v tabulkách.</strong>
+            {' ' + ZKRATKY.map(([z, v]) => `${z} je ${v}`).join('; ') + '.'}
+          </p>
           <p>
             <strong>Kde je naše tvrzení slabší.</strong> Když dotaci nemáme doloženou, neznamená
             to, že ji město nedostalo. Rozhodnutí vydaná v posledních měsících nemusejí být

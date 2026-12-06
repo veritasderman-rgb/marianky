@@ -17,6 +17,15 @@ const { zprava: z } = Astro.props as Props;
 const ciselnik = mapaTagu(nactiCiselnikTagu().data?.tagy ?? []);
 const temata = z.temata.map((t) => ciselnik.get(t)).filter((t): t is Tag => Boolean(t));
 
+/* Popis pro vyhledávače jen z celých vět. Když se perex do 155 znaků
+   nevejde ani první větou, zkusí se první odstavec a nakonec titulek:
+   useknutá částka („na 602 564…“) by říkala něco jiného než zpráva. */
+const popis =
+  [z.perex, z.odstavce[0]?.text]
+    .filter((t): t is string => Boolean(t))
+    .map((t) => popisZDat(t))
+    .find((p) => p && !p.endsWith('…')) ?? popisZDat(z.titulek);
+
 const DRUHY: Record<string, string> = {
   smlouva: 'Ze smlouvy',
   zpravodaj: 'Ze zpravodaje',
@@ -44,7 +53,7 @@ function jmenoZdroje(nazev: string, url: string): string {
   uvod={z.perex || undefined}
   ogTyp="article"
   publikovano={z.vydano}
-  popis={popisZDat(z.perex || z.odstavce[0]?.text || z.titulek)}
+  popis={popis}
   drobecky={[{ nazev: 'Zprávy', cesta: '/zpravy' }, { nazev: z.titulek }]}
   jsonLd={jsonLdClanek({
     titulek: z.titulek,

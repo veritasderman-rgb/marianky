@@ -7,26 +7,58 @@ import CasovaOsa from '../../components/CasovaOsa.astro';
 import JakPocitame from '../../components/JakPocitame.astro';
 import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
-import { nactiProtistrany, nactiSmlouvy, nactiSubjekty, type Smlouva } from '../../lib/data';
+import { nactiSubjekty, type Smlouva } from '../../lib/data';
 import { grafObjemPoLetech } from '../../lib/grafy';
-import { rokyZProtistran, smluvProtistranyZaRok, indexujSmlouvy, vRoce } from '../../lib/penize';
+import {
+  cistyNazev,
+  hezkyNazev,
+  indexujSmlouvy,
+  nactiProtistranyCiste,
+  nactiSmlouvyCiste,
+  rokyZProtistran,
+  roleSlovo,
+  smerSmlouvy,
+  smluvProtistranyZaRok,
+  vRoce,
+} from '../../lib/penize';
 import { jednou } from '../../lib/cache';
+import NapovedaPosunu from './_NapovedaPosunu.astro';
 import { nactiOsuFirmy, popisModulu, slucUdalosti, udalost, type UdalostOsy } from '../../lib/osa';
 import { cislo, datum, datumKratke, kc, kcZkraceno, orez, sklonuj } from '../../lib/format';
 import { jsonLdDataset, popisZDat } from '../../lib/seo';
 import { bezVerzalek } from '../../lib/text';
 
 export async function getStaticPaths() {
-  const { data } = nactiProtistrany();
+  const { data } = nactiProtistranyCiste();
+  const vsechny = (data.protistrany ?? []).filter((p) => p?.klic);
+  // Stejný název se v seznamu může objevit víckrát: jednou jako dodavatel,
+  // jednou jako odběratel, případně i bez IČO. Titulek stránky pak musí být
+  // v každém případě jiný, a tak se k němu přidá role a případně IČO.
+  const pocetNazvu = new Map<string, number>();
+  const pocetNazvuARole = new Map<string, number>();
+  for (const p of vsechny) {
+    const n = hezkyNazev(p.nazev);
+    pocetNazvu.set(n, (pocetNazvu.get(n) ?? 0) + 1);
+    const nr = `${n}|${p.smer}`;
+    pocetNazvuARole.set(nr, (pocetNazvuARole.get(nr) ?? 0) + 1);
+  }
   // `klic` je IČO tam, kde je; u protistran bez IČO slug z názvu.
-  return (data.protistrany ?? [])
-    .filter((p) => p?.klic)
-    .map((p) => ({ params: { ico: p.klic }, props: { protistrana: p } }));
+  return vsechny.map((p) => {
+    const n = hezkyNazev(p.nazev);
+    let rozliseni = '';
+    if ((pocetNazvu.get(n) ?? 0) > 1) {
+      rozliseni = roleSlovo(p.smer);
+      if ((pocetNazvuARole.get(`${n}|${p.smer}`) ?? 0) > 1) {
+        rozliseni += p.ico ? `, IČO ${p.ico}` : ', bez IČO';
+      }
+    }
+    return { params: { ico: p.klic }, props: { protistrana: p, rozliseni } };
+  });
 }
 
-const { protistrana } = Astro.props;
-const nazevHezky = bezVerzalek(protistrana.nazev).replace(/\s+,/g, ',');
-const zSmluv = jednou('smlouvy', nactiSmlouvy);
+const { protistrana, rozliseni } = Astro.props;
+const nazevHezky = hezkyNazev(protistrana.nazev);
+const zSmluv = jednou('smlouvy', nactiSmlouvyCiste);
 const index = jednou('index-smluv', () => indexujSmlouvy(zSmluv.data ?? []));
 const zSubjektu = jednou('subjekty', nactiSubjekty);
 
@@ -39,7 +71,7 @@ const graf = grafObjemPoLetech(
     castka: vRoce(protistrana, rok),
     smluv: smluvProtistranyZaRok(index, smer, protistrana, rok),
   })),
-  'Platby po letech',
+  'Hodnota smluv po letech',
 );
 const varianty: Varianta[] = [{ klic: 'vse', popisek: 'Po letech', graf }];
 
@@ -57,7 +89,7 @@ const obdobiLet =
    Smlouvy bez ceny se do hodnoty nepočítají, a tak se to řekne hned za větou. */
 const smluvPocet = protistrana.smluv ?? 0;
 const bezCeny = Number((protistrana as { bez_ceny?: number }).bez_ceny ?? 0);
-const stavK = jednou('protistrany-stav', () => nactiProtistrany().data.generovano ?? null);
+const stavK = jednou('protistrany-stav', () => nactiProtistranyCiste().data.generovano ?? null);
 const obdobiVeta = obdobiLet === '—' ? '' : ` (${obdobiLet})`;
 const smerSlovo =
   protistrana.smer === 'prijem' ? 'odběratelem ' : (protistrana.smer as string) === 'neurcen' ? '' : 'dodavatelem ';
@@ -76,8 +108,10 @@ for (const soubor of zSmluv.data ?? []) {
     // Bez IČO se páruje podle názvu — stejně jako to dělá agregace.
     const sedi = protistrana.ico
       ? s?.protistrana_ico === protistrana.ico
-      : !s?.protistrana_ico && s?.protistrana === protistrana.nazev;
-    if (sedi) smlouvy.push({ ...s, odKoho: soubor.nazev ?? soubor.ico });
+      : !s?.protistrana_ico && cistyNazev(s?.protistrana) === protistrana.nazev;
+    // Stejné IČO může být dodavatel i odběratel. Počty, štítek o vadných smlouvách
+    // i výpis smluv se počítají pro tutéž roli jako souhrn nahoře.
+    if (sedi && smerSmlouvy(s) === (protistrana.smer as string)) smlouvy.push({ ...s, odKoho: soubor.nazev ?? soubor.ico });
   }
 }
 smlouvy.sort((a, b) => String(b.datum ?? '').localeCompare(String(a.datum ?? '')));
@@ -123,7 +157,7 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
 ---
 
 <Zaklad
-  titulek={`${nazevHezky}, smlouvy s městem`}
+  titulek={rozliseni ? `${nazevHezky} (${rozliseni}), smlouvy s městem` : `${nazevHezky}, smlouvy s městem`}
   aktivni="penize"
   nadpis={nazevHezky}
   popis={popis}
@@ -183,12 +217,12 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
         popisek: 'Stav',
         hodnota: protistrana.aktivni ? 'Aktivní' : 'Neaktivní',
         stav: protistrana.aktivni
-          ? { uroven: 'dobre', text: 'platba v posledních 12 měsících' }
+          ? { uroven: 'dobre', text: 'smlouva z posledních 12 měsíců' }
           : {
               uroven: 'neznamo',
               text: protistrana.posledni_rok != null
-                ? 'poslední rok s platbou ' + protistrana.posledni_rok
-                : 'žádná platná platba v datech',
+                ? 'poslední rok se smlouvou ' + protistrana.posledni_rok
+                : 'žádná smlouva s cenou v datech',
             },
       },
     ]}
@@ -198,15 +232,15 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
     roky.length > 0 ? (
       <GrafKarta
         id="detail-objem"
-        nadpis="Platby po letech"
-        popis="Rok bez jediné platby je v grafu nulový sloupec. Díky tomu je vidět, kdy spolupráce začala a kdy skončila."
+        nadpis="Hodnota smluv po letech"
+        popis="Rok bez jediné smlouvy je v grafu nulový sloupec. Díky tomu je vidět, kdy spolupráce začala a kdy skončila."
         varianty={varianty}
       />
     ) : (
       <section class="karta">
-        <h2 class="karta__nadpis">Platby po letech</h2>
+        <h2 class="karta__nadpis">Hodnota smluv po letech</h2>
         <p>
-          V datech tu nemáme žádnou platbu, kterou by šlo zařadit do roku. Bývá to tím,
+          V datech tu nemáme žádnou smlouvu s cenou, kterou by šlo zařadit do roku. Bývá to tím,
           že smlouvy registr označuje za vadné. Samotné smlouvy jsou vypsané níže.
         </p>
       </section>
@@ -219,7 +253,7 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
         id="osa-protistrany"
         nadpis="Časová osa vztahu s městem"
         udalosti={naOse}
-        popis="Každý záznam je značka na časové ose. Na rozdíl od grafu po letech tu vidíte i rozložení uvnitř roku, tedy jestli šlo o jednu velkou zakázku, nebo o pravidelné platby."
+        popis="Každý záznam je značka na časové ose. Na rozdíl od grafu po letech tu vidíte i rozložení uvnitř roku, tedy jestli šlo o jednu velkou zakázku, nebo o pravidelné smlouvy."
         zdroje={zdrojeOsy}
         neuplnost="Na ose je jen to, co je zveřejněné v registru smluv a v našich datech. Plnění, faktury ani objednávky mimo registr tu nejsou. Spojení usnesení se smlouvou je odhad. Na ose má dutou značku a doložené není."
       />
@@ -252,6 +286,8 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
     />
     {
       smlouvy.length > 0 && (
+        <>
+        <NapovedaPosunu />
         <div class="tabulka-obal">
           <table>
             <thead>
@@ -276,6 +312,7 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
             </tbody>
           </table>
         </div>
+        </>
       )
     }
   </section>

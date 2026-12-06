@@ -8,8 +8,20 @@
  * správně (`pipeline/clanky.py`), ale PDF nejsou po ruce, takže data
  * neumíme přegenerovat. Web proto titulku pozná a ošetří sám.
  */
-import type { Clanek, CisloZpravodaje } from './data';
+import fs from 'node:fs';
+import path from 'node:path';
+import { KOREN_DAT, type Clanek, type CisloZpravodaje } from './data';
 import { cislo, sklonuj } from './format';
+import { bezVerzalek } from './text';
+
+/** Den, kdy byl archiv zpravodaje naposledy aktualizován (podle souboru s čísly). */
+export function stavArchivu(): string | null {
+  try {
+    return fs.statSync(path.join(KOREN_DAT, 'zpravodaj', 'cisla.json')).mtime.toISOString().slice(0, 10);
+  } catch {
+    return null;
+  }
+}
 
 const TIRAZ = /Titulní fotografie|Vydalo:|Evidováno pod/;
 
@@ -24,13 +36,37 @@ export function rubrikaClanku(a: Clanek): string {
 
 const NENI_HLAVNI = /kri[zž]ovk|sudoku|inzer|kde je zpravodaj|kulturní přehled/i;
 
+/** Obecné rubriky a výzvy, které nejsou titulkem příběhu. */
+const OBECNA_RUBRIKA =
+  /^(m[eě]stsk[aá] policie informuje|tiskov[aá] zpr[aá]va|m[aá]te z[aá]jem vydat [cč]l[aá]nek|informace z radnice|informace ze škol|p[rř]ehled akc[ií]|pod[eě]kov[aá]n[ií]|cen[ií]k placen[eé] inzerce|z ok[eé]nka m[ií]stostarost[uů]|a tak si tady [zž]ijeme|v[aá][zž]en[ií] spolu?ob[cč]an[eé]|rozhovor|v[yý]pis n[eě]kolika ud[aá]lost[ií]|kultura|sport|společenská kronika)\W*$/i;
+
+/** Záhlaví stránky: „Zprávy z Mariánských Lázní a okolí | ročník 9“. */
+const ZAHLAVI = /\|\s*ro[cč]n[ií]k|ro[cč]n[ií]k\s+\d+\s*$|^zpr[aá]vy z mari[aá]nsk/i;
+
 function klic(nadpis: string): string {
   return nadpis.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Holé jméno bez věty: dvě nebo tři slova, všechna s velkým písmenem („Tomáš Richter“). */
+function jeHoleJmeno(nadpis: string): boolean {
+  const slova = nadpis.trim().split(/\s+/);
+  return slova.length <= 3 && slova.every((w) => /^\p{Lu}/u.test(w));
+}
+
+function jeVhodnyTitulek(a: Clanek): boolean {
+  const n = a.nadpis.trim();
+  if (n.length < 12) return false;
+  if (NENI_HLAVNI.test(`${a.rubrika ?? ''} ${n}`)) return false;
+  if (OBECNA_RUBRIKA.test(n) || ZAHLAVI.test(n)) return false;
+  if (jeHoleJmeno(bezVerzalek(n))) return false;
+  return true;
 }
 
 /**
  * Tři hlavní titulky čísla: titulní příběh a pak nejdelší články.
  * Jde o délku textu z dat, nic se nehodnotí. Vrací se v pořadí stránek.
+ * Titulky psané verzálkami se převedou na běžný zápis. Příliš dlouhé
+ * (slepené z více článků) se použijí jen v nouzi.
  */
 export function hlavniTitulky(clanky: Clanek[], max = 3): string[] {
   const vybrane: Clanek[] = [];
@@ -43,14 +79,15 @@ export function hlavniTitulky(clanky: Clanek[], max = 3): string[] {
   };
 
   const titulka = clanky.find(jeTitulka);
-  if (titulka && titulka.nadpis.length >= 12) vezmi(titulka);
+  if (titulka && jeVhodnyTitulek(titulka) && titulka.nadpis.length <= 110) vezmi(titulka);
 
   const dalsi = clanky
-    .filter((a) => !jeTitulka(a) && a.nadpis.length >= 12 && !NENI_HLAVNI.test(`${a.rubrika ?? ''} ${a.nadpis}`))
+    .filter((a) => !jeTitulka(a) && jeVhodnyTitulek(a))
     .sort((a, b) => (b.text?.length ?? 0) - (a.text?.length ?? 0));
+  for (const a of dalsi.filter((x) => x.nadpis.length <= 110)) vezmi(a);
   for (const a of dalsi) vezmi(a);
 
-  return vybrane.sort((a, b) => (a.strana ?? 0) - (b.strana ?? 0)).map((a) => a.nadpis);
+  return vybrane.sort((a, b) => (a.strana ?? 0) - (b.strana ?? 0)).map((a) => bezVerzalek(a.nadpis.trim()));
 }
 
 /** „32 stran · 37 článků“ pro popis. */

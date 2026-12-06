@@ -128,7 +128,7 @@ const stavK = zMesta.data.generovano;
 const roky = firma.prvniRok && firma.posledniRok ? `, v letech ${firma.prvniRok} až ${firma.posledniRok}` : '';
 const vetaOdpovedi =
   vRegistru && vRegistru.celkem !== null
-    ? `Město má s firmou v registru smluv ${cislo(vRegistru.smluv ?? 0)} ${sklonuj(vRegistru.smluv ?? 0, 'smlouvu', 'smlouvy', 'smluv')} v hodnotě ${kc(vRegistru.celkem)}${roky}. ${vRegistru.smer === 'prijem' ? 'Podle nich má platit firma městu' : 'Podle nich má platit město firmě'}. Je to hodnota smluv, ne doklad o zaplacení${firma.mestskyHolding ? '. Firma patří do městského holdingu' : ''}.`
+    ? `Město má s firmou v registru smluv ${cislo(vRegistru.smluv ?? 0)} ${sklonuj(vRegistru.smluv ?? 0, 'smlouvu', 'smlouvy', 'smluv')} v hodnotě ${kc(vRegistru.celkem)}${roky}. ${vRegistru.smer === 'prijem' ? 'Podle nich má platit firma městu' : 'Podle nich má platit město firmě'}. Je to hodnota smluv, ne doklad o zaplacení${firma.mestskyHolding ? '. Firma je městská organizace nebo firma města' : ''}.`
     : `V registru smluv města jsme tuhle firmu nenašli. V přehledu je podle ${firma.kriteria.length > 1 ? 'těchto kritérií' : 'kritéria'}: ${firma.kriteria.length > 0 ? firma.kriteria.map((k) => k.nazev).join(', ') : 'údaj z rejstříku'}.`;
 const popisStranky = popisZDat(
   `${firma.nazev}${firma.ico ? `, IČO ${firma.ico}` : ''}${firma.obor ? `, ${firma.obor}` : ''}. ${vetaOdpovedi}`,
@@ -148,7 +148,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
 ---
 
 <Zaklad
-  titulek={firma.nazev}
+  titulek={`${firma.nazev}, vztah firmy k městu`}
   aktivni="firmy"
   nadpis={firma.nazev}
   popis={popisStranky}
@@ -192,7 +192,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
   {
     firma.mestskyHolding && (
       <p class="graf-poznamka">
-        Tahle firma patří do městského holdingu. Peníze od města jsou tedy financování vlastní
+        Tahle firma je městská organizace nebo firma města. Peníze od města jsou tedy financování vlastní
         organizace, jako jsou technické služby, kultura nebo sportoviště. Platba cizí firmě to není.
         {firma.vnitromestskyPrevod && ' U smluv s touhle firmou je ve zdroji poznámka, že jde o přesun peněz uvnitř města.'}
       </p>
@@ -256,7 +256,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
   }
 
   <section class="karta">
-    <h2 class="karta__nadpis">Peníze od města po letech</h2>
+    <h2 class="karta__nadpis">Hodnota smluv s městem po letech</h2>
     <StavDat
       stav={zMesta.stav}
       zdroj={zMesta.zdroj}
@@ -280,7 +280,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
           <div class="tabulka-obal">
             <table>
               <thead>
-                <tr><th scope="col">Rok</th><th scope="col" class="cislo">Objem</th></tr>
+                <tr><th scope="col">Rok</th><th scope="col" class="cislo">Hodnota smluv</th></tr>
               </thead>
               <tbody>
                 {poLetech.map(([rok, castka]) => (

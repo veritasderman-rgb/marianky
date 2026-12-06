@@ -1,0 +1,190 @@
+---
+/**
+ * Výsledky jedněch voleb — kandidátky, hlasy, mandáty a zvolení zastupitelé.
+ *
+ * Tabulky všech 43 voleb dohromady dělaly ze stránky /volby půlmegabajtový
+ * soubor, proto má každé volby vlastní stránku a přehled je v /volby.
+ */
+import Zaklad from '../../layouts/Zaklad.astro';
+import StavDat from '../../components/StavDat.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import { nactiJson, nactiLidi } from '../../lib/data';
+import { jednou } from '../../lib/cache';
+import { nactiVolby, type Volba, type VolebniCyklus } from '../../lib/volby';
+import { cislo, datumVolne, sklonuj } from '../../lib/format';
+import { popisZDat, jsonLdDataset } from '../../lib/seo';
+
+export async function getStaticPaths() {
+  const z = jednou('volby-cykly', nactiVolby);
+  const cesty: { params: { id: string }; props: { cyklusId: string } }[] = [];
+  for (const c of z.data ?? []) {
+    for (const v of c.volby) cesty.push({ params: { id: v.id }, props: { cyklusId: c.id } });
+  }
+  return cesty;
+}
+
+const { cyklusId } = Astro.props;
+const { id } = Astro.params;
+
+const zVoleb = jednou('volby-cykly', nactiVolby);
+const zLidi = jednou('lide', nactiLidi);
+const cyklus = (zVoleb.data ?? []).find((c) => c.id === cyklusId) as VolebniCyklus;
+const v = cyklus.volby.find((x) => x.id === id) as Volba;
+const znamiLide = new Set((zLidi.data ?? []).map((o) => o.id));
+
+const pct = (x: number | null | undefined) =>
+  x === null || x === undefined ? 'v datech není' : `${(x * 100).toFixed(1).replace('.', ',')} %`;
+const pocet = (x: number | null | undefined) => (x === null || x === undefined ? 'v datech není' : cislo(x));
+
+const nazev = `${cyklus.nazev} ${cyklus.rok}${v.kolo !== null ? `, ${v.kolo}. kolo` : ''}`;
+const prehled = nactiJson<{ generovano?: string; zdroj?: string; licence?: string }>('opendata/volby/prehled.json', {});
+const stavK = (prehled.data?.generovano ?? '').slice(0, 10) || null;
+const vedouci = v.strany[0] ?? null;
+
+const veta =
+  `${nazev}: účast ${pct(v.celkem.ucast)}, zapsaných voličů ${pocet(v.celkem.volicu)}` +
+  (vedouci ? `, nejvíc hlasů dostala kandidátka ${vedouci.nazev}.` : '.');
+const popis = popisZDat(veta);
+
+/* Před a po této volbě téhož druhu, ať se dá listovat. */
+const stejnehoDruhu = (zVoleb.data ?? [])
+  .filter((c) => c.typ === cyklus.typ)
+  .flatMap((c) => c.volby.map((x) => ({ id: x.id, nazev: `${c.nazev} ${c.rok}${x.kolo !== null ? `, ${x.kolo}. kolo` : ''}` })));
+---
+
+<Zaklad
+  titulek={nazev}
+  aktivni="volby"
+  nadpis={nazev}
+  uvod="Výsledky těchto voleb ve městě podle otevřených dat Českého statistického úřadu."
+  popis={popis}
+  drobecky={[{ nazev: 'Pro pokročilé' }, { nazev: 'Volby', cesta: '/volby' }, { nazev }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Výsledky voleb: ${nazev}, Mariánské Lázně`,
+    popis,
+    url: `/volby/${v.id}`,
+    zdroj: [{ nazev: 'otevřená data ČSÚ (volby.gov.cz)', url: 'https://volby.gov.cz/opendata/opendata.htm' }],
+    stavK,
+  })}
+>
+  <StavDat stav={zVoleb.stav} zdroj={zVoleb.zdroj} co="Výsledky voleb" prazdno={false} modul="otevřená data, volby" />
+
+  <Odpoved veta={veta} stavK={stavK} zdroj="otevřená data ČSÚ" />
+
+  <p class="archiv-pozn">
+    <strong>Archiv.</strong> Výsledky voleb se po uzavření nemění. Všechny volby jsou v
+    <a href="/volby">přehledu voleb</a>.
+  </p>
+
+  <section class="karta">
+    <p class="karta__podnadpis">
+      {v.datum ? `Volilo se ${datumVolne(v.datum)}. ` : 'Kdy přesně se volilo, nevíme. '}
+      Zapsaných voličů {pocet(v.celkem.volicu)}, vydaných obálek {pocet(v.celkem.obalky)},
+      účast {pct(v.celkem.ucast)}. Okrsků: {cislo(v.okrsky.length)}.
+      {v.mandatu !== null && ` Rozdělovalo se ${cislo(v.mandatu)} ${sklonuj(v.mandatu, 'mandát', 'mandáty', 'mandátů')}.`}
+      {v.kandidatu !== null && ` Kandidátů: ${cislo(v.kandidatu)}.`}
+    </p>
+
+    {
+      v.strany.length > 0 ? (
+        <div class="tabulka-obal">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Kandidátka</th>
+                <th scope="col" class="cislo">Hlasů</th>
+                <th scope="col" class="cislo">Podíl</th>
+                <th scope="col" class="cislo">Mandátů</th>
+              </tr>
+            </thead>
+            <tbody>
+              {v.strany.map((s) => (
+                <tr>
+                  <td>{s.nazev}</td>
+                  <td class="cislo">{pocet(s.hlasy)}</td>
+                  <td class="cislo">{pct(s.podil)}</td>
+                  <td class="cislo">{s.mandaty === null ? 'nerozdělují se' : cislo(s.mandaty)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>U těchto voleb máme jen souhrnná čísla, výsledky jednotlivých kandidátek chybí.</p>
+      )
+    }
+
+    {
+      v.zvoleni.length > 0 && (
+        <>
+          <h2>Zvolení zastupitelé</h2>
+          <div class="tabulka-obal">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Jméno</th>
+                  <th scope="col">Kandidátka</th>
+                  <th scope="col" class="cislo">Hlasů</th>
+                  <th scope="col" class="cislo">Podíl</th>
+                  <th scope="col">Povolání podle kandidátní listiny</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.zvoleni.map((z) => (
+                  <tr>
+                    <td>{z.osoba_id && znamiLide.has(z.osoba_id) ? <a href={`/lide/${z.osoba_id}`}>{z.jmeno}</a> : z.jmeno}</td>
+                    <td>{z.strana ?? 'v datech není'}</td>
+                    <td class="cislo">{pocet(z.hlasy)}</td>
+                    <td class="cislo">{pct(z.hlasyProc)}</td>
+                    <td>{z.povolani ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="graf-poznamka">
+            Povolání uvádíme tak, jak stálo na kandidátní listině v době voleb. Na profil odkazujeme
+            jen u zastupitelů, které máme v přehledu lidí.
+          </p>
+        </>
+      )
+    }
+  </section>
+
+  {
+    stejnehoDruhu.length > 1 && (
+      <section>
+        <h2>Další volby téhož druhu</h2>
+        <ul class="seznam-temat">
+          {stejnehoDruhu
+            .filter((x) => x.id !== v.id)
+            .map((x) => (
+              <li class="seznam-temat__polozka">
+                <a href={`/volby/${x.id}`}>{x.nazev}</a>
+              </li>
+            ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    prehled.data?.licence && (
+      <p class="graf-poznamka">
+        Zdroj dat: {prehled.data.zdroj ?? 'volby.gov.cz'} · podmínky užití:{' '}
+        <a class="zalom" href={prehled.data.licence} rel="noreferrer noopener">{prehled.data.licence}</a>
+      </p>
+    )
+  }
+</Zaklad>
+
+<style>
+  .archiv-pozn {
+    max-width: 46rem;
+    margin: 0 0 1.25rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px dashed var(--rule, currentColor);
+    font-size: 0.92rem;
+    color: var(--ink-soft, inherit);
+  }
+</style>

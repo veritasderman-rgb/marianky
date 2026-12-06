@@ -26,6 +26,7 @@ import {
   nactiSubjektyFirem,
   seradDulezite,
   souvisleRokyMapy,
+  ZVYRAZNENYCH_NA_INDEXU,
 } from '../../lib/firmy';
 import { grafVodorovny } from '../../lib/grafy';
 import { grafSpojnice } from '../../lib/grafy_rady';
@@ -34,6 +35,8 @@ import { cislo, datumVolneKratke, kc, kcZkraceno, polidstiData, sklonuj } from '
 import { nactiProtistrany, spojStavy } from '../../lib/data';
 import { jsonLdDataset, popisZDat } from '../../lib/seo';
 import { bezVerzalek } from '../../lib/text';
+import NapovedaPosunu from '../penize/_NapovedaPosunu.astro';
+import TabulkaDulezitych from './_TabulkaDulezitych.astro';
 
 const zSubjektu = jednou('firmy-subjekty', nactiSubjektyFirem);
 const zDulezitych = jednou('firmy-dulezite', () => nactiDulezite(kc, cislo));
@@ -45,6 +48,7 @@ const { poznamky: poznamkyStavu } = spojStavy(zSubjektu, zDulezitych);
 
 const vsechny = zSubjektu.data.firmy ?? [];
 const dulezite = seradDulezite(zDulezitych.data.firmy ?? []);
+const dulezitePrvni = dulezite.slice(0, ZVYRAZNENYCH_NA_INDEXU);
 const souhrn = zSouhrnu.data;
 const maData = vsechny.length > 0 || dulezite.length > 0;
 
@@ -178,10 +182,10 @@ const vetaOdpovedi =
   platby.length > 0
     ? `Z firem se sídlem ve městě má s městem smlouvy v nejvyšší hodnotě firma ${bezVerzalek(platby[0].nazev)}, ${kcZkraceno(platby[0].celkem, true)}.${
         nejvetsiMimoHolding && nejvetsiMimoHolding !== platby[0]
-          ? ` Z firem mimo městský holding je první ${bezVerzalek(nejvetsiMimoHolding.nazev)}, ${kcZkraceno(nejvetsiMimoHolding.celkem, true)}.`
+          ? ` Z firem, které nepatří městu, je první ${bezVerzalek(nejvetsiMimoHolding.nazev)}, ${kcZkraceno(nejvetsiMimoHolding.celkem, true)}.`
           : ''
       } Smlouvy města s firmami se sídlem ve městě mají hodnotu ${kcZkraceno(celkemPlatby, true)} (${cislo(platby.length)} ${sklonuj(platby.length, 'firma', 'firmy', 'firem')}).`
-    : `Firem se sídlem ve městě je ${cislo(souhrn.celkem ?? vsechny.length)}. Platby města jim zatím v datech nemáme.`;
+    : `Firem se sídlem ve městě je ${cislo(souhrn.celkem ?? vsechny.length)}. Smlouvy města s nimi zatím v datech nemáme.`;
 const popisStranky = popisZDat(
   platby.length > 0
     ? `Komu město Mariánské Lázně platí z firem, které tu sídlí: ${bezVerzalek(platby[0].nazev)} ${kcZkraceno(platby[0].celkem, true)}, ${cislo(platby.length)} firem celkem. Podle registru smluv a ARES.`
@@ -201,7 +205,7 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
   uvod="Firmy se sídlem ve městě, od města nejlépe placené první. Níž jsou obory, vznik a zánik firem a seznam všech."
   popis={popisStranky}
   jsonLd={jsonLdDataset({
-    nazev: 'Firmy se sídlem v Mariánských Lázních a platby města',
+    nazev: 'Firmy se sídlem v Mariánských Lázních a smlouvy města',
     popis: popisStranky,
     url: '/firmy',
     zdroj: [
@@ -235,13 +239,14 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
               v registru smluv, kde město nebo jeho organizace firmě platí. Smlouvy bez uvedené ceny se
               nepočítají.
             </p>
+            <NapovedaPosunu />
             <div class="tabulka-obal">
               <table>
                 <thead>
                   <tr>
                     <th scope="col">Firma</th>
                     <th scope="col">Komu patří</th>
-                    <th scope="col" class="cislo">Od města</th>
+                    <th scope="col" class="cislo">Hodnota smluv</th>
                     <th scope="col" class="cislo">Smluv</th>
                     <th scope="col" class="cislo">Roky</th>
                   </tr>
@@ -273,14 +278,14 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
               Roky jsou první a poslední rok, ze kterého je v registru smlouva s firmou. Z{' '}
               {kcZkraceno(celkemPlatby, true)}, na které znějí smlouvy města s firmami se sídlem ve městě, připadá{' '}
               {kcZkraceno(celkemHolding, true)} na organizace města. Jde o hodnotu smluv, ne o doklad o zaplacení. Platba vlastní organizaci je něco jiného
-              než platba cizí firmě, proto je u každé firmy napsáno, komu patří.
+              než platba cizí firmě, proto je u každé firmy napsáno, komu patří. Město samo mezi firmami neuvádíme.
             </p>
           </section>
         )}
 
         {zMesta.data.firmy.length > 0 && (
           <section class="karta">
-            <h2 class="karta__nadpis">Kolik z peněz města zůstává ve městě</h2>
+            <h2 class="karta__nadpis">Kolik z hodnoty smluv města zůstává ve městě</h2>
             <p class="karta__podnadpis">
               Z {cislo(zMesta.data.souhrn.protistranSIcem ?? 0)} firem s IČO, se kterými má město smlouvy, sídlí{' '}
               {cislo(zMesta.data.souhrn.veMeste ?? 0)} ve městě a{' '}
@@ -308,7 +313,7 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
           </section>
         )}
 
-        <section class="karta">
+        <section class="karta" id="vybrane">
           <h2 class="karta__nadpis">Firmy s doloženým vztahem k městu</h2>
           <p class="karta__podnadpis">
             {cislo(dulezite.length)} {sklonuj(dulezite.length, 'firma', 'firmy', 'firem')} z{' '}
@@ -329,47 +334,15 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
           {dulezite.length === 0 ? (
             <p>Zatím tu žádnou firmu nemáme.</p>
           ) : (
-            <div class="tabulka-obal">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Firma</th>
-                    <th scope="col">IČO</th>
-                    <th scope="col">Podle čeho je vybraná</th>
-                    <th scope="col" class="cislo">Od města</th>
-                    <th scope="col">Vlastnictví</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dulezite.map((f) => (
-                    <tr>
-                      <td>
-                        <a href={`/firmy/${f.klic}`}>{bezVerzalek(f.nazev)}</a>
-                      </td>
-                      <td class="mono">{f.ico ?? 'bez IČO'}</td>
-                      <td>
-                        <ul class="duvody">
-                          {f.kriteria.map((k) => (
-                            <li>
-                              <span class="duvod__nazev">{k.nazev}</span>
-                              {k.detail && <span class="duvod__detail">: {k.detail}</span>}
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                      <td class="cislo">{f.odMesta === null ? '—' : kc(f.odMesta)}</td>
-                      <td>
-                        {f.mestskyHolding
-                          ? 'organizace města'
-                          : f.odMesta !== null
-                            ? 'mimo město'
-                            : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <TabulkaDulezitych firmy={dulezitePrvni} />
+              {dulezite.length > dulezitePrvni.length && (
+                <p class="graf-poznamka">
+                  V tabulce je prvních {cislo(dulezitePrvni.length)} z {cislo(dulezite.length)} firem, řazených
+                  podle hodnoty smluv s městem. <a href="/firmy/zvyraznene">Všechny najdete v úplném seznamu</a>.
+                </p>
+              )}
+            </>
           )}
 
           {zDulezitych.data.metodika.length > 0 && (
@@ -468,6 +441,7 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
             <p class="karta__podnadpis">
               Řazeno podle jednoho údaje, přebíráme ho hotové ze zdroje.
             </p>
+            <NapovedaPosunu />
             <div class="tabulka-obal">
               <table>
                 <thead>
@@ -506,6 +480,7 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
                 ? `Ukazujeme prvních ${cislo(vypis.length)} z ${cislo(vsechny.length)}, celý seznam by byl na jednu stránku moc dlouhý. Zvýrazněné firmy jsou v tabulce výš všechny.`
                 : `Celkem ${cislo(vsechny.length)}.`}
             </p>
+            <NapovedaPosunu />
             <div class="tabulka-obal">
               <table>
                 <thead>

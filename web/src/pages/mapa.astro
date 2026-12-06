@@ -478,6 +478,7 @@ const jsonLd = maData
           vrstvy={vrstvy}
           zdroje={zdrojeMapy}
           poznamky={[
+            ...(stavK ? ['Datum „Stav k“ nahoře je den, kdy jsme naposledy stáhli podkladová data o památkách, hranicích a lázeňských místech. Takové údaje se mění zřídka, proto jsou starší než data na jiných stránkách.'] : []),
             'V mapě je jen to, co je v otevřených datech a má souřadnice. Když tu něco nenajdete, ve městě to přesto být může.',
             ...(zkraceneTabulky.length > 0
               ? [

@@ -19,6 +19,95 @@ import { nactiJson, slug, type Nacteno } from './data';
 import { cis, ico as icoZ, jeObjekt, objekty, texty, txt, type Zaznam } from './tolerantni';
 import { datumVolneKratke } from './format';
 
+/** Kolik zvýrazněných firem je přímo v tabulce na /firmy. Ostatní jsou na stránkách seznamu. */
+export const ZVYRAZNENYCH_NA_INDEXU = 150;
+/** Kolik zvýrazněných firem má jedna stránka seznamu. */
+export const ZVYRAZNENYCH_NA_STRANU = 150;
+
+/** IČO města. Město samo mezi firmami nevedeme, jeho organizace mu platí jen vnitřními převody. */
+export const ICO_MESTA = '00254061';
+
+/**
+ * Texty ze zdroje dat bývají psané pro programátora: názvy polí, kódy, slova
+ * velkými písmeny pro důraz. Čtenáři se mění na běžnou češtinu. Co tu není,
+ * zůstává, jak to zdroj uvádí.
+ */
+const VYMENY_TEXTU: [RegExp, string][] = [
+  [/sekce_podnikatelske_subjekty/g, 'Podnikatelské subjekty podle sekce'],
+  [/sekce_vsechny_subjekty/g, 'Všechny subjekty podle sekce'],
+  [/sekce_pravnicke_osoby/g, 'Právnické osoby podle sekce'],
+  [/\bRES\b/g, 'registr ekonomických subjektů'],
+  [/DNES EXISTUJÍCÍCH/g, 'dnes existujících'],
+  [/PŘEVAŽUJÍCÍ/g, 'převažující'],
+  [/\. NENÍ /g, '. Není '],
+  [/NENÍ/g, 'není'],
+  [/NELZE/g, 'nelze'],
+];
+
+export function lidskyText(t: string | null | undefined): string | null {
+  if (t === null || t === undefined) return null;
+  return VYMENY_TEXTU.reduce((acc, [vzor, nahrada]) => acc.replace(vzor, nahrada), t);
+}
+
+const METODIKA_FIREM: Record<string, [string, string]> = {
+  vyber: [
+    'Co do přehledu patří',
+    'Do přehledu patří firma, která splnila aspoň jedno ze silných kritérií: patří do městských firem a organizací, obchoduje s městem, má doložený počet zaměstnanců, dostala dotaci, je právnická osoba starší roku 1995 nebo ji projekt sleduje kvůli významu pro město. Obor a právní forma samy do přehledu nikoho nedostanou, protože platí pro příliš široký okruh firem. Jinak by z přehledu byl seznam všech firem.',
+  ],
+  sidlo_v_obci: [
+    'Firmy se starou adresou',
+    'ARES porovnává i historické adresy. Firmy, které dnes sídlí jinde a na město je váže jen dřívější adresa, jsou označené.',
+  ],
+  datum_zaniku: [
+    'Datum zániku',
+    'Vyhledávání v ARES datum zániku neuvádí. Doplňujeme ho z obchodního rejstříku, a to jen u firem, které jsou vedené jako zaniklé. Adresní seznam ARES navíc vede hlavně firmy, které dnes existují. Firmy zaniklé dávno v datech nejsou vůbec, takže přehled zániků je neúplný. Chybějící datum zániku znamená, že to nevíme. Neznamená, že firma trvá.',
+  ],
+  zamestnanci: [
+    'Počet zaměstnanců',
+    'ARES přesné počty zaměstnanců nezveřejňuje, jen kategorii podle počtu pracovníků. Kde kategorie není uvedená, počet nevíme. Neznamená to nula zaměstnanců.',
+  ],
+  nace: [
+    'Obor činnosti',
+    'Obor je převažující činnost firmy podle registru ekonomických subjektů, ne náš výběr. Volná živnost není obor, a proto ji z oborů vyřazujeme.',
+  ],
+  obrat: ['Obrat', 'ARES obrat nezveřejňuje. V datech ho nemáme a nedopočítáváme ho.'],
+  razeni: [
+    'Pořadí firem',
+    'Firmy řadíme nejdřív podle kategorie počtu pracovníků, pak podle objemu obchodu s městem a nakonec podle stáří firmy. Není to žebříček důležitosti, jen pořadí v tabulce.',
+  ],
+  dotace: [
+    'Dotace',
+    'Dotace jsme sbírali jen u městských firem a organizací. U ostatních firem znamená chybějící údaj, že dotaci nevidíme. Neznamená to, že ji firma nedostala.',
+  ],
+  parovani: [
+    'Párování s registrem smluv',
+    'Firmy párujeme s registrem smluv jen podle IČO. Protistrany, které registr vede bez IČO, nepárujeme, protože shoda podle názvu by vyráběla vazby, které nikdo neověřil.',
+  ],
+  smer: [
+    'Kdo komu platí',
+    'Firma je dodavatel, když podle smlouvy platí město. Firma je odběratel, když podle smlouvy platí městu. Směr přebíráme ze zdroje a nepřepisujeme ho.',
+  ],
+  vnitromestsky_prevod: [
+    'Peníze uvnitř města',
+    'Když je firma sama městskou organizací nebo firmou města, jde o přesun peněz uvnitř města. Není to platba cizí firmě.',
+  ],
+};
+
+function lidskaMetodika(klic: string, text: string): { klic: string; text: string } {
+  const zname = METODIKA_FIREM[klic];
+  if (zname) return { klic: zname[0], text: zname[1] };
+  const nadpis = klic.replace(/_/g, ' ');
+  return { klic: nadpis.charAt(0).toLocaleUpperCase('cs') + nadpis.slice(1), text: lidskyText(text) ?? text };
+}
+
+/** Kódy vlastnictví z přehledu firem. */
+const VLASTNICTVI: Record<string, string> = {
+  mesto_100: 'město vlastní celý podíl',
+  mesto_cast: 'město vlastní část podílu',
+  mesto: '',
+  mimo_mesto: 'město firmu nevlastní',
+};
+
 export interface Firma {
   ico: string | null;
   /** Stabilní klíč do URL — IČO tam, kde je, jinak slug z názvu. */
@@ -131,7 +220,7 @@ export function nactiSubjektyFirem(): Nacteno<Subjekty> {
       },
       metodika: Object.entries(metodika)
         .filter(([, x]) => typeof x === 'string')
-        .map(([klic, text]) => ({ klic, text: text as string })),
+        .map(([klic, text]) => lidskaMetodika(klic, text as string)),
     },
   };
 }
@@ -140,7 +229,7 @@ export function nactiSubjektyFirem(): Nacteno<Subjekty> {
 
 const NAZVY_KRITERII: Record<string, string> = {
   obchoduje_s_mestem: 'obchoduje s městem',
-  mestsky_holding: 'subjekt městského holdingu',
+  mestsky_holding: 'městská organizace nebo firma města',
   zamestnavatel: 'zaměstnavatel s doloženým počtem pracovníků',
   pametnik: 'pamětník: právnická osoba starší roku 1995',
   dotace: 'doložená dotace',
@@ -158,7 +247,7 @@ function kriteriumZe(z: Zaznam, kcFormat: (v: number | null) => string, cisloFor
   const hodnotaText = typeof z.hodnota === 'string' ? z.hodnota : null;
 
   const kusy: string[] = [];
-  if (popis) kusy.push(popis);
+  if (popis) kusy.push(lidskyText(popis) ?? popis);
 
   if (kod === 'obchoduje_s_mestem') {
     const smluv = cis(z, 'smluv');
@@ -173,8 +262,13 @@ function kriteriumZe(z: Zaznam, kcFormat: (v: number | null) => string, cisloFor
     if (z.vnitromestsky_prevod === true) cast.push('jde o přesun uvnitř města, ne platbu cizí firmě');
     if (cast.length > 0) kusy.push(cast.join(', '));
   } else if (hodnotaText) {
-    // Hodnota kritéria bývá datum (zápis do rejstříku) — do textu patří česky.
-    kusy.push(datumVolneKratke(hodnotaText));
+    // Hodnota kritéria bývá datum (zápis do rejstříku) nebo kód vlastnictví.
+    // Do textu patří česky.
+    if (hodnotaText in VLASTNICTVI) {
+      if (VLASTNICTVI[hodnotaText]) kusy.push(VLASTNICTVI[hodnotaText]);
+    } else {
+      kusy.push(datumVolneKratke(hodnotaText));
+    }
   } else if (hodnotaCislo !== null) {
     kusy.push(jednotka === 'Kč' ? kcFormat(hodnotaCislo) : `${cisloFormat(hodnotaCislo)}${jednotka ? ` ${jednotka}` : ''}`);
   }
@@ -250,7 +344,8 @@ export function nactiDulezite(
         smer: obchod ? txt(obchod, 'smer') : null,
       };
     })
-    .filter((f): f is DuleziaFirma => f !== null);
+    .filter((f): f is DuleziaFirma => f !== null)
+    .filter((f) => f.ico !== ICO_MESTA);
 
   return {
     ...v,
@@ -258,7 +353,7 @@ export function nactiDulezite(
       firmy,
       metodika: Object.entries(metodika)
         .filter(([, x]) => typeof x === 'string')
-        .map(([klic, text]) => ({ klic, text: text as string })),
+        .map(([klic, text]) => lidskaMetodika(klic, text as string)),
       poctyPodleKriteria: Object.entries(pocty)
         .filter(([, x]) => typeof x === 'number')
         .map(([kod, pocet]) => ({ kod, nazev: NAZVY_KRITERII[kod] ?? kod.replace(/_/g, ' '), pocet: pocet as number }))
@@ -271,7 +366,7 @@ export function nactiDulezite(
         .map(([klic, x]) => ({
           klic,
           nazev: NAZVY_ZEBRICKU[klic] ?? klic.replace(/_/g, ' '),
-          polozky: (x as unknown[]).filter(jeObjekt).map((p) => ({
+          polozky: (x as unknown[]).filter(jeObjekt).filter((p) => icoZ(p, 'ico') !== ICO_MESTA).map((p) => ({
             ico: icoZ(p, 'ico'),
             nazev: txt(p, 'nazev') ?? 'neuvedeno',
             popis:
@@ -350,21 +445,28 @@ export function nactiMestoAFirmy(): Nacteno<MestoAFirmy> {
     .filter((f): f is FirmaSMestem => f !== null)
     .sort((a, b) => (b.celkem ?? 0) - (a.celkem ?? 0));
 
+  // Město samo není firma. Jeho organizace s ním uzavírají smlouvy jen uvnitř města,
+  // a tak ho z přehledu i ze součtů vynecháváme.
+  const mesto = firmy.find((f) => f.ico === ICO_MESTA) ?? null;
+  const bezMesta = firmy.filter((f) => f.ico !== ICO_MESTA);
+  const odecti = (hodnota: number | null, kolik: number): number | null =>
+    hodnota === null ? null : Math.max(0, hodnota - kolik);
+
   return {
     ...v,
     data: {
       generovano: (txt(k, 'generovano') ?? '').slice(0, 10) || null,
-      firmy,
+      firmy: bezMesta,
       souhrn: {
-        protistranSIcem: cis(souhrn, 'protistran_mesta_s_icem'),
-        veMeste: cis(souhrn, 'z_toho_se_sidlem_ve_meste'),
+        protistranSIcem: odecti(cis(souhrn, 'protistran_mesta_s_icem'), mesto ? 1 : 0),
+        veMeste: odecti(cis(souhrn, 'z_toho_se_sidlem_ve_meste'), mesto ? 1 : 0),
         mimoMesto: cis(souhrn, 'z_toho_mimo_mesto'),
-        objemVeMeste: cis(souhrn, 'objem_protistran_ve_meste_czk'),
-        objemVsech: cis(souhrn, 'objem_vsech_protistran_czk'),
+        objemVeMeste: odecti(cis(souhrn, 'objem_protistran_ve_meste_czk'), mesto?.celkem ?? 0),
+        objemVsech: odecti(cis(souhrn, 'objem_vsech_protistran_czk'), mesto?.celkem ?? 0),
       },
       metodika: Object.entries(metodika)
         .filter(([, x]) => typeof x === 'string')
-        .map(([klic, text]) => ({ klic, text: text as string })),
+        .map(([klic, text]) => lidskaMetodika(klic, text as string)),
     },
   };
 }
@@ -413,12 +515,12 @@ export function nactiObory(): Nacteno<Obory> {
     ...v,
     data: {
       pohledy,
-      kteryCist: txt(k, 'ktery_pohled_cist'),
-      mereni: txt(k, 'mereni'),
+      kteryCist: lidskyText(txt(k, 'ktery_pohled_cist')),
+      mereni: lidskyText(txt(k, 'mereni')),
       bezOboru: {
         vsechny: cis(bez, 'vsechny_subjekty'),
         pravnicke: cis(bez, 'pravnicke_osoby'),
-        poznamka: txt(bez, 'poznamka'),
+        poznamka: lidskyText(txt(bez, 'poznamka')),
       },
     },
   };
@@ -456,8 +558,8 @@ export function nactiCasovouRaduFirem(): Nacteno<CasovaRadaFirem> {
     data: {
       vzniky: mapaLet(vzniky),
       zaniky: mapaLet(zaniky),
-      mereniVzniku: txt(vzniky, 'mereni'),
-      mereniZaniku: txt(zaniky, 'mereni'),
+      mereniVzniku: lidskyText(txt(vzniky, 'mereni')),
+      mereniZaniku: lidskyText(txt(zaniky, 'mereni')),
       stavZaniku: txt(zaniky, 'stav'),
       dohledanoZaniku: cis(zaniky, 'dohledano_celkem'),
     },
@@ -476,6 +578,9 @@ export interface SouhrnFirem {
   vznikyRozsah: { od: number | null; do: number | null };
   zdroj: string | null;
 }
+
+/** Město samo se mezi firmy nepočítá, a tak se z obou počtů z přehledu odečítá jedna. */
+const odecti1 = (n: number | null): number | null => (n === null ? null : Math.max(0, n - 1));
 
 export function nactiSouhrnFirem(): Nacteno<SouhrnFirem> {
   const v = nactiJson<unknown>('firmy/prehled/souhrn.json', null);
@@ -501,16 +606,16 @@ export function nactiSouhrnFirem(): Nacteno<SouhrnFirem> {
         .sort((a, b) => b.pocet - a.pocet),
       pravnickychOsob: cis(k, 'pravnickych_osob'),
       fyzickychOsob: cis(k, 'podnikajicich_fyzickych_osob'),
-      sidloMimoObec: { pocet: cis(mimo, 'pocet'), poznamka: txt(mimo, 'poznamka') },
+      sidloMimoObec: { pocet: cis(mimo, 'pocet'), poznamka: lidskyText(txt(mimo, 'poznamka')) },
       velikost: {
         sUdajem: cis(velikost, 's_udajem_o_poctu_pracovniku'),
         bezUdaje: cis(velikost, 'bez_udaje'),
         od10: cis(velikost, 'od_10_zamestnancu'),
         od100: cis(velikost, 'od_100_zamestnancu'),
-        poznamka: txt(velikost, 'poznamka'),
+        poznamka: lidskyText(txt(velikost, 'poznamka')),
       },
-      vPrehleduDulezitych: cis(k, 'v_prehledu_dulezitych'),
-      napojenychNaRegistr: cis(k, 'napojenych_na_registr_smluv_mesta'),
+      vPrehleduDulezitych: odecti1(cis(k, 'v_prehledu_dulezitych')),
+      napojenychNaRegistr: odecti1(cis(k, 'napojenych_na_registr_smluv_mesta')),
       vznikyRozsah: { od: cis(rozsah, 'od'), do: cis(rozsah, 'do') },
       zdroj: txt(k, 'zdroj'),
     },

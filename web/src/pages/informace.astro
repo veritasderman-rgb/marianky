@@ -280,3 +280,15 @@ const popis = popisZDat(
     </p>
   </JakPocitame>
 </Zaklad>
+
+<style is:global>
+  /* Názvy odborů bývají dlouhé („Odbor dopravy, silničního hospodářství
+     a…“). Štítek se proto smí zalomit, jinak na telefonu přeteče okraj.
+     Seznam se skládá jako text, proto globální styl s úzkým selektorem. */
+  .polozka__meta .znacka {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    border-radius: 0.75rem;
+  }
+</style>

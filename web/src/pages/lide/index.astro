@@ -3,6 +3,7 @@ import Zaklad from '../../layouts/Zaklad.astro';
 import DiagramKarta from '../../components/DiagramKarta.astro';
 import { nactiDiagram } from '../../lib/diagramy';
 import StavDat from '../../components/StavDat.astro';
+import Odpoved from '../../components/Odpoved.astro';
 import { nactiHlasovani, nactiJson, nactiLidi, type Osobnost } from '../../lib/data';
 import { nactiZastupitele } from '../../lib/volby';
 import { zplostiHlasovani } from '../../lib/prehledy';
@@ -161,7 +162,15 @@ interface Rada {
 }
 const zRady = nactiJson<Rada>('mesto/rada.json', {});
 const radni = zRady.data?.clenove ?? [];
-const prazdnaMista = zRady.data?.prazdna_mista ?? [];
+const radniId = new Set(radni.map((r) => r.id));
+/* Uvolněné místo se hlásí jen tehdy, když jeho poslední držitel dnes v radě
+   ani v zastupitelstvu nesedí. Jinak by to byl rozpor: stejný člověk by byl
+   v tabulce rady a o řádek níž by se psalo, že jeho místo je prázdné. Ten
+   rozpor vzniká, když sběrač vyčte konec funkce z historie, kterou web města
+   mezitím přepsal. */
+const prazdnaMista = (zRady.data?.prazdna_mista ?? []).filter(
+  (m) => !m.posledni_drzitel || (!radniId.has(m.posledni_drzitel) && !(zSoucasnych.data?.zastupitele ?? []).some((z) => z.id === m.posledni_drzitel)),
+);
 
 /**
  * Rok a měsíc („2026-06") na české „červnu 2026".
@@ -345,6 +354,15 @@ const popisStranky = popisZDat(
 );
 const stavK = zSoucasnych.data?.generovano?.slice(0, 10) ?? null;
 
+/* Věta s odpovědí. Počty se berou ze složení, které stránka sama ukazuje. */
+const poctyStran = new Map<string, number>();
+for (const z of soucasni) if (z.uskupeni) poctyStran.set(z.uskupeni, (poctyStran.get(z.uskupeni) ?? 0) + 1);
+const nejvetsiStrana = [...poctyStran.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
+const vetaOdpovedi =
+  soucasni.length > 0
+    ? `Zastupitelstvo${obdobiSoucasne ? ` ${obdobiSoucasne}` : ''} má ${cislo(soucasni.length)} ${sklonuj(soucasni.length, 'člena', 'členy', 'členů')}${nejvetsiStrana ? `, nejvíc jich je za ${nejvetsiStrana[0]} (${cislo(nejvetsiStrana[1])})` : ''}.${radni.length > 0 ? ` Rada města má ${cislo(radni.length)} ${sklonuj(radni.length, 'člena', 'členy', 'členů')}.` : ''}`
+    : null;
+
 ---
 
 <Zaklad
@@ -395,6 +413,8 @@ const stavK = zSoucasnych.data?.generovano?.slice(0, 10) ?? null;
     prazdno={zZvolenych.stav === 'ok' && obdobi.length === 0}
     modul="scrapers/volby.py"
   />
+
+  {vetaOdpovedi && <Odpoved veta={vetaOdpovedi} stavK={stavK} zdroj="web města a výsledky voleb" />}
 
   {
     soucasni.length > 0 && (
@@ -488,14 +508,12 @@ const stavK = zSoucasnych.data?.generovano?.slice(0, 10) ?? null;
               const kdo = m.posledni_drzitel ? podleId.get(m.posledni_drzitel) : undefined;
               return (
                 <>
-                  <strong>{`Místo „${m.funkce}“ je neobsazené`}</strong>
-                  {m.uvolneno ? `. Uvolnilo se v ${vMesiciRoku(m.uvolneno)}` : ''}
-                  {/* Bez slovesa, aby věta seděla na muže i na ženu — rod se
-                      z dat nedá zjistit a „skončil" by u radní byla chyba. */}
+                  <strong>{`Funkce „${m.funkce}“ je podle našich dat uvolněná`}</strong>
+                  {m.uvolneno ? ` (uvolnila se v ${vMesiciRoku(m.uvolneno)})` : ''}
                   {kdo ? (
-                    <>{', do té doby '}<a href={`/lide/${m.posledni_drzitel}`}>{kdo.jmeno}</a></>
+                    <>{', dosud ji měl '}<a href={`/lide/${m.posledni_drzitel}`}>{kdo.jmeno}</a></>
                   ) : ''}
-                  {'. Rada proto pracuje v neúplném složení. Z počtu členů na webu města to poznat není. '}
+                  {'. Rada proto může pracovat v neúplném složení. '}
                 </>
               );
             })}

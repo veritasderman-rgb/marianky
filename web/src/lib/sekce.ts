@@ -43,14 +43,14 @@ export const SEKCE_UVOD: Sekce = {
 
 /**
  * Zprávy stojí hned za týdenním přehledem: jsou to nejčerstvější obsah na
- * webu (jedna zpráva denně). V nabídce se ukazují, jen když nějaká zpráva
+ * webu (vycházejí několikrát týdně). V nabídce se ukazují, jen když nějaká zpráva
  * vyšla — o tom rozhoduje `Zaklad.astro` přes `nactiZpravy()`.
  */
 export const SEKCE_ZPRAVY: Sekce = {
   klic: 'zpravy',
   cesta: '/zpravy',
   nazev: 'Zprávy',
-  popis: 'Každý den jedna krátká zpráva z radnice',
+  popis: 'Několikrát týdně krátká zpráva z radnice',
 };
 
 export const SEKCE_HLEDAT: Sekce = {
@@ -66,7 +66,7 @@ const S = {
   usneseni: { klic: 'usneseni', cesta: '/usneseni', nazev: 'Usnesení', popis: 'Co rada a zastupitelstvo schválily' },
   hlasovani: { klic: 'hlasovani', cesta: '/hlasovani', nazev: 'Hlasování', popis: 'Kdo jak hlasoval' },
   lide: { klic: 'lide', cesta: '/lide', nazev: 'Lidé', popis: 'Kdo ve městě rozhoduje' },
-  komise: { klic: 'komise', cesta: '/komise', nazev: 'Komise a výbory', kratce: 'Komise', popis: 'Co komise navrhují radě' },
+  komise: { klic: 'komise', cesta: '/komise', nazev: 'Komise a výbory', kratce: 'Komise', popis: 'Kdo v komisích sedí a jak chodí na jednání' },
   vysvedceni: {
     klic: 'vysvedceni',
     cesta: '/vysvedceni',
@@ -101,9 +101,9 @@ const S = {
   propojeni: {
     klic: 'propojeni',
     cesta: '/propojeni',
-    nazev: 'Kdo sedí v jakých firmách',
+    nazev: 'Kdo je v jakých firmách uvedený',
     kratce: 'Propojení',
-    popis: 'Ve kterých firmách působí zastupitelé',
+    popis: 'Ve kterých firmách jsou uvedení zastupitelé',
   },
   zpravodaj: { klic: 'zpravodaj', cesta: '/zpravodaj', nazev: 'Zpravodaj', popis: 'Archiv čísel a článků' },
   temata: {
@@ -116,11 +116,11 @@ const S = {
   retez: {
     klic: 'retez',
     cesta: '/retez',
-    nazev: 'Od usnesení k penězům',
+    nazev: 'Od usnesení ke smlouvě a k penězům',
     kratce: 'Od usnesení k penězům',
     popis: 'Co se schválilo, co se podepsalo, co se zaplatilo',
   },
-  diagramy: { klic: 'diagramy', cesta: '/diagramy', nazev: 'Schémata', popis: 'Městské firmy a organizace nakreslené' },
+  diagramy: { klic: 'diagramy', cesta: '/diagramy', nazev: 'Schémata', popis: 'Městské firmy a organizace ve schématech' },
   mapa: { klic: 'mapa', cesta: '/mapa', nazev: 'Mapa', popis: 'Památky, prameny a další vrstvy' },
   statistika: {
     klic: 'statistika',

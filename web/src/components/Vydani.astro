@@ -39,7 +39,7 @@ import {
   sklonuj,
 } from '../lib/format';
 import { bezVerzalek } from '../lib/text';
-import { souhrnVydani } from '../lib/vydani-souhrn';
+import { pevneMezery, protistranaJeSama, souhrnVydani } from '../lib/vydani-souhrn';
 
 export interface Props {
   vydani: Vydani;
@@ -122,11 +122,15 @@ function radekZPolozky(p: unknown): Radek | null {
 
   if (zdroj && !jeOdkaz(zdroj.hodnota)) meta.push(zdroj.hodnota);
 
-  const protistrana = txt(o, ['protistrana']);
-  if (protistrana) meta.push(bezVerzalek(protistrana.hodnota));
-
+  /* U smlouvy: kdo ji uzavírá za město a kdo je druhá strana. Když je jako
+     protistrana v registru uvedená sama organizace města, druhou stranu
+     neznáme a nevypisuje se. */
   const subjekt = txt(o, ['subjekt']);
-  if (subjekt) meta.push(`za ${subjekt.hodnota}`);
+  const protistrana = txt(o, ['protistrana']);
+  if (subjekt) meta.push(`uzavírá ${subjekt.hodnota}`);
+  if (protistrana && !protistranaJeSama(subjekt?.hodnota ?? null, protistrana.hodnota)) {
+    meta.push(`${subjekt ? 'druhá strana ' : ''}${bezVerzalek(protistrana.hodnota)}`);
+  }
 
   if (castka !== null) meta.push(kc(castka));
 
@@ -158,7 +162,7 @@ function radekZPolozky(p: unknown): Radek | null {
   return {
     nazev: nadpis.hodnota,
     url: url ? url.hodnota : zdroj && jeOdkaz(zdroj.hodnota) ? zdroj.hodnota : null,
-    meta,
+    meta: meta.map(pevneMezery),
     popis: popis ? polidstiData(popis.hodnota) : null,
     pocet: 1,
     castka,
@@ -440,12 +444,10 @@ const celkemPolozek = plne.reduce((s, x) => s + x.polozek, 0);
           {zbytek.length > 0 && (
             <details class="tabulkovy-pohled">
               <summary>
-                {`Zobrazit zbývajících ${cislo(zbytek.reduce((s, r) => s + r.pocet, 0))} ${sklonuj(
-                  zbytek.reduce((s, r) => s + r.pocet, 0),
-                  'záznam',
-                  'záznamy',
-                  'záznamů',
-                )}`}
+                {(() => {
+                  const n = zbytek.reduce((s, r) => s + r.pocet, 0);
+                  return `Zobrazit ${sklonuj(n, 'zbývající', 'zbývající', 'zbývajících')} ${cislo(n)} ${sklonuj(n, 'záznam', 'záznamy', 'záznamů')}`;
+                })()}
               </summary>
               <ul class="vydani-radky">
                 {zbytek.map((r) => (

@@ -50,9 +50,122 @@ interface Props {
   zapisuPouzito: number;
   zapisuCelkem: number;
   stopy: Stopa[];
+  /** Křestní jména členů z webu města, pomáhají poznat pořadí jméno a příjmení. */
+  znameKrestni?: string[];
 }
 
-const { poKomisich, zapisuPouzito, zapisuCelkem, stopy } = Astro.props as Props;
+/* ──────────  Sjednocení jmen  ──────────
+   Zápisy píšou jména různě: „Iveta Kalibánová“, „Kalibánová Iveta“, s iniciálou,
+   jen příjmením nebo se dvěma lidmi slitými do jednoho řádku. Docházka jednoho
+   člověka by se pak rozpadla na několik řádků a každý by vypadal méně aktivní.
+   Tady se varianty téhož jména spojí a slepence se vyřadí. Příjmení nebo iniciála
+   se přiřadí jen tehdy, když v téže komisi sedí na jediného člověka. */
+
+const KRESTNI = new Set(
+  `Adam Adéla Alena Aleš Alexandr Alice Alžběta Andrea Anna Antonín Barbora Bedřich Blanka Bohumil Bohuslav Božena Břetislav Dagmar Dalibor Dana Daniel Daniela David Denisa Dita Dominik Dušan Edita Eduard Elena Eliška Emil Erik Ester Eva Evžen Filip František Gabriela Gustav Hana Helena Hynek Igor Ilona Irena Iveta Ivan Ivana Ivo Jakub Jan Jana Jarmila Jaromír Jaroslav Jaroslava Jindřich Jindra Jiří Jitka Jolana Josef Julie Kamil Kamila Karel Karol Karolína Karolina Kateřina Kristina Kristýna Kryštof Ladislav Lenka Leoš Libor Lubomír Lucie Luboš Luděk Ludmila Lukáš Magdalena Marcel Marcela Marek Margita Marie Marián Marta Martin Martina Matěj Matyáš Michael Michaela Michal Milada Milan Miloslav Miloslava Miloš Miroslav Miroslava Mirka Monika Nadia Natálie Nikola Oldřich Olga Ondřej Otakar Patricie Pavel Pavla Pavlína Petr Petra Radek Radim Radka Renata Renáta René Richard Robert Roman Rostislav Rudolf Růžena Sabina Samuel Silvie Simona Slavomír Soňa Stanislav Svatopluk Šimon Štěpán Štěpánka Tadeáš Tamara Tereza Tomáš Václav Vanda Vendula Věra Veronika Viktor Viktorie Vilém Vít Vladimír Vladimíra Vladislav Vlasta Vojtěch Zbyněk Zdeněk Zdenka Zora Zuzana Žaneta`
+    .split(/\s+/)
+    .map((x) => x.toLocaleLowerCase('cs')),
+);
+
+const mal = (t: string) => t.toLocaleLowerCase('cs');
+const castiJmena = (j: string) => j.replace(/\s*-\s*/g, '-').trim().split(/\s+/).filter(Boolean);
+const jeInicial = (t: string) => /^\p{L}\.$/u.test(t);
+const bezTecky = (t: string) => t.replace(/\.$/, '');
+
+/** Slepenec dvou jmen nebo jméno rozbité při čtení PDF. */
+function jeSlepenec(j: string): boolean {
+  if (castiJmena(j).length >= 4) return true;
+  if (/[:;]/.test(j)) return true;
+  if (/\p{L}{2,}\.\s+\p{L}/u.test(j)) return true;
+  if (/\p{Ll}\p{Lu}/u.test(j)) return true;
+  return /^(dirigent|předsed|místopředsed|tajemn|zapisovat|hosté?\b)/iu.test(j);
+}
+
+interface Skupina {
+  tokeny: Set<string>;
+  formy: Map<string, number>;
+  soucet: Record<'jmenovan_na' | 'pritomen' | 'omluven' | 'neomluven' | 'nepritomen', number>;
+}
+const POLE = ['jmenovan_na', 'pritomen', 'omluven', 'neomluven', 'nepritomen'] as const;
+
+function sjednotJmena(
+  poKomisich: Record<string, RadekUcasti[]>,
+  znameKrestni: string[],
+): { poKomisich: Record<string, RadekUcasti[]>; vyrazeno: number } {
+  const K = new Set([...KRESTNI, ...znameKrestni.map(mal)]);
+  const jeKrestni = (t: string) => K.has(mal(bezTecky(t)));
+  /** Jméno v pořadí „Jméno Příjmení“, pokud se dá poznat; jinak tak, jak je. */
+  const poradi = (forma: string): string => {
+    const c = castiJmena(forma);
+    if (c.length === 2) {
+      if (jeKrestni(c[0]) && !jeKrestni(c[1])) return `${c[0]} ${c[1]}`;
+      if (jeKrestni(c[1]) && !jeKrestni(c[0])) return `${c[1]} ${c[0]}`;
+    }
+    if (c.length === 3 && jeKrestni(c[2]) && !jeKrestni(c[0])) return `${c[2]} ${c[0]} ${c[1]}`;
+    return forma;
+  };
+
+  const vysledek: Record<string, RadekUcasti[]> = {};
+  let vyrazeno = 0;
+  for (const [komise, radky] of Object.entries(poKomisich)) {
+    const skupiny = new Map<string, Skupina>();
+    const necela: { r: RadekUcasti; c: string[] }[] = [];
+    for (const r of radky) {
+      if (jeSlepenec(r.jmeno)) {
+        vyrazeno += 1;
+        continue;
+      }
+      const c = castiJmena(r.jmeno);
+      if (c.length < 2 || c.some(jeInicial)) {
+        necela.push({ r, c });
+        continue;
+      }
+      const tokeny = c.flatMap((t) => bezTecky(t).split('-')).map(mal);
+      const klic = [...tokeny].sort().join('|');
+      const z: Skupina = skupiny.get(klic) ?? {
+        tokeny: new Set(tokeny),
+        formy: new Map(),
+        soucet: { jmenovan_na: 0, pritomen: 0, omluven: 0, neomluven: 0, nepritomen: 0 },
+      };
+      const forma = c.join(' ');
+      z.formy.set(forma, (z.formy.get(forma) ?? 0) + r.jmenovan_na);
+      for (const k of POLE) z.soucet[k] += r[k];
+      skupiny.set(klic, z);
+    }
+    const seznam = [...skupiny.values()];
+    for (const { r, c } of necela) {
+      const tok = c.filter((t) => !jeInicial(t)).flatMap((t) => bezTecky(t).split('-')).map(mal);
+      const ini = c.filter(jeInicial).map((t) => mal(t[0]));
+      const shody = seznam.filter(
+        (z) =>
+          tok.length > 0 &&
+          tok.every((t) => z.tokeny.has(t)) &&
+          ini.every((i) => [...z.tokeny].some((t) => t.startsWith(i))),
+      );
+      if (shody.length === 1) for (const k of POLE) shody[0].soucet[k] += r[k];
+      else vyrazeno += 1;
+    }
+    const hotove: Skupina[] = [];
+    for (const z of seznam) {
+      const nadmnoziny = seznam.filter(
+        (o) => o !== z && o.tokeny.size > z.tokeny.size && [...z.tokeny].every((t) => o.tokeny.has(t)),
+      );
+      if (nadmnoziny.length === 1) for (const k of POLE) nadmnoziny[0].soucet[k] += z.soucet[k];
+      else hotove.push(z);
+    }
+    vysledek[komise] = hotove
+      .map((z) => ({
+        jmeno: poradi([...z.formy.entries()].sort((a, b) => b[1] - a[1])[0][0]),
+        ...z.soucet,
+      }))
+      .sort((a, b) => b.jmenovan_na - a.jmenovan_na || a.jmeno.localeCompare(b.jmeno, 'cs'));
+  }
+  return { poKomisich: vysledek, vyrazeno };
+}
+
+
+const { poKomisich: poKomisichSurove, zapisuPouzito, zapisuCelkem, stopy, znameKrestni = [] } = Astro.props as Props;
+const { poKomisich, vyrazeno } = sjednotJmena(poKomisichSurove, znameKrestni);
 
 /* Nejaktivnější komise nahoře — kde je jednání nejvíc, tam docházka
    nejvíc znamená. */
@@ -109,6 +222,9 @@ const sObchodem = stopy.filter((s) => s.obchod_s_mestem);
     {' '}z {cislo(zapisuCelkem)}. <strong>„Jmenován na“ je počet jednání, u kterých je člověk v zápisu uvedený.</strong>
     {' '}Všech jednání komise mohlo být víc. Složení komisí se mění
     a členovi jmenovanému letos by jinak vyšly absence z let, kdy v komisi nebyl.
+    Zápisy píšou jméno různě (jednou „Jan Novák“, jindy „Novák Jan“), proto jsme varianty spojili.
+    {vyrazeno > 0 &&
+      ` ${cislo(vyrazeno)} ${sklonuj(vyrazeno, 'záznam', 'záznamy', 'záznamů')} jsme vynechali, protože se při čtení zápisu slila jména dvou lidí nebo zůstalo jen příjmení, které nejde přiřadit jednomu člověku.`}
   </p>
   <CastiPoCastech casti={casti} id="ucast-komise" poCastech={2} jednotka="komisí" />
 </section>

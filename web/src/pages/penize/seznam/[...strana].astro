@@ -8,14 +8,15 @@
 import Zaklad from '../../../layouts/Zaklad.astro';
 import StavDat from '../../../components/StavDat.astro';
 import Odpoved from '../../../components/Odpoved.astro';
-import { nactiProtistrany, spojStavy, nactiSmlouvy } from '../../../lib/data';
-import { RADKU_NA_STRANU } from '../../../lib/penize';
+import { spojStavy } from '../../../lib/data';
+import { nactiProtistranyCiste, nactiSmlouvyCiste, RADKU_NA_STRANU } from '../../../lib/penize';
+import NapovedaPosunu from '../_NapovedaPosunu.astro';
 import { cislo, kcZkraceno, sklonuj } from '../../../lib/format';
 import { jsonLdDataset, popisZDat } from '../../../lib/seo';
 import { bezVerzalek } from '../../../lib/text';
 
 export async function getStaticPaths() {
-  const { data } = nactiProtistrany();
+  const { data } = nactiProtistranyCiste();
   const serazene = [...(data.protistrany ?? [])].sort((a, b) => (b.celkem_czk ?? 0) - (a.celkem_czk ?? 0));
   const stran = Math.max(1, Math.ceil(serazene.length / RADKU_NA_STRANU));
   return Array.from({ length: stran }, (_, i) => ({
@@ -30,8 +31,8 @@ export async function getStaticPaths() {
 }
 
 const { cislo: cisloStrany, stran, celkem, radky } = Astro.props;
-const zProtistran = nactiProtistrany();
-const zSmluv = nactiSmlouvy();
+const zProtistran = nactiProtistranyCiste();
+const zSmluv = nactiSmlouvyCiste();
 const { poznamky } = spojStavy(zProtistran, zSmluv);
 const stavK = zProtistran.data.generovano ?? null;
 
@@ -69,7 +70,7 @@ const popis = popisZDat(
   <StavDat
     stav={zProtistran.stav}
     zdroj={zProtistran.zdroj}
-    co="Přehled plateb města"
+    co="Přehled smluv města"
     prazdno={zProtistran.stav === 'ok' && celkem === 0}
     modul="A3 Peníze"
     poznamky={poznamky.filter((p) => p !== zProtistran.poznamka)}
@@ -85,6 +86,7 @@ const popis = popisZDat(
           se do hodnoty nepočítají. Jak počítáme, je na stránce <a href="/penize#jak-pocitame">Peníze města</a>.
         </p>
 
+        <NapovedaPosunu />
         <div class="tabulka-obal">
           <table>
             <thead>
