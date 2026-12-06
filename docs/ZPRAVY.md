@@ -39,6 +39,10 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 - Námět se zpracuje jednou; `data/zpravy/index.json` (`pouzite`) drží, co už bylo použito, zamítnuto nebo vyhodnoceno jako nezajímavé.
 - Spotřebu tokenů po činnostech zapisuje log `data/logy/<den>/zpravy.json`.
 
+### Denní rutina bez klíče
+
+Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`.
+
 ### Hluché týdny
 
 Když je čerstvých námětů míň než pět, frontu doplní **archiv**: starší smlouvy nad milion s doloženým usnesením (řetěz s vysokou jistotou). Zpráva to v perexu přizná rokem smlouvy.

@@ -631,12 +631,158 @@ def uloz_index(pouzite: dict) -> None:
     })
 
 
+def zarad(namet: dict, clanek: dict, kratce: dict, temata: list[str], modely: dict, kontrola: dict,
+          obsazeno: dict[str, int], existujici: set[str], historie: dict, dnes: date, denne: int) -> str:
+    """Uloží hotovou zprávu do fronty na nejbližší volný den. Vrací její id."""
+    zverejnit = volny_den(obsazeno, dnes + timedelta(days=1), denne)
+    zid = zaklad = f"{zverejnit[:7]}-{slug(clanek['titulek'], 60).rstrip('-')}"
+    i = 2
+    while zid in existujici:
+        zid, i = f"{zaklad}-{i}", i + 1
+    existujici.add(zid)
+    fakta, zdroje = fakta_a_zdroje(namet["podklad"], historie)
+    uloz(f"zpravy/clanky/{zid}.json", {
+        "id": zid,
+        "typ": namet["typ"],
+        "klic_zdroje": namet["klic"],
+        "titulek": clanek["titulek"].strip(),
+        "perex": clanek["perex"].strip(),
+        "odstavce": clanek["odstavce"],
+        "fakta": fakta,
+        "zdroje": zdroje,
+        "temata": temata,
+        "zverejnit": zverejnit,
+        "vytvoreno": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "kratce": kratce,
+        "modely": modely,
+        "kontrola": kontrola,
+        "zajimavost": namet.get("zajimavost"),
+        "podklad": namet["podklad"],
+    })
+    return zid
+
+
+def _stav_fronty(cfg: dict) -> tuple[list[dict], int]:
+    """Zprávy čekající na vydání a počet volných míst ve frontě."""
+    v = cfg["vydavani"]
+    vydane = vydane_id()
+    cekajici = [c for c in nacti_clanky() if c["id"] not in vydane]
+    return cekajici, max(0, v["horizont_dni"] * v["denne"] - len(cekajici))
+
+
+def _vsechny_namety(cfg: dict, dnes: date, pouzite: dict, archiv: int) -> list[dict]:
+    return (namety_smluv(cfg, dnes, pouzite) + namety_usneseni(cfg, dnes, pouzite)
+            + namety_zpravodaje(cfg, dnes, pouzite) + namety_archivu(cfg, dnes, pouzite, archiv))
+
+
+def vypis_podklady(kolik: int) -> int:
+    """Náměty s podklady jako JSON — pro pisatele, který nevolá API (naplánovaná úloha).
+
+    Typy se střídají stejně jako v běžném běhu; pořadí uvnitř typu určuje skóre z dat.
+    """
+    cfg = nacti_config("zpravy.json")
+    dnes = dnes_v_praze()
+    pouzite = dict((nacti("zpravy/index.json") or {}).get("pouzite") or {})
+    cekajici, volno = _stav_fronty(cfg)
+    namety = _vsechny_namety(cfg, dnes, pouzite, kolik)
+    for n in namety:
+        n["zajimavost"] = 3
+    vybrane = vyber(namety, kolik, 0)
+    tagy = {t["id"]: t.get("nazev") or t["id"] for t in nacti_config("tagy.json")["tagy"]}
+    print(json.dumps({
+        "dnes": dnes.isoformat(),
+        "ve_fronte": [{"id": c["id"], "zverejnit": c["zverejnit"], "titulek": c["titulek"]}
+                      for c in sorted(cekajici, key=lambda c: c["zverejnit"])],
+        "volnych_mist": volno,
+        "limity_textu": cfg["text"],
+        "temata": tagy,
+        "namety": [{"klic": n["klic"], "typ": n["typ"], "popis": " ".join(n["popis"].split()),
+                    "podklad": n["podklad"]} for n in vybrane],
+    }, ensure_ascii=False, indent=1))
+    return 0
+
+
+def prijmi(soubor: str) -> int:
+    """Zařadí zprávu napsanou mimo API. Strojová kontrola je stejná jako u běžného běhu.
+
+    Soubor: {"klic", "titulek", "perex", "odstavce": [{"mezititulek", "text"}],
+             "kratce": {"facebook", "newsletter"}, "temata": [...]}.
+    Korekturu smyslu tady kód udělat neumí — odpovídá za ni ten, kdo zprávu předkládá,
+    a do zprávy se zapíše, že ji psala a četla naplánovaná úloha.
+    """
+    cfg = nacti_config("zpravy.json")
+    dnes = dnes_v_praze()
+    index = nacti("zpravy/index.json") or {}
+    pouzite: dict[str, str] = dict(index.get("pouzite") or {})
+    data = json.loads(Path(soubor).read_text(encoding="utf-8"))
+    cekajici, volno = _stav_fronty(cfg)
+    tagy = platne_tagy()
+
+    vyhrady: list[str] = []
+    namet = next((n for n in _vsechny_namety(cfg, dnes, pouzite, 50) if n["klic"] == data.get("klic")), None)
+    if namet is None:
+        vyhrady.append(f"námět {data.get('klic')!r} není mezi volnými náměty (už použitý, nebo neexistuje)")
+    if volno == 0:
+        vyhrady.append("fronta je plná")
+    try:
+        clanek = Clanek.model_validate({k: data.get(k) for k in ("titulek", "perex", "odstavce")}).model_dump()
+        kratce = Kratce.model_validate({**(data.get("kratce") or {}), "temata": data.get("temata") or []})
+    except ValueError as e:
+        print(f"Soubor nemá správný tvar: {e}", file=sys.stderr)
+        return 1
+    temata = [t for t in kratce.temata if t in tagy][:3]
+    if not temata or len(temata) != len(kratce.temata[:3]):
+        vyhrady.append("témata chybí nebo nejsou z číselníku config/tagy.json")
+    kr = {"facebook": kratce.facebook.strip(), "newsletter": kratce.newsletter.strip()}
+    if not (0 < len(kr["facebook"]) <= 400 and 0 < len(kr["newsletter"]) <= 200):
+        vyhrady.append("krátké verze: Facebook nejvýš 400 znaků, newsletter nejvýš 200, žádná prázdná")
+    if namet is not None:
+        vyhrady += zkontroluj({**clanek, "kratce": kr}, namet["podklad"], cfg["text"])
+    if vyhrady:
+        print("Zpráva nebyla přijata:", file=sys.stderr)
+        for x in vyhrady:
+            print(f"  - {x}", file=sys.stderr)
+        return 1
+
+    obsazeno: dict[str, int] = {}
+    for c in cekajici:
+        obsazeno[c["zverejnit"]] = obsazeno.get(c["zverejnit"], 0) + 1
+    zid = zarad(namet, clanek, kr, temata,
+                {c: "naplanovana-uloha" for c in ("psani", "korektura", "kratce")},
+                {"cisla": "ok", "citace": "ok", "korektura": "ok", "pokusu": 1},
+                obsazeno, {c["id"] for c in nacti_clanky()}, _historie_protistran(), dnes,
+                cfg["vydavani"]["denne"])
+    pouzite[namet["klic"]] = zid
+    uloz_index(pouzite)
+    print(f"Přijato: {zid}")
+    return 0
+
+
+def odloz(klic: str, duvod: str) -> int:
+    """Označí námět jako nepoužitelný, aby se nenabízel znovu."""
+    pouzite = dict((nacti("zpravy/index.json") or {}).get("pouzite") or {})
+    pouzite[klic] = "zamitnuto" if duvod == "zamitnuto" else "nezajimave"
+    uloz_index(pouzite)
+    print(f"Odloženo: {klic} ({pouzite[klic]})")
+    return 0
+
+
 # --------------------------------------------------------------------------
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Zprávy psané modelem z dat")
     p.add_argument("--nasucho", action="store_true", help="jen vypsat náměty, model nevolat, nic neukládat")
+    p.add_argument("--podklady", type=int, metavar="N", help="vypsat N námětů s podklady jako JSON; model se nevolá")
+    p.add_argument("--prijmout", metavar="SOUBOR", help="ověřit a zařadit zprávu napsanou mimo API")
+    p.add_argument("--odlozit", nargs=2, metavar=("KLIC", "DUVOD"),
+                   help="námět už nenabízet; důvod je „nezajimave“ nebo „zamitnuto“")
     args = p.parse_args()
+    if args.podklady:
+        return vypis_podklady(args.podklady)
+    if args.prijmout:
+        return prijmi(args.prijmout)
+    if args.odlozit:
+        return odloz(*args.odlozit)
 
     log = Log("zpravy")
     cfg = nacti_config("zpravy.json")
@@ -707,31 +853,10 @@ def main() -> int:
             selhalo += 1
             continue
 
-        zverejnit = volny_den(obsazeno, dnes + timedelta(days=1), v["denne"])
-        zid = zaklad = f"{zverejnit[:7]}-{slug(clanek['titulek'], 60).rstrip('-')}"
-        i = 2
-        while zid in existujici:
-            zid, i = f"{zaklad}-{i}", i + 1
-        existujici.add(zid)
-        fakta, zdroje = fakta_a_zdroje(namet["podklad"], historie)
-        uloz(f"zpravy/clanky/{zid}.json", {
-            "id": zid,
-            "typ": namet["typ"],
-            "klic_zdroje": namet["klic"],
-            "titulek": clanek["titulek"].strip(),
-            "perex": clanek["perex"].strip(),
-            "odstavce": clanek["odstavce"],
-            "fakta": fakta,
-            "zdroje": zdroje,
-            "temata": temata,
-            "zverejnit": zverejnit,
-            "vytvoreno": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "kratce": kratce,
-            "modely": {c: modely.model(c) for c in ("trideni", "psani", "korektura", "kratce")},
-            "kontrola": {k: zaznam[k] for k in ("cisla", "citace", "korektura", "pokusu")},
-            "zajimavost": namet.get("zajimavost"),
-            "podklad": namet["podklad"],
-        })
+        zid = zarad(namet, clanek, kratce, temata,
+                    {c: modely.model(c) for c in ("trideni", "psani", "korektura", "kratce")},
+                    {k: zaznam[k] for k in ("cisla", "citace", "korektura", "pokusu")},
+                    obsazeno, existujici, historie, dnes, v["denne"])
         pouzite[namet["klic"]] = zid
         uloz_index(pouzite)  # průběžně: pád uprostřed běhu nezahodí zaplacenou práci
         napsano += 1
