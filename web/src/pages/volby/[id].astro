@@ -10,7 +10,7 @@ import StavDat from '../../components/StavDat.astro';
 import Odpoved from '../../components/Odpoved.astro';
 import { nactiJson, nactiLidi } from '../../lib/data';
 import { jednou } from '../../lib/cache';
-import { nactiVolby, type Volba, type VolebniCyklus } from '../../lib/volby';
+import { nactiVolby, nejviceHlasu, type Volba, type VolebniCyklus } from '../../lib/volby';
 import { cislo, datumVolne, sklonuj } from '../../lib/format';
 import { popisZDat, jsonLdDataset } from '../../lib/seo';
 
@@ -39,7 +39,7 @@ const pocet = (x: number | null | undefined) => (x === null || x === undefined ?
 const nazev = `${cyklus.nazev} ${cyklus.rok}${v.kolo !== null ? `, ${v.kolo}. kolo` : ''}`;
 const prehled = nactiJson<{ generovano?: string; zdroj?: string; licence?: string }>('opendata/volby/prehled.json', {});
 const stavK = (prehled.data?.generovano ?? '').slice(0, 10) || null;
-const vedouci = v.strany[0] ?? null;
+const vedouci = nejviceHlasu(v.strany);
 
 const veta =
   `${nazev}: účast ${pct(v.celkem.ucast)}, zapsaných voličů ${pocet(v.celkem.volicu)}` +

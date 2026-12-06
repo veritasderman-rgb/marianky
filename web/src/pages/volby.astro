@@ -35,6 +35,7 @@ import {
   type TypVoleb,
   type Volba,
   type VolebniCyklus,
+  nejviceHlasu,
 } from '../lib/volby';
 import { krokRampyLinearni, legendaRampyObecna, mapaSvg, type PrvekMapy, type VrstvaMapy } from '../lib/mapy';
 import { cssKrokRampy } from '../lib/barvy';
@@ -399,7 +400,7 @@ const zCyklu: UdalostOsy[] = konane.flatMap((c) =>
       jistota: 'fakt',
       zdroj: zPrehledu.data.zdroj ?? c.zdroj ?? c.cesta,
       detail: `účast ${pct(v.celkem.ucast)}, zapsaných voličů ${pocet(v.celkem.volicu)}${
-        v.strany[0] ? `, nejvíc hlasů ${v.strany[0].nazev}` : ''
+        nejviceHlasu(v.strany) ? `, nejvíc hlasů ${nejviceHlasu(v.strany)!.nazev}` : ''
       }`,
     }),
   ),
@@ -712,7 +713,7 @@ const popis = popisZDat(vetaVolby ? `${vetaVolby} Výsledky po okrscích, účas
                     <td><a href={`/volby/${v.id}`}>{popisCyklu(c, v)}</a></td>
                     <td>{v.datum ? datumVolne(v.datum) : '—'}</td>
                     <td class="cislo">{pct(v.celkem.ucast)}</td>
-                    <td>{v.strany[0]?.nazev ?? 'v datech není'}</td>
+                    <td>{nejviceHlasu(v.strany)?.nazev ?? 'v datech není'}</td>
                   </tr>
                 )),
               )}
