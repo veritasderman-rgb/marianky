@@ -121,6 +121,21 @@ def _txt(node) -> str:
     return core.cistit(node.text()).replace("\n", " ").strip()
 
 
+_KONEC_BLOKU = re.compile(
+    r"<br\s*/?>|</(?:p|div|li|h[1-6]|tr|td|th|ul|ol|table|blockquote|section|article|dt|dd)>"
+    r"|<(?:p|div|li|ul|ol|h[1-6]|tr|table|blockquote)(?=[\s>])",
+    re.I,
+)
+
+
+def _text_s_odstavci(node) -> str:
+    """Text uzlu s řádkem mezi odstavci. Prosté `node.text()` lepí konec
+    odstavce na začátek dalšího („hodinTěšíme se“, „RussoHrají:“)."""
+    html = _KONEC_BLOKU.sub(lambda m: "\n" + m.group(0), node.html or "")
+    radky = [r.strip() for r in core.cistit(HTMLParser(html).text()).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(radky)).strip()
+
+
 def _abs(href: str | None, base: str = BASE) -> str | None:
     if not href:
         return None
@@ -397,7 +412,7 @@ def _ud_detail(z: dict, nezdary: Nezdary) -> None:
     zod = d.css_first(".responsible-person span")
     z["cislo_jednaci"] = _txt(cj) or None
     z["zodpovida"] = _txt(zod) or None
-    z["text"] = (core.cistit(obsah.text()) or None) if obsah is not None else None
+    z["text"] = (_text_s_odstavci(obsah) or None) if obsah is not None else None
     z["prilohy"] = _soubory(obsah if obsah is not None else d)
     z["detail_nacten"] = True
     nezdary.uspech()
@@ -543,7 +558,7 @@ def _novinka_detail(z: dict, nezdary: Nezdary) -> None:
     perex = d.css_first("#action-detail")
     # `text: null` při `detail_nacten: true` znamená „článek nemá vlastní tělo",
     # ne „nestáhli jsme ho" — spousta starších novinek je jen perex a plakát.
-    z["text"] = (core.cistit(text.text()) or None) if text is not None else None
+    z["text"] = (_text_s_odstavci(text) or None) if text is not None else None
     if _txt(perex):
         z["perex"] = _txt(perex)
     z["prilohy"] = _soubory(d)
@@ -710,7 +725,7 @@ def _akce_detail(z: dict, nezdary: Nezdary) -> None:
 
     text = d.css_first(".body-text .wsw")
     if text is not None:
-        z["text"] = core.cistit(text.text()) or None
+        z["text"] = _text_s_odstavci(text) or None
 
     for it in d.css(".aside-info .item"):
         ikona = it.css_first("span[class*=icon-]")
