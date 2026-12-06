@@ -47,13 +47,13 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Termín uplynul',
         hodnota: cislo(souhrn.termin_uplynul),
-        doplnek: 'výsledek není ve veřejných datech',
+        doplnek: 'jak to dopadlo, není veřejné',
         stav: souhrn.termin_uplynul > 0 ? { uroven: 'pozor', text: 'kontrola plnění je neveřejná' } : undefined,
       },
       {
-        popisek: 'S doloženou návazností',
+        popisek: 'S navazujícím usnesením',
         hodnota: cislo(souhrn.s_navaznosti),
-        doplnek: 'pozdější usnesení se odkazuje číslem',
+        doplnek: 'pozdější usnesení na ně odkazuje číslem',
       },
     ]
   : [];
@@ -76,7 +76,7 @@ const variantyGrafu: Varianta[] = maData
           }));
           const g = grafRadaPoLetech(body, 'Uložené úkoly po letech', 'Úkolů');
           g.poznamky.push(
-            'Rok s nulou znamená, že se v usneseních toho roku slovo „ukládá“ nenašlo — sběr usnesení sahá do roku 2012.',
+            'Nula znamená, že jsme v usneseních toho roku slovo „ukládá“ nenašli. Usnesení máme od roku 2012.',
           );
           return g;
         })(),
@@ -93,8 +93,8 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
 <Zaklad
   titulek="Slibník"
   aktivni="slibnik"
-  nadpis="Slibník: co si radnice uložila"
-  uvod="Usnesení často zní „rada ukládá odboru X do 30. 6. předložit…“. Slibník tyhle úkoly vytahuje z textů usnesení a hlídá jim termíny. Netvrdí, co bylo splněno — to z veřejných dat nejde zjistit, a právě to je možná nejdůležitější zjištění téhle stránky."
+  nadpis="Co si radnice uložila"
+  uvod="Úkoly, které rada a zastupitelstvo v usneseních uložily, a jejich termíny. Jestli byly splněny, z veřejných dat zjistit nejde."
 >
   <StavDat
     stav={zSlibniku.stav}
@@ -110,25 +110,25 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Proč tu není sloupec „splněno“:</strong> rada plnění svých usnesení kontroluje
-          („Kontrola plnění usnesení…“), ale výsledek kontroly je pokaždé jen v příloze, kterou
-          město nezveřejňuje. Z veřejných dat proto nejde splnění doložit ani vyvrátit —
-          „termín uplynul“ znamená jen to, že termín je pryč a veřejná stopa o výsledku chybí.
-          Kdyby město přílohy kontrol zveřejnilo, tahle stránka by uměla říct víc.
+          <strong>Proč tu není sloupec „splněno“.</strong> Rada plnění svých usnesení kontroluje
+          („Kontrola plnění usnesení…“), výsledek je ale pokaždé jen v příloze, kterou město
+          nezveřejňuje. Z veřejných dat proto nepoznáme, jestli byl úkol splněn. „Termín
+          uplynul“ znamená jen to, že termín je pryč a o výsledku nic veřejného nemáme. Kdyby
+          město přílohy kontrol zveřejnilo, mohli bychom říct víc.
         </p>
 
         <GrafKarta
           id="slibnik-graf"
           nadpis="Kolik úkolů radnice ukládá"
-          popis="Body usnesení rady a zastupitelstva, jejichž text obsahuje „ukládá“. Většina úkolů termín nemá — i to je vypovídající."
+          popis="Počítáme body usnesení rady a zastupitelstva, ve kterých je slovo „ukládá“. Většina úkolů termín nemá."
           varianty={variantyGrafu}
         />
 
         <section class="karta">
           <h2 class="karta__nadpis">Úkoly s termínem ({cislo(sTerminem.length)})</h2>
           <p class="karta__podnadpis">
-            Od nejnovějších. Stav „termín uplynul“ není obvinění z nesplnění — viz vysvětlení výše.
-            Doložená návaznost znamená, že se pozdější usnesení na úkol výslovně odkazuje číslem.
+            Od nejnovějších. Stav „termín uplynul“ neznamená, že úkol splněn nebyl, vysvětlujeme to
+            výše. Navazující usnesení uvádíme jen tehdy, když na úkol výslovně odkazuje číslem.
           </p>
           <div class="tabulka-obal">
             <table>
@@ -178,8 +178,8 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
         <section class="karta">
           <h2 class="karta__nadpis">Úkoly bez termínu</h2>
           <p class="karta__podnadpis">
-            Většina uložených úkolů žádný termín nemá ({cislo(souhrn.bez_terminu)} z {cislo(souhrn.ukolu)}) —
-            „ukládá podepsat smlouvu“, „ukládá zajistit“. Tady je {cislo(bezTerminu.length)} nejnovějších.
+            Většina uložených úkolů žádný termín nemá ({cislo(souhrn.bez_terminu)} z {cislo(souhrn.ukolu)}).
+            Bývá to třeba „ukládá podepsat smlouvu“ nebo „ukládá zajistit“. Tady je {cislo(bezTerminu.length)} nejnovějších.
           </p>
           <details class="tabulkovy-pohled">
             <summary>Zobrazit úkoly bez termínu</summary>
@@ -210,24 +210,26 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
 
         <JakPocitame>
           <p>
-            Úkoly se čtou z textů usnesení rady a zastupitelstva (usneseni.muml.cz). Zachycení je
-            textové a konzervativní — „neukládá“ a citace zákonných povinností se vynechávají;
-            u každého úkolu je citace a odkaz na originál, aby šlo všechno ověřit.
+            Úkoly hledáme v textech usnesení rady a zastupitelstva (usneseni.muml.cz). Usnesení
+            často zní třeba „rada ukládá odboru X do 30. 6. předložit…“. Bereme jen jasné případy
+            a vynecháváme „neukládá“ a citace povinností ze zákona. U každého úkolu najdete
+            citaci a odkaz na původní usnesení.
           </p>
           <ul>
             <li>
-              <strong>Termín se bere jen z okolí slov, která ho ohlašují</strong> („termín:“,
-              „nejpozději do“) nebo těsně za „ukládá“ — datum jinde v textu (platnost smlouvy,
-              konec nájmu) termín není. Kde termín není plným datem, úkol nese „bez termínu“.
+              <strong>Termín bereme jen z okolí slov, která ho ohlašují</strong> („termín:“,
+              „nejpozději do“), nebo těsně za „ukládá“. Datum jinde v textu, třeba platnost smlouvy
+              nebo konec nájmu, za termín nepovažujeme. Kde termín není celé datum, vedeme úkol
+              jako „bez termínu“.
             </li>
             <li>
-              <strong>„Termín uplynul“ ≠ „nesplněno“.</strong> Výsledek kontroly plnění město
-              zveřejňuje jen v neveřejné příloze.
+              <strong>„Termín uplynul“ neznamená „nesplněno“.</strong> Výsledek kontroly plnění
+              je jen v příloze, kterou město nezveřejňuje.
             </li>
             <li>
-              <strong>Návaznost je jen výslovná</strong> — pozdější usnesení musí úkol jmenovat
-              číslem (např. „RM/145/24“). Úkoly vyřízené beze zmínky číslem tu návaznost nemají,
-              i když vyřízené být mohly.
+              <strong>Návaznost uznáváme jen výslovnou.</strong> Pozdější usnesení musí úkol
+              jmenovat číslem (např. „RM/145/24“). Úkol vyřízený bez takové zmínky tu navazující
+              usnesení nemá, i když vyřízený být mohl.
             </li>
           </ul>
         </JakPocitame>

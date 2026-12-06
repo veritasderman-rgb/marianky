@@ -57,26 +57,26 @@ const rozsah = zPrehledu.data.statistika.rozsah;
 const dlazdice: Polozka[] = maData
   ? [
       {
-        popisek: 'Období v přehledu',
+        popisek: 'Popsaných období',
         hodnota: cislo(obdobi.length),
-        doplnek: rozsah ? `dějiny od roku ${rozsah[0]} do ${rozsah[1]}` : undefined,
+        doplnek: rozsah ? `od roku ${rozsah[0]} do ${rozsah[1]}` : undefined,
       },
       {
         popisek: 'Zaznamenaných událostí',
         hodnota: cislo(udalosti.length),
-        doplnek: `${cislo(propojeneOsobnosti.length)} ${sklonuj(propojeneOsobnosti.length, 'osobnost', 'osobnosti', 'osobností')} v nich figuruje`,
+        doplnek: `vystupuje v nich ${cislo(propojeneOsobnosti.length)} ${sklonuj(propojeneOsobnosti.length, 'osobnost', 'osobnosti', 'osobností')}`,
       },
       {
         popisek: 'Nejistých údajů',
         hodnota: cislo(nejistych),
         doplnek:
           nejistych > 0
-            ? 'prameny se u nich rozcházejí — na ose mají jiný tvar značky'
-            : 'zdroj žádný záznam neoznačuje za nejistý',
+            ? 'prameny se u nich rozcházejí, na ose mají jinou značku'
+            : 'žádný záznam není označený jako nejistý',
         stav:
           nejistych > 0
-            ? { uroven: 'pozor', text: 'nesmí se číst jako doložený fakt' }
-            : { uroven: 'dobre', text: 'všechny záznamy zdroj označuje za doložené' },
+            ? { uroven: 'pozor', text: 'neberte je jako doložený fakt' }
+            : { uroven: 'dobre', text: 'všechny záznamy jsou označené jako doložené' },
       },
       {
         popisek: 'Uvedených zdrojů',
@@ -100,7 +100,7 @@ function odkazyZdroju(ids: string[]) {
   titulek="Dějiny města"
   aktivni="historie"
   nadpis="Dějiny města"
-  uvod="Historie Mariánských Lázní po obdobích, s časovou osou a propojením na osobnosti. Přehled uvádí, co je v datech, a odlišuje doložené od nejistého — nedoplňuje ani letopočty, ani souvislosti."
+  uvod="Historie Mariánských Lázní po obdobích, s časovou osou a lidmi, kteří se do ní zapsali. Kde se prameny rozcházejí, píšeme to."
 >
   <StavDat
     stav={zPrehledu.stav === 'ok' ? zUdalosti.stav : zPrehledu.stav}
@@ -123,9 +123,9 @@ function odkazyZdroju(ids: string[]) {
             id="osa-historie"
             nadpis="Časová osa dějin města"
             udalosti={naOse}
-            popis="Období jsou vodorovné pruhy, jednotlivé události značky. Osa je lineární v čase, takže staletí bez záznamu jsou vidět jako prázdná plocha — mezera v našich datech je taky informace."
+            popis="Období jsou vodorovné pruhy, jednotlivé události značky. Staletí, ze kterých žádný záznam nemáme, jsou na ose vidět jako prázdné místo."
             zdroje={['přehled dějin města', 'soupis historických událostí', 'jednotná časová osa města']}
-            neuplnost="Osa neobsahuje dějiny města, ale záznamy, které o nich máme. Řídké období nemusí znamenat, že se nic nedělo."
+            neuplnost="Na ose je jen to, co se nám o dějinách města podařilo zaznamenat. Kde je záznamů málo, nemusí to znamenat, že se nic nedělo."
           />
         )}
 
@@ -138,7 +138,7 @@ function odkazyZdroju(ids: string[]) {
               <div class="obdobi-hlava">
                 <h3 class="karta__nadpis">{o.nazev}</h3>
                 <span class="obdobi-roky">
-                  {o.od !== null || o.do !== null ? `${o.od ?? '?'} – ${o.do ?? 'trvá'}` : 'roky v datech nejsou'}
+                  {o.od !== null || o.do !== null ? `${o.od ?? '?'} – ${o.do ?? 'trvá'}` : 'roky neznáme'}
                   {o.presnostRozsahu === 'priblizna' && ' (přibližně)'}
                 </span>
               </div>
@@ -203,7 +203,7 @@ function odkazyZdroju(ids: string[]) {
               )}
 
               {vObdobi.length === 0 && (
-                <p class="graf-poznamka">K tomuhle období nemáme v datech žádnou jednotlivou událost.</p>
+                <p class="graf-poznamka">K tomuhle období nemáme zaznamenanou žádnou událost.</p>
               )}
 
               {o.zdrojeIds.length > 0 && (
@@ -223,11 +223,11 @@ function odkazyZdroju(ids: string[]) {
 
         {bezObdobi.length > 0 && (
           <section class="karta">
-            <h2 class="karta__nadpis">Události mimo zařazená období</h2>
+            <h2 class="karta__nadpis">Události bez období</h2>
             <p class="karta__podnadpis">
               {cislo(bezObdobi.length)}{' '}
-              {sklonuj(bezObdobi.length, 'událost nemá', 'události nemají', 'událostí nemá')} v datech
-              přiřazené období, nebo odkazuje na období, které v přehledu není.
+              {sklonuj(bezObdobi.length, 'událost nemá', 'události nemají', 'událostí nemá')}
+              {' '}přiřazené období, nebo patří k období, které tu nemáme.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -256,8 +256,8 @@ function odkazyZdroju(ids: string[]) {
           <section class="karta">
             <h2 class="karta__nadpis">Osobnosti v dějinách města</h2>
             <p class="karta__podnadpis">
-              Kdo se objevuje u zaznamenaných událostí a období. Odkaz vede jen tam, kde má osoba
-              profil v našem přehledu lidí — u zbylých zůstává jen identifikátor ze zdroje.
+              Kdo se objevuje u událostí a období. Na profil odkazujeme jen u těch, které máme
+              v přehledu lidí. U ostatních zůstává jen označení z podkladů.
             </p>
             <ul class="seznam-temat">
               {propojeneOsobnosti.map((o) => (
@@ -275,8 +275,8 @@ function odkazyZdroju(ids: string[]) {
         {zPrehledu.data.metodika.length > 0 && (
           <JakPocitame>
             <p>
-              Popis metody pochází přímo ze zdroje dějin města — na webu tak stojí přesně to,
-              podle čeho data vznikla.
+              Následující popis postupu přebíráme z podkladů k dějinám města, podle kterých
+              záznamy vznikly. Letopočty ani souvislosti si nedomýšlíme.
             </p>
             <dl class="metodika">
               {zPrehledu.data.metodika.map((m) => (
