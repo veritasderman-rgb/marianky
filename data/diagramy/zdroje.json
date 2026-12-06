@@ -2,7 +2,7 @@
   "id": "zdroje",
   "nazev": "Který zdroj plní kterou sekci",
   "typ": "sit",
-  "popis": "14 veřejných zdrojů a 20 sekcí webu. Čára znamená, že sekce z toho zdroje bere data.",
+  "popis": "14 veřejných zdrojů a 21 sekcí webu. Čára znamená, že sekce z toho zdroje bere data.",
   "vlevo": {
     "nazev": "Zdroje",
     "uzly": [
@@ -10,7 +10,7 @@
         "id": "usneseni-portal",
         "nazev": "Portál usnesení města",
         "popisek": "https://usneseni.muml.cz",
-        "pocet": 6,
+        "pocet": 7,
         "vztah": "urad",
         "jistota": "potvrzeno"
       },
@@ -26,7 +26,7 @@
         "id": "zpravodaj",
         "nazev": "Městský zpravodaj (PDF)",
         "popisek": "https://www.muml.cz",
-        "pocet": 3,
+        "pocet": 4,
         "vztah": "urad",
         "jistota": "potvrzeno"
       },
@@ -34,7 +34,7 @@
         "id": "hlidac",
         "nazev": "Hlídač státu — registr smluv",
         "popisek": "https://api.hlidacstatu.cz",
-        "pocet": 5,
+        "pocet": 6,
         "vztah": "stat",
         "jistota": "potvrzeno"
       },
@@ -138,7 +138,7 @@
       {
         "id": "retez",
         "nazev": "Od usnesení k penězům",
-        "popisek": "2 561",
+        "popisek": "2 564",
         "vztah": "sekce"
       },
       {
@@ -160,9 +160,15 @@
         "vztah": "sekce"
       },
       {
+        "id": "zpravy",
+        "nazev": "Zprávy",
+        "popisek": null,
+        "vztah": "sekce"
+      },
+      {
         "id": "vydani",
         "nazev": "Týdenní přehled",
-        "popisek": "28",
+        "popisek": "29",
         "vztah": "sekce"
       },
       {
@@ -180,7 +186,7 @@
       {
         "id": "informace",
         "nazev": "Žádosti o informace",
-        "popisek": "99",
+        "popisek": "102",
         "vztah": "sekce"
       },
       {
@@ -222,7 +228,7 @@
       {
         "id": "firmy",
         "nazev": "Firmy",
-        "popisek": "4 183",
+        "popisek": "4 190",
         "vztah": "sekce"
       },
       {
@@ -283,6 +289,12 @@
       "jistota": "potvrzeno"
     },
     {
+      "od": "usneseni-portal",
+      "do": "zpravy",
+      "popisek": null,
+      "jistota": "potvrzeno"
+    },
+    {
       "od": "muml",
       "do": "vydani",
       "popisek": null,
@@ -337,6 +349,12 @@
       "jistota": "potvrzeno"
     },
     {
+      "od": "zpravodaj",
+      "do": "zpravy",
+      "popisek": null,
+      "jistota": "potvrzeno"
+    },
+    {
       "od": "hlidac",
       "do": "penize",
       "popisek": null,
@@ -363,6 +381,12 @@
     {
       "od": "hlidac",
       "do": "vysvedceni",
+      "popisek": null,
+      "jistota": "potvrzeno"
+    },
+    {
+      "od": "hlidac",
+      "do": "zpravy",
       "popisek": null,
       "jistota": "potvrzeno"
     },
