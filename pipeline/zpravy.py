@@ -413,6 +413,10 @@ def namety_zpravodaje(cfg: dict, dnes: date, pouzite: dict) -> list[dict]:
     cisla = nacti("zpravodaj/cisla.json") or []
     if not cisla:
         return []
+    # Při zpětném běhu (--k-datu) se bere číslo, které tehdy bylo poslední.
+    cisla = [x for x in cisla if (x["rok"], x["mesic"]) <= (dnes.year, dnes.month)]
+    if not cisla:
+        return []
     c = max(cisla, key=lambda x: x["id"])
     # Číslo starší než z minulého měsíce už není novinka; přepisovat ho by
     # znamenalo vydávat staré zprávy za čerstvé.
@@ -632,9 +636,10 @@ def uloz_index(pouzite: dict) -> None:
 
 
 def zarad(namet: dict, clanek: dict, kratce: dict, temata: list[str], modely: dict, kontrola: dict,
-          obsazeno: dict[str, int], existujici: set[str], historie: dict, dnes: date, denne: int) -> str:
+          obsazeno: dict[str, int], existujici: set[str], historie: dict, dnes: date, denne: int,
+          od: date | None = None) -> str:
     """Uloží hotovou zprávu do fronty na nejbližší volný den. Vrací její id."""
-    zverejnit = volny_den(obsazeno, dnes + timedelta(days=1), denne)
+    zverejnit = volny_den(obsazeno, od or dnes + timedelta(days=1), denne)
     zid = zaklad = f"{zverejnit[:7]}-{slug(clanek['titulek'], 60).rstrip('-')}"
     i = 2
     while zid in existujici:
@@ -675,13 +680,13 @@ def _vsechny_namety(cfg: dict, dnes: date, pouzite: dict, archiv: int) -> list[d
             + namety_zpravodaje(cfg, dnes, pouzite) + namety_archivu(cfg, dnes, pouzite, archiv))
 
 
-def vypis_podklady(kolik: int) -> int:
+def vypis_podklady(kolik: int, k_datu: date | None = None) -> int:
     """Náměty s podklady jako JSON — pro pisatele, který nevolá API (naplánovaná úloha).
 
     Typy se střídají stejně jako v běžném běhu; pořadí uvnitř typu určuje skóre z dat.
     """
     cfg = nacti_config("zpravy.json")
-    dnes = dnes_v_praze()
+    dnes = k_datu or dnes_v_praze()
     pouzite = dict((nacti("zpravy/index.json") or {}).get("pouzite") or {})
     cekajici, volno = _stav_fronty(cfg)
     namety = _vsechny_namety(cfg, dnes, pouzite, kolik)
@@ -702,8 +707,26 @@ def vypis_podklady(kolik: int) -> int:
     return 0
 
 
-def prijmi(soubor: str) -> int:
+def _zapis_zpetne_vydani(zid: str, den: str) -> None:
+    """Zpětně vydaná zpráva jde rovnou mezi vydané, s datem svého dne.
+
+    Na Facebook se neposílá: příspěvek o tři měsíce staré smlouvě by vypadal jako novinka.
+    """
+    v = nacti("zpravy/vydano.json") or {"generovano": None, "vydano": [], "souhrny": []}
+    v["vydano"].append({"id": zid, "vydano": f"{den}T06:00:00+00:00",
+                        "kanaly": {"web": {"stav": "ok"},
+                                   "facebook": {"stav": "preskoceno", "duvod": "zpětné vydání"}}})
+    v["vydano"].sort(key=lambda x: (x["vydano"], x["id"]))
+    v["generovano"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    uloz("zpravy/vydano.json", v)
+
+
+def prijmi(soubor: str, k_datu: date | None = None, jen_overit: bool = False) -> int:
     """Zařadí zprávu napsanou mimo API. Strojová kontrola je stejná jako u běžného běhu.
+
+    S `k_datu` jde o zpětný běh: náměty se berou tak, jak vypadaly ten den, zpráva
+    dostane nejbližší volný den od něj a je-li ten den už za námi, zapíše se rovnou
+    mezi vydané. Strop fronty se na zpětný běh nevztahuje.
 
     Soubor: {"klic", "titulek", "perex", "odstavce": [{"mezititulek", "text"}],
              "kratce": {"facebook", "newsletter"}, "temata": [...]}.
@@ -711,7 +734,8 @@ def prijmi(soubor: str) -> int:
     a do zprávy se zapíše, že ji psala a četla naplánovaná úloha.
     """
     cfg = nacti_config("zpravy.json")
-    dnes = dnes_v_praze()
+    skutecne_dnes = dnes_v_praze()
+    dnes = k_datu or skutecne_dnes
     index = nacti("zpravy/index.json") or {}
     pouzite: dict[str, str] = dict(index.get("pouzite") or {})
     data = json.loads(Path(soubor).read_text(encoding="utf-8"))
@@ -722,7 +746,7 @@ def prijmi(soubor: str) -> int:
     namet = next((n for n in _vsechny_namety(cfg, dnes, pouzite, 50) if n["klic"] == data.get("klic")), None)
     if namet is None:
         vyhrady.append(f"námět {data.get('klic')!r} není mezi volnými náměty (už použitý, nebo neexistuje)")
-    if volno == 0:
+    if volno == 0 and not k_datu:
         vyhrady.append("fronta je plná")
     try:
         clanek = Clanek.model_validate({k: data.get(k) for k in ("titulek", "perex", "odstavce")}).model_dump()
@@ -743,18 +767,25 @@ def prijmi(soubor: str) -> int:
         for x in vyhrady:
             print(f"  - {x}", file=sys.stderr)
         return 1
+    if jen_overit:
+        print("Zpráva kontrolou prošla; nic se neuložilo.")
+        return 0
 
     obsazeno: dict[str, int] = {}
-    for c in cekajici:
+    vsechny = nacti_clanky()
+    for c in (vsechny if k_datu else cekajici):
         obsazeno[c["zverejnit"]] = obsazeno.get(c["zverejnit"], 0) + 1
     zid = zarad(namet, clanek, kr, temata,
                 {c: "naplanovana-uloha" for c in ("psani", "korektura", "kratce")},
                 {"cisla": "ok", "citace": "ok", "korektura": "ok", "pokusu": 1},
-                obsazeno, {c["id"] for c in nacti_clanky()}, _historie_protistran(), dnes,
-                cfg["vydavani"]["denne"])
+                obsazeno, {c["id"] for c in vsechny}, _historie_protistran(), dnes,
+                cfg["vydavani"]["denne"], od=k_datu)
+    den = next(c["zverejnit"] for c in nacti_clanky() if c["id"] == zid)
+    if k_datu and den < skutecne_dnes.isoformat():
+        _zapis_zpetne_vydani(zid, den)
     pouzite[namet["klic"]] = zid
     uloz_index(pouzite)
-    print(f"Přijato: {zid}")
+    print(f"Přijato: {zid} ({den})")
     return 0
 
 
@@ -776,11 +807,14 @@ def main() -> int:
     p.add_argument("--prijmout", metavar="SOUBOR", help="ověřit a zařadit zprávu napsanou mimo API")
     p.add_argument("--odlozit", nargs=2, metavar=("KLIC", "DUVOD"),
                    help="námět už nenabízet; důvod je „nezajimave“ nebo „zamitnuto“")
+    p.add_argument("--k-datu", metavar="RRRR-MM-DD", type=date.fromisoformat,
+                   help="zpětný běh: s --podklady a --prijmout se počítá, jako by byl tento den")
+    p.add_argument("--overit", action="store_true", help="s --prijmout: jen zkontrolovat, nic neuložit")
     args = p.parse_args()
     if args.podklady:
-        return vypis_podklady(args.podklady)
+        return vypis_podklady(args.podklady, args.k_datu)
     if args.prijmout:
-        return prijmi(args.prijmout)
+        return prijmi(args.prijmout, args.k_datu, args.overit)
     if args.odlozit:
         return odloz(*args.odlozit)
 

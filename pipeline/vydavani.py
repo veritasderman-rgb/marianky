@@ -72,7 +72,7 @@ def _facebook(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
     zmena = False
     od = (datetime.now(timezone.utc) - timedelta(days=ZKOUSET_DNI)).isoformat()
     cekajici = [x for x in v["vydano"] if x["vydano"] >= od and x["id"] in clanky
-                and (x["kanaly"].get("facebook") or {}).get("stav") != "ok"]
+                and (x["kanaly"].get("facebook") or {}).get("stav") not in ("ok", "preskoceno")]
     if not cekajici:
         return False
     if not (cfg["facebook"].get("zapnuto") and kanaly.facebook_nastaven()):
