@@ -120,8 +120,11 @@ import Zaklad from '../layouts/Zaklad.astro';
         .map(cisty)
         .filter(Boolean);
       const vyznamna = slova.filter((s) => !VYNECHAT.has(s));
-      const pouzita = vyznamna.length ? vyznamna : slova;
-      return { text, fraze, slova, terminy: [...new Set(pouzita.map(kmen))] };
+      /* U fráze v uvozovkách se nic nevynechává: spojky a předložky mají
+         v textu svou pozici a přesná shoda je potřebuje („Zdroje a poděkování“). */
+      const pouzita = fraze ? slova : vyznamna.length ? vyznamna : slova;
+      const terminy = pouzita.map(kmen);
+      return { text, fraze, slova, terminy: fraze ? terminy : [...new Set(terminy)] };
     }
 
     /* Slova obsahu ve stejném dělení, v jakém Pagefind počítá pozice

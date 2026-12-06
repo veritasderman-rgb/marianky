@@ -176,11 +176,11 @@ const odkazFirmy = (ico: string): string | null =>
 const stavK = zMesta.data.generovano;
 const vetaOdpovedi =
   platby.length > 0
-    ? `Z firem se sídlem ve městě dostala od města nejvíc firma ${bezVerzalek(platby[0].nazev)}, ${kcZkraceno(platby[0].celkem, true)}.${
+    ? `Z firem se sídlem ve městě má s městem smlouvy v nejvyšší hodnotě firma ${bezVerzalek(platby[0].nazev)}, ${kcZkraceno(platby[0].celkem, true)}.${
         nejvetsiMimoHolding && nejvetsiMimoHolding !== platby[0]
           ? ` Z firem mimo městský holding je první ${bezVerzalek(nejvetsiMimoHolding.nazev)}, ${kcZkraceno(nejvetsiMimoHolding.celkem, true)}.`
           : ''
-      } Firmám se sídlem ve městě město zaplatilo celkem ${kcZkraceno(celkemPlatby, true)} (${cislo(platby.length)} ${sklonuj(platby.length, 'firma', 'firmy', 'firem')}).`
+      } Smlouvy města s firmami se sídlem ve městě mají hodnotu ${kcZkraceno(celkemPlatby, true)} (${cislo(platby.length)} ${sklonuj(platby.length, 'firma', 'firmy', 'firem')}).`
     : `Firem se sídlem ve městě je ${cislo(souhrn.celkem ?? vsechny.length)}. Platby města jim zatím v datech nemáme.`;
 const popisStranky = popisZDat(
   platby.length > 0
@@ -271,8 +271,8 @@ const vypis = vsechny.slice(0, MAX_VYPIS);
             </div>
             <p class="graf-poznamka">
               Roky jsou první a poslední rok, ze kterého je v registru smlouva s firmou. Z{' '}
-              {kcZkraceno(celkemPlatby, true)}, které město zaplatilo firmám se sídlem ve městě, šlo{' '}
-              {kcZkraceno(celkemHolding, true)} organizacím města. Platba vlastní organizaci je něco jiného
+              {kcZkraceno(celkemPlatby, true)}, na které znějí smlouvy města s firmami se sídlem ve městě, připadá{' '}
+              {kcZkraceno(celkemHolding, true)} na organizace města. Jde o hodnotu smluv, ne o doklad o zaplacení. Platba vlastní organizaci je něco jiného
               než platba cizí firmě, proto je u každé firmy napsáno, komu patří.
             </p>
           </section>

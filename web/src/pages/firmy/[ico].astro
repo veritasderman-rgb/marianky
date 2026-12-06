@@ -128,7 +128,7 @@ const stavK = zMesta.data.generovano;
 const roky = firma.prvniRok && firma.posledniRok ? `, v letech ${firma.prvniRok} až ${firma.posledniRok}` : '';
 const vetaOdpovedi =
   vRegistru && vRegistru.celkem !== null
-    ? `${vRegistru.smer === 'prijem' ? 'Město od firmy dostalo' : 'Město firmě zaplatilo'} podle registru smluv ${kc(vRegistru.celkem)} ve ${cislo(vRegistru.smluv ?? 0)} ${sklonuj(vRegistru.smluv ?? 0, 'smlouvě', 'smlouvách', 'smlouvách')}${roky}${firma.mestskyHolding ? '. Firma patří do městského holdingu' : ''}.`
+    ? `Město má s firmou v registru smluv ${cislo(vRegistru.smluv ?? 0)} ${sklonuj(vRegistru.smluv ?? 0, 'smlouvu', 'smlouvy', 'smluv')} v hodnotě ${kc(vRegistru.celkem)}${roky}. ${vRegistru.smer === 'prijem' ? 'Podle nich má platit firma městu' : 'Podle nich má platit město firmě'}. Je to hodnota smluv, ne doklad o zaplacení${firma.mestskyHolding ? '. Firma patří do městského holdingu' : ''}.`
     : `V registru smluv města jsme tuhle firmu nenašli. V přehledu je podle ${firma.kriteria.length > 1 ? 'těchto kritérií' : 'kritéria'}: ${firma.kriteria.length > 0 ? firma.kriteria.map((k) => k.nazev).join(', ') : 'údaj z rejstříku'}.`;
 const popisStranky = popisZDat(
   `${firma.nazev}${firma.ico ? `, IČO ${firma.ico}` : ''}${firma.obor ? `, ${firma.obor}` : ''}. ${vetaOdpovedi}`,
@@ -273,9 +273,8 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
       poLetech.length > 0 && (
         <>
           <p class="karta__podnadpis">
-            {vRegistru?.smer === 'prijem' ? 'Město od firmy dostalo' : 'Město firmě zaplatilo'}{' '}
-            {kc(vRegistru?.celkem ?? null)} ve {cislo(vRegistru?.smluv ?? 0)}{' '}
-            {sklonuj(vRegistru?.smluv ?? 0, 'smlouvě', 'smlouvách', 'smlouvách')}
+            {vRegistru?.smer === 'prijem' ? 'Smlouvy, podle kterých platí firma městu' : 'Smlouvy, podle kterých platí město firmě'}:{' '}
+            {cislo(vRegistru?.smluv ?? 0)} v hodnotě {kc(vRegistru?.celkem ?? null)}
             {vRegistru?.smluvBezCeny ? `, z toho ${cislo(vRegistru.smluvBezCeny)} bez uvedené ceny` : ''}.
           </p>
           <div class="tabulka-obal">
