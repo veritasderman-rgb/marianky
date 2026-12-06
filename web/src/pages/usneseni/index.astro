@@ -1,40 +1,162 @@
 ---
+/**
+ * Rozcestník usnesení: věta s počty, poslední jednání rady a zastupitelstva
+ * a přehled po letech. Celé roky jsou na /usneseni/[rok]; dřív tu byl celý
+ * nejnovější rok (přes 700 kB HTML) a stejné body podruhé v hledání.
+ */
 import Zaklad from '../../layouts/Zaklad.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
+import StavDat from '../../components/StavDat.astro';
 import PrehledUsneseni from '../../components/PrehledUsneseni.astro';
 import { nactiCiselnikTagu, nactiUsneseni } from '../../lib/data';
 import { mapaTagu, seradRoky, zplostiUsneseni } from '../../lib/prehledy';
-import { cislo } from '../../lib/format';
+import { jeProceduralni } from '../../lib/polozka_hlasovani';
+import { cislo, datum } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
 
 const zUsneseni = nactiUsneseni();
 const zTagu = nactiCiselnikTagu();
 
 const vse = zplostiUsneseni(zUsneseni.data ?? []);
 const roky = seradRoky(vse);
-const nejnovejsi = roky[0] ?? null;
-const polozky = nejnovejsi === null ? [] : vse.filter((p) => p.rok === nejnovejsi);
+const stavK = vse.find((p) => p.datum)?.datum ?? null;
+const vecne = vse.filter((p) => !jeProceduralni(p.nazev));
+const nejstarsi = roky[roky.length - 1];
+
+/* Poslední jednání každého orgánu. */
+const posledniKlic = new Map<string, string>();
+for (const p of vse) {
+  if (!posledniKlic.has(p.organ)) posledniKlic.set(p.organ, `${p.cj}-${p.datum}`);
+}
+const posledni = vse.filter((p) => posledniKlic.get(p.organ) === `${p.cj}-${p.datum}`);
+const posledniJednani = [...posledniKlic.entries()].map(([organ, klic]) => {
+  const p = vse.find((x) => x.organ === organ && `${x.cj}-${x.datum}` === klic)!;
+  return { organ, cj: p.cj, datum: p.datum };
+});
+
+const poctyRoku = roky.map((r) => {
+  const v = vecne.filter((p) => p.rok === r);
+  return {
+    rok: r,
+    rada: v.filter((p) => p.organ === 'rada').length,
+    zastupitelstvo: v.filter((p) => p.organ === 'zastupitelstvo').length,
+    celkem: v.length,
+  };
+});
+
+const posledniRada = posledniJednani.find((j) => j.organ === 'rada');
+const posledniZm = posledniJednani.find((j) => j.organ === 'zastupitelstvo');
+const kdyNaposledy =
+  posledniRada && posledniZm
+    ? ` Rada naposledy jednala ${datum(posledniRada.datum)}, zastupitelstvo ${datum(posledniZm.datum)}.`
+    : posledniRada
+      ? ` Rada naposledy jednala ${datum(posledniRada.datum)}.`
+      : posledniZm
+        ? ` Zastupitelstvo naposledy jednalo ${datum(posledniZm.datum)}.`
+        : '';
+
+const veta =
+  vse.length > 0
+    ? `Od roku ${nejstarsi} máme ${cislo(vecne.length)} věcných bodů usnesení rady a zastupitelstva.${kdyNaposledy}`
+    : 'Usnesení rady a zastupitelstva zatím v datech nemáme.';
+
+const popis = popisZDat(
+  `Usnesení rady a zastupitelstva Mariánských Lázní od roku ${nejstarsi}: ${cislo(vecne.length)} bodů ` +
+    `po letech a jednáních, s tématy, částkami a odkazem na originál.`,
+);
 ---
 
 <Zaklad
-  titulek="Usnesení"
+  titulek="Usnesení rady a zastupitelstva"
   aktivni="usneseni"
   nadpis="Usnesení rady a zastupitelstva"
-  uvod={`Usnesení rady a zastupitelstva bod po bodu. Vyberte si orgán, rok nebo téma.${nejnovejsi !== null ? ` Vidíte rok ${nejnovejsi}, ze všech let máme ${cislo(vse.length)} bodů.` : ''}`}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje' }, { nazev: 'Usnesení' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Usnesení rady a zastupitelstva města Mariánské Lázně',
+    popis,
+    url: '/usneseni',
+    zdroj: [{ nazev: 'Portál usnesení města Mariánské Lázně', url: 'https://usneseni.muml.cz' }],
+    stavK,
+    klicovaSlova: ['usnesení', 'rada města', 'zastupitelstvo', 'Mariánské Lázně'],
+  })}
 >
-  <PrehledUsneseni
-    polozky={polozky}
-    ciselnik={mapaTagu(zTagu.data?.tagy ?? [])}
-    ciselnikSurovy={zTagu.data ?? { tagy: [], skupiny: [] }}
-    roky={roky}
-    aktualniRok={nejnovejsi}
+  <Odpoved veta={veta} stavK={stavK} zdroj="portál usnesení města" zdrojUrl="https://usneseni.muml.cz" />
+
+  <StavDat
     stav={zUsneseni.stav}
     zdroj={zUsneseni.zdroj}
-    poznamka={zUsneseni.poznamka}
+    co="Usnesení rady a zastupitelstva"
+    prazdno={zUsneseni.stav === 'ok' && vse.length === 0}
+    modul="A1 Usnesení a hlasování"
+    poznamky={zUsneseni.stav === 'chyba' && zUsneseni.poznamka ? [zUsneseni.poznamka] : []}
   />
 
-  <p class="graf-poznamka">
-    Částku uvádíme jen tam, kde je v usnesení napsaná. Plné znění najdete v originálu
-    na portálu města. Ve všech letech najednou můžete hledat přes
-    <a href="/hledat">hledání</a>, podle témat přes
-    <a href="/temata/rozpocet">časové osy témat</a>.
-  </p>
+  {
+    poctyRoku.length > 0 && (
+      <section aria-labelledby="po-letech">
+        <h2 id="po-letech">Po letech</h2>
+        <div class="tabulka-obal">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Rok</th>
+                <th scope="col" class="cislo">Rada</th>
+                <th scope="col" class="cislo">Zastupitelstvo</th>
+                <th scope="col" class="cislo">Celkem bodů</th>
+              </tr>
+            </thead>
+            <tbody>
+              {poctyRoku.map((r) => (
+                <tr>
+                  <th scope="row">
+                    <a href={`/usneseni/${r.rok}`}>{r.rok}</a>
+                  </th>
+                  <td class="cislo">{cislo(r.rada)}</td>
+                  <td class="cislo">{cislo(r.zastupitelstvo)}</td>
+                  <td class="cislo">{cislo(r.celkem)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )
+  }
+
+  {
+    posledni.length > 0 && (
+      <section aria-labelledby="posledni-jednani">
+        <h2 id="posledni-jednani">Poslední jednání</h2>
+        <PrehledUsneseni
+          polozky={posledni}
+          ciselnik={mapaTagu(zTagu.data?.tagy ?? [])}
+          ciselnikSurovy={zTagu.data ?? { tagy: [], skupiny: [] }}
+          roky={roky}
+          aktualniRok={null}
+          stav={zUsneseni.stav}
+          zdroj={zUsneseni.zdroj}
+          poznamka={zUsneseni.poznamka}
+          sRoky={false}
+          mimoHledani
+        />
+      </section>
+    )
+  }
+
+  <JakPocitame zdroje={['portál usnesení města Mariánské Lázně']} stavK={stavK}>
+    <p>
+      Počty jsou bez procedurálních bodů: program jednání, volba ověřovatelů a návrhové komise,
+      organizační opatření zasedání a kontrola plnění usnesení. Takových bodů je od roku
+      {' '}{nejstarsi} {cislo(vse.length - vecne.length)}. Na stránkách let je zobrazíte
+      zaškrtnutím „I procedurální body“.
+    </p>
+    <p>
+      Částku uvádíme jen tam, kde je v usnesení napsaná. Plné znění najdete v originálu na
+      portálu města. Názvy psané velkými písmeny převádíme na běžný zápis. Ve všech letech
+      najednou můžete hledat přes <a href="/hledat">hledání</a>, podle témat přes
+      {' '}<a href="/temata/rozpocet">časové osy témat</a>.
+    </p>
+  </JakPocitame>
 </Zaklad>

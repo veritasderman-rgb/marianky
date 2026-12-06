@@ -16,6 +16,7 @@ import { zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
 import { bezCest, duvodPreskoceni, prehledStavuSekci, souhrnBehu, type StavBehuSekce } from '../lib/stav_sekci';
 import type { Uroven } from '../components/Dlazdice.astro';
 import { cislo, datum, datumKratke, sklonuj } from '../lib/format';
+import { JAK_VZNIKA_OBSAH } from '../lib/seo';
 
 const posledni = (nactiVydani().data ?? [])[0] ?? null;
 const usneseni = zplostiUsneseni(nactiUsneseni().data ?? []);
@@ -124,8 +125,8 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
     </p>
     <p>
       Web je <strong>pokus týmu{' '}
-      <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>{' '}
-      ve spolupráci s umělou inteligencí</strong>. <strong>Není to web města.</strong>{' '}
+      <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a></strong>.{' '}
+      <strong>Není to web města.</strong> {JAK_VZNIKA_OBSAH}{' '}
       Chceme na něm ukázat, jak si představujeme otevřenou radnici. Skutečný
       dashboard potřebuje přímé napojení na systémy radnice, my máme jen veřejné
       a dostupné zdroje.{' '}

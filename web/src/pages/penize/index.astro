@@ -6,27 +6,28 @@ import StavDat from '../../components/StavDat.astro';
 import GrafKarta from '../../components/GrafKarta.astro';
 import Dlazdice from '../../components/Dlazdice.astro';
 import JakPocitame from '../../components/JakPocitame.astro';
+import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
 import type { Polozka } from '../../components/Dlazdice.astro';
-import { nactiLidi, nactiProtistrany, nactiSouhrn, nactiSmlouvy, posledniKindex, spojStavy } from '../../lib/data';
-import { popisObdobi, volebniObdobi } from '../../lib/obdobi';
+import { nactiProtistrany, nactiSouhrn, nactiSmlouvy, posledniKindex, spojStavy, type Protistrana, type Smlouva } from '../../lib/data';
 import { dodavateleZOsob, nactiDodavatelePolitiky, nactiOsobyFirmy } from '../../lib/vazby';
-import { grafHeatmapa, grafObjemPoLetech, grafSkladany, type BodObjemu } from '../../lib/grafy';
+import { grafObjemPoLetech, grafSkladany, type BodObjemu } from '../../lib/grafy';
 import {
   celkem,
   indexujSmlouvy,
   podleSmeru,
-  radkyHeatmapy,
+  RADKU_NA_STRANU,
   registrProSmer,
   rokyZProtistran,
   serieTop,
-  smluvProtistranyZaRok,
   smluvZaRok,
   urovenKindexu,
   vRoce,
   type Smer,
 } from '../../lib/penize';
-import { cislo, kc, kcZkraceno, sklonuj } from '../../lib/format';
+import { cislo, datum, kc, kcZkraceno, sklonuj } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+import { bezVerzalek } from '../../lib/text';
 
 const zProtistran = nactiProtistrany();
 const zSouhrnu = nactiSouhrn();
@@ -39,11 +40,6 @@ const indexSmluv = indexujSmlouvy(zSmluv.data ?? []);
 
 const maData = protistrany.length > 0;
 const roky = maData ? rokyZProtistran(protistrany) : [];
-
-/* Volební období pro heatmapu — kdo vedl město, když se smlouvy podepisovaly.
-   Jména se čtou z přehledu osobností; roky voleb jsou pevný čtyřletý cyklus. */
-const pasmaObdobi = volebniObdobi(roky, nactiLidi().data);
-const vetaObdobi = popisObdobi(pasmaObdobi);
 
 const vydaje = podleSmeru(protistrany, 'vydaj');
 const prijmy = podleSmeru(protistrany, 'prijem');
@@ -141,47 +137,6 @@ const variantySkladany: Varianta[] = maData
   ? [variantaSkladana('vydaj', 'Dodavatelé'), variantaSkladana('prijem', 'Odběratelé')]
   : [];
 
-/* ── 3.3 Heatmapa — kdo kdy začal a kdy přestal dostávat peníze ───────── */
-
-/* Osa heatmapy běží od AKTUÁLNÍHO roku doleva — na telefonu je z širokého
-   grafu vidět jen levý kraj a čtenáře zajímá dnešek, ne rok 1994. Je to
-   vědomá výjimka z pravidla „čas zleva doprava" (DESIGN §3.3); hodnoty
-   se mapují přes tuhle osu, takže data zůstávají u správných let. */
-const rokyHeatmapy = [...roky].reverse();
-
-function variantaHeatmapy(smer: Smer, popisek: string): Varianta | null {
-  const mnozina = smer === 'vydaj' ? vydaje : prijmy;
-  if (mnozina.length === 0) return null;
-  const { radky, vynechano } = radkyHeatmapy(mnozina, rokyHeatmapy, (p, rok) =>
-    smluvProtistranyZaRok(indexSmluv, smer, p, rok),
-  );
-  const graf = grafHeatmapa(rokyHeatmapy, radky, pasmaObdobi);
-
-  if (pasmaObdobi.length > 0) {
-    graf.poznamky.push(
-      'Pásma nad osou jsou volební období. Rok voleb počítáme do končícího období. Komunální volby jsou na podzim, takže většinu toho roku úřadovalo ještě staré vedení a smlouvy z něj jdou převážně za ním.',
-    );
-    if (vetaObdobi) graf.poznamky.push(vetaObdobi);
-  }
-
-  if (!indexSmluv.dostupny || !indexSmluv.smery.has(smer)) {
-    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech nemáme. Po najetí na buňku se ukáže jen částka.');
-  }
-  if (vynechano > 0) {
-    graf.poznamky.push(
-      `Ukazujeme ${cislo(radky.length)} největších z ${cislo(mnozina.length)}. Zbylých ${cislo(vynechano)} najdete v přehledu níže.`,
-    );
-  }
-  graf.poznamky.push(
-    'Prázdná buňka s rámečkem znamená rok bez jediné platby. Nejsvětlejší odstín znamená malou, ale skutečnou částku.',
-  );
-  return { klic: smer, popisek, graf, rampa: { od: graf.rampaOd, doo: graf.rampaDo } };
-}
-
-const variantyHeatmapy = maData
-  ? ([variantaHeatmapy('vydaj', 'Dodavatelé'), variantaHeatmapy('prijem', 'Odběratelé')].filter(Boolean) as Varianta[])
-  : [];
-
 /* ── Dodavatelé s vazbou na politiky ──────────────────────────────────────
    Samostatný pohled. Objem se bere z agregace peněz podle IČO, ne z propojení —
    peníze jsou doména `penize/`, propojení jen říká, kdo je ve firmě uvedený.
@@ -258,9 +213,45 @@ const variantyVazby: Varianta[] = [
   ),
 ].filter((v): v is Varianta => v !== null);
 
-/* ── Přehled protistran pod grafy ─────────────────────────────────────── */
+/* ── Deset největších dodavatelů a věta s odpovědí ────────────────────── */
 
-const prehled = [...protistrany].sort((a, b) => (b.celkem_czk ?? 0) - (a.celkem_czk ?? 0)).slice(0, 200);
+type Interni = { interni?: boolean };
+const jeInterni = (p: Protistrana) => (p as Protistrana & Interni).interni === true;
+
+const nejvetsi = [...vydaje].sort((a, b) => (b.celkem_czk ?? 0) - (a.celkem_czk ?? 0)).slice(0, 10);
+const prvni = nejvetsi[0] ?? null;
+const stavK = zProtistran.data.generovano ?? null;
+
+const vetaSmluv = (n: number) => sklonuj(n, 'smlouvě', 'smlouvách', 'smlouvách');
+const veta = prvni
+  ? `Smlouvy města a jeho organizací s dodavateli mají podle registru smluv hodnotu ${kcZkraceno(celkovyObjem, true)}. ` +
+    `Nejvíc z toho připadá na ${bezVerzalek(prvni.nazev)}${jeInterni(prvni) ? ', organizaci města' : ''}: ` +
+    `${kcZkraceno(prvni.celkem_czk, true)} v ${cislo(prvni.smluv)} ${vetaSmluv(prvni.smluv)}.`
+  : '';
+
+/* Nejvýraznější jednotlivá smlouva. Do grafů se celá hodnota smlouvy zapíše
+   do roku podpisu, takže jedna velká smlouva umí převážit celý rok. */
+let nejvetsiSmlouva: { s: Smlouva; rok: number; podil: number } | null = null;
+for (const soubor of zSmluv.data ?? []) {
+  for (const s of soubor?.smlouvy ?? []) {
+    if (s?.smer !== 'vydaj' || typeof s.castka_czk !== 'number') continue;
+    const rok = Number(String(s.datum ?? '').slice(0, 4));
+    if (!Number.isFinite(rok) || !roky.includes(rok)) continue;
+    if (!nejvetsiSmlouva || s.castka_czk > nejvetsiSmlouva.s.castka_czk!) {
+      nejvetsiSmlouva = { s, rok, podil: 0 };
+    }
+  }
+}
+if (nejvetsiSmlouva) {
+  const souctuRoku = vydaje.reduce((sum, p) => sum + vRoce(p, nejvetsiSmlouva!.rok), 0);
+  nejvetsiSmlouva.podil = souctuRoku > 0 ? (nejvetsiSmlouva.s.castka_czk! / souctuRoku) * 100 : 0;
+}
+
+const popis = popisZDat(
+  maData
+    ? `${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`
+    : 'Komu město Mariánské Lázně a jeho organizace platí podle registru smluv.',
+);
 
 /* Schéma k této sekci. Kompletní sada je na /diagramy. */
 const schemaHolding = nactiDiagram('holding').data;
@@ -270,7 +261,16 @@ const schemaHolding = nactiDiagram('holding').data;
   titulek="Peníze města"
   aktivni="penize"
   nadpis="Peníze města"
-  uvod="Komu město a jeho organizace platí a kolik. Vycházíme ze smluv, které musí zveřejnit v registru."
+  popis={popis}
+  drobecky={[{ nazev: 'Peníze města' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Smlouvy města Mariánské Lázně a jeho organizací podle dodavatelů',
+    popis,
+    url: '/penize',
+    zdroj: [{ nazev: 'Registr smluv přes Hlídač státu', url: 'https://www.hlidacstatu.cz/smlouvy' }],
+    stavK,
+    klicovaSlova: ['smlouvy', 'registr smluv', 'dodavatelé města', 'Mariánské Lázně'],
+  })}
 >
   <StavDat
     stav={zProtistran.stav}
@@ -284,35 +284,63 @@ const schemaHolding = nactiDiagram('holding').data;
   {
     maData && (
       <>
+        <Odpoved veta={veta} stavK={stavK} zdroj="registr smluv" />
+
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Grafy ukazují hodnotu smluv podle data podpisu. Kolik město v daném roce
-          skutečně zaplatilo, z nich vidět není.</strong>{' '}
-          U víceletých smluv se celý závazek objeví v roce, kdy se smlouva podepsala. Nejvýraznější
-          případ je in-house smlouva města s vlastní firmou TDS ze 16. prosince 2025. Má hodnotu
-          724,5 milionu, tedy <strong>víc, než činily všechny výdaje města za celý rok 2025</strong>{' '}
-          (624,5 milionu podle Monitoru státní pokladny). V datech to chyba není, jde o závazek
-          rozložený do dalších let. Sloupec za rok 2025 proto neukazuje peníze, které v tom
-          roce odešly.
+          <strong>Částky jsou hodnoty smluv podle data podpisu, ne zaplacené peníze.</strong>{' '}
+          U víceletých smluv se celá hodnota objeví v roce podpisu.
+          {nejvetsiSmlouva && (
+            <>
+              {' '}Nejvíc to ovlivňuje smlouva ze dne {datum(nejvetsiSmlouva.s.datum)}
+              {' '}({bezVerzalek(nejvetsiSmlouva.s.protistrana ?? 'strana neuvedena')}, {kcZkraceno(nejvetsiSmlouva.s.castka_czk, true)}).
+              {nejvetsiSmlouva.podil >= 1 && (
+                <> Tvoří {cislo(Math.round(nejvetsiSmlouva.podil))} % hodnoty všech smluv roku {nejvetsiSmlouva.rok}.</>
+              )}
+              {nejvetsiSmlouva.s.vada && (
+                <> Hlídač státu ji označuje za vadnou.</>
+              )}
+            </>
+          )}{' '}
+          Víc je v bloku <a href="#jak-pocitame">Jak to počítáme</a> dole.
         </p>
-
-        {kindexZaznam?.popis && <p class="graf-poznamka">K-index {kindexZaznam.stupen}: {kindexZaznam.popis}</p>}
-        {bezIca > 0 && (
-          <p class="graf-poznamka">
-            U {cislo(bezIca)} {sklonuj(bezIca, 'firmy', 'firem', 'firem')} nemá registr smluv IČO,
-            a tak je spojujeme podle názvu. V grafech i součtech jsou započítané, jen je nejde ověřit v rejstříku.
-          </p>
-        )}
-        {vadnych !== null && vadnych > 0 && (
-          <p class="graf-poznamka">
-            Vážně vadných smluv podle Hlídače státu: {cislo(vadnych)}. Jsou označené u příslušných firem.
-          </p>
-        )}
 
         {zSouhrnu.stav !== 'ok' && (
           <StavDat stav={zSouhrnu.stav} zdroj={zSouhrnu.zdroj} co="Souhrnné ukazatele (K-index, počty smluv)" modul="A3 Peníze" />
         )}
+
+        <section class="karta" id="nejvetsi">
+          <h2 class="karta__nadpis">Komu město platí nejvíc</h2>
+          <p class="karta__podnadpis">
+            Deset dodavatelů s největší hodnotou smluv za celou dobu, kterou registr pokrývá.
+            Všechny najdete v <a href="/penize/seznam">úplném seznamu</a>.
+          </p>
+          <div class="tabulka-obal">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Dodavatel</th>
+                  <th scope="col" class="cislo">Hodnota smluv</th>
+                  <th scope="col" class="cislo">Smluv</th>
+                  <th scope="col">Roky</th>
+                  <th scope="col">Poznámka</th>
+                </tr>
+              </thead>
+              <tbody>
+                {nejvetsi.map((p) => (
+                  <tr>
+                    <td><a href={`/penize/${p.klic}`}>{bezVerzalek(p.nazev)}</a></td>
+                    <td class="cislo">{kcZkraceno(p.celkem_czk, true)}</td>
+                    <td class="cislo">{cislo(p.smluv)}</td>
+                    <td>{p.prvni_rok === p.posledni_rok ? p.prvni_rok : `${p.prvni_rok}–${p.posledni_rok}`}</td>
+                    <td>{jeInterni(p) ? 'organizace města' : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         <GrafKarta
           id="objem"
@@ -328,14 +356,19 @@ const schemaHolding = nactiDiagram('holding').data;
           varianty={variantySkladany}
         />
 
-        {variantyHeatmapy.length > 0 && (
-          <GrafKarta
-            id="heatmapa"
-            nadpis="Kdo kdy začal a kdy přestal dostávat peníze"
-            popis="Řádek je firma, sloupec rok. Čím sytější buňka, tím víc peněz. Aktuální rok je první sloupec vlevo a čas běží doprava do minulosti, takže současnost uvidíte hned i na telefonu. Řádky řadíme od firem s nejnovější smlouvou. Pásma nad osou jsou volební období, abyste viděli, za kterého vedení se platilo. Kliknutím na buňku otevřete detail firmy."
-            varianty={variantyHeatmapy}
-          />
-        )}
+        <section class="karta" id="dalsi-pohledy">
+          <h2 class="karta__nadpis">Další pohledy na peníze</h2>
+          <ul>
+            <li>
+              <a href="/penize/heatmapa">Kdy firmy začaly a přestaly dostávat peníze</a>:
+              mřížka firem a let, s volebními obdobími nad osou.
+            </li>
+            <li>
+              <a href="/penize/seznam">Všichni dodavatelé a odběratelé</a>:
+              úplný seznam po {cislo(RADKU_NA_STRANU)} řádcích, {cislo(protistrany.length)} firem a organizací.
+            </li>
+          </ul>
+        </section>
 
         <section class="karta" id="dodavatele-vazby">
           <h2 class="karta__nadpis">Dodavatelé s vazbou na politiky</h2>
@@ -403,7 +436,7 @@ const schemaHolding = nactiDiagram('holding').data;
                   <tbody>
                     {spojeniDodavatele.map(({ d, p }) => (
                       <tr>
-                        <td>{p ? <a href={`/penize/${p.klic}`}>{p.nazev}</a> : d.nazev}</td>
+                        <td>{p ? <a href={`/penize/${p.klic}`}>{bezVerzalek(p.nazev)}</a> : bezVerzalek(d.nazev)}</td>
                         <td class="mono">{d.ico ?? 'bez IČO'}</td>
                         <td>
                           {d.mestsky === true
@@ -446,50 +479,17 @@ const schemaHolding = nactiDiagram('holding').data;
           )}
         </section>
 
-        <section class="karta">
-          <h2 class="karta__nadpis">Všichni dodavatelé a odběratelé</h2>
-          <p class="karta__podnadpis">
-            Seřazeno podle celkové částky. {prehled.length < protistrany.length ? `Zobrazeno prvních ${cislo(prehled.length)} z ${cislo(protistrany.length)}.` : `Celkem ${cislo(protistrany.length)}.`}
-          </p>
-          <div class="tabulka-obal">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Název</th>
-                  <th scope="col">IČO</th>
-                  <th scope="col">Směr</th>
-                  <th scope="col" class="cislo">Celkem</th>
-                  <th scope="col" class="cislo">Smluv</th>
-                  <th scope="col" class="cislo">Od</th>
-                  <th scope="col" class="cislo">Do</th>
-                  <th scope="col">Aktivní</th>
-                </tr>
-              </thead>
-              <tbody>
-                {prehled.map((p) => (
-                  <tr>
-                    <td><a href={`/penize/${p.klic}`}>{p.nazev}</a></td>
-                    <td class="mono">{p.ico ?? 'bez IČO'}</td>
-                    <td>{p.smer === 'vydaj' ? 'dodavatel' : 'odběratel'}</td>
-                    <td class="cislo">{kcZkraceno(p.celkem_czk, true)}</td>
-                    <td class="cislo">{cislo(p.smluv)}</td>
-                    <td class="cislo">{p.prvni_rok}</td>
-                    <td class="cislo">{p.posledni_rok}</td>
-                    <td>{p.aktivni ? 'ano' : 'ne'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <JakPocitame>
+        <JakPocitame zdroje={['registr smluv', 'Hlídač státu']} stavK={stavK}>
           <p>
             Vycházíme z registru smluv, jak ho zpracovává Hlídač státu. Počítáme smlouvy města
             i jeho organizací. Částku bereme tak, jak je u smlouvy v registru, a nepřepočítáváme
             ji na dnešní ceny.
           </p>
           <ul>
+            <li>
+              <strong>Hodnota smlouvy není platba.</strong> Graf ukazuje hodnotu smlouvy v roce
+              podpisu. Kolik město v daném roce skutečně zaplatilo, z registru nepoznáme.
+            </li>
             <li>
               <strong>Smlouvu bez uvedené ceny nesčítáme.</strong> Chybějící cena není nula.
               Kolik takových smluv je, píšeme u grafu.
@@ -511,6 +511,18 @@ const schemaHolding = nactiDiagram('holding').data;
               <strong>Ke každému grafu je tabulka</strong>, aby čísla byla dostupná i bez barev.
             </li>
           </ul>
+          {kindexZaznam?.popis && <p>K-index {kindexZaznam.stupen}: {kindexZaznam.popis}</p>}
+          {bezIca > 0 && (
+            <p>
+              U {cislo(bezIca)} {sklonuj(bezIca, 'firmy', 'firem', 'firem')} nemá registr smluv IČO,
+              a tak je spojujeme podle názvu. V grafech i součtech jsou započítané, jen je nejde ověřit v rejstříku.
+            </p>
+          )}
+          {vadnych !== null && vadnych > 0 && (
+            <p>
+              Vážně vadných smluv podle Hlídače státu: {cislo(vadnych)}. Jsou označené u příslušných firem.
+            </p>
+          )}
         </JakPocitame>
       </>
     )

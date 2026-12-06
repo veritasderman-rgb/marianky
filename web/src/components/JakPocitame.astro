@@ -1,22 +1,76 @@
 ---
 /**
- * Rozbalovací blok s metodikou.
+ * Rozbalovací blok s metodikou. Patří POD data, na konec stránky.
  *
  * Podrobnosti o tom, odkud se čísla berou a co se do nich nepočítá, patří pod
- * obsah, ne nad něj: čtenář přišel kvůli tomu, co se ve městě děje. Zároveň se
- * nesmějí ztratit — kdo chce vědět, jak přehled vznikl, to tady najde celé.
+ * obsah, ne nad něj: čtenář přišel kvůli tomu, co se ve městě děje. Nahoře
+ * stránky stojí jedna věta s odpovědí a datem (`<Odpoved>`). Metodika se ale
+ * nesmí ztratit — kdo chce vědět, jak přehled vznikl, to tady najde celé.
+ *
+ *   <JakPocitame zdroje={['registr smluv', 'Hlídač státu']} stavK={stavK}>
+ *     <p>Částku uvádíme jen tam, kde je ve smlouvě napsaná.</p>
+ *   </JakPocitame>
+ *
+ * Odkaz na blok: `<a href="#jak-pocitame">Jak to počítáme</a>` (kotva se
+ * dá změnit přes `id`). Blok se po kliknutí na odkaz sám rozbalí.
  */
+import { datum } from '../lib/format';
+
 export interface Props {
-  /** Popisek rozbalení. Výchozí zní „Jak to počítáme". */
+  /** Popisek rozbalení. Výchozí zní „Jak to počítáme“. */
   nadpis?: string;
+  /** Kotva bloku. Výchozí `jak-pocitame`. Na stránce se dvěma bloky dejte druhému jinou. */
+  id?: string;
+  /** Rozbalit hned při načtení. Výchozí ne. */
+  otevreno?: boolean;
+  /** Seznam zdrojů, vypíše se pod obsahem jako „Zdroje: …“. */
+  zdroje?: string[];
+  /** K jakému dni data jsou (ISO). Vypíše se pod obsahem. */
+  stavK?: string | null;
 }
 
-const { nadpis = 'Jak to počítáme' } = Astro.props;
+const { nadpis = 'Jak to počítáme', id = 'jak-pocitame', otevreno = false, zdroje = [], stavK } = Astro.props;
+const den = stavK && /^\d{4}-\d{2}-\d{2}/.test(stavK) ? stavK.slice(0, 10) : null;
 ---
 
-<details class="metodika-blok">
+<details class="metodika-blok" id={id} open={otevreno || undefined} data-jak-pocitame>
   <summary>{nadpis}</summary>
   <div class="metodika-blok__obsah">
     <slot />
+    {
+      (zdroje.length > 0 || den) && (
+        <p class="metodika-blok__pata">
+          {zdroje.length > 0 && <>Zdroje: {zdroje.join(', ')}.</>}
+          {zdroje.length > 0 && den && ' '}
+          {den && (
+            <>
+              Data k <time datetime={den}>{datum(den)}</time>.
+            </>
+          )}
+        </p>
+      )
+    }
   </div>
 </details>
+
+<script is:inline>
+  /* Odkaz #jak-pocitame má blok i rozbalit, jinak skočí na zavřený popisek. */
+  (function () {
+    function otevri() {
+      var h = location.hash.slice(1);
+      if (!h) return;
+      var el = document.getElementById(h);
+      if (el && el.tagName === 'DETAILS' && el.hasAttribute('data-jak-pocitame')) el.open = true;
+    }
+    window.addEventListener('hashchange', otevri);
+    otevri();
+  })();
+</script>
+
+<style>
+  .metodika-blok__pata {
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+</style>

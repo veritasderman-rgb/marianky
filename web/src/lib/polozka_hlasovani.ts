@@ -25,6 +25,93 @@ import type { PolozkaHlasovani } from './prehledy';
    nedostane nic z `vazby.ts`, které čte soubory z disku. */
 import type { VazbaHlasovani } from './vazby';
 import { popisVztahu } from './vztahy';
+import { bezVerzalek } from './text';
+
+/* ─────────────────────  Názvy bodů a jejich druhy  ──────────────────── */
+
+/*
+ * Procedurální body: program jednání, volba ověřovatelů a návrhové komise,
+ * organizační opatření zasedání, kontrola plnění usnesení. Vzory jsou
+ * z názvů v datech (data/usneseni, data/hlasovani). Kotví se na celý název,
+ * aby „Program 53. RM, Valná hromada společnosti …“ zůstal vidět: za
+ * programem tam následuje věcné rozhodnutí.
+ */
+const PROCEDURALNI: RegExp[] = [
+  /^program( jednání)? \d+\s*\.?\s*(mimořádné(ho)? )?(jednání |zasedání )?(rm|zm|rady města|zastupitelstva města)\.?$/u,
+  /^(schválení )?programu? jednání(?!\p{L})/u,
+  /^vol?ba (ověřovatelů|návrhové komise)(?!\p{L})/u,
+  /^ověřovatelé zápisu(?!\p{L})/u,
+  /^organizační opatření (z )?\d+\s*\.\s*(zasedání )?zm\.?$/u,
+  /^(kontrola |informace o )?plnění usnes/u,
+  /^sloučení diskuze(?!\p{L})/u,
+];
+
+/** Je bod jen procedurální (program, ověřovatelé, kontrola usnesení…)? */
+export function jeProceduralni(nazev: string | null | undefined): boolean {
+  const n = String(nazev ?? '').normalize('NFC').trim().toLocaleLowerCase('cs').replace(/\s+/g, ' ');
+  return PROCEDURALNI.some((v) => v.test(n));
+}
+
+/**
+ * Sporné hlasování: aspoň jeden hlas proti nebo zdržení, případně bod
+ * neprošel. U ostatních nikdo nehlasoval proti ani se nezdržel.
+ */
+export function jeSporne(h: { proti: number; zdrzel: number; vysledek: string }): boolean {
+  return h.proti > 0 || h.zdrzel > 0 || h.vysledek === 'neschvaleno';
+}
+
+function jeVelke(slovo: string): boolean {
+  const pismena = slovo.replace(/[^\p{L}]/gu, '');
+  return pismena.length > 0 && pismena === pismena.toLocaleUpperCase('cs') && pismena !== pismena.toLocaleLowerCase('cs');
+}
+
+/**
+ * Název bodu bez verzálek. Celý verzálkami ho převede `bezVerzalek`.
+ * Ve smíšeném názvu převede jen delší úsek verzálkami, ve kterém jsou
+ * aspoň dvě česká slova s diakritikou, typicky název firmy:
+ * „Valná hromada společnosti TECHNICKÝ A DOPRAVNÍ SERVIS, s.r.o.“.
+ * Krátké úseky a cizí názvy („PARKING CENTRUM“, „FC VIKTORIA“) nechává,
+ * u nich se správný zápis odhadnout nedá.
+ */
+export function uhladNazevBodu(nazev: string | null | undefined): string {
+  const vstup = String(nazev ?? '').normalize('NFC');
+  if (!vstup) return '';
+  const cely = bezVerzalek(vstup);
+  if (cely !== vstup) return cely;
+
+  const casti = vstup.split(/(\s+|-)/);
+  const ven: string[] = [];
+  let usek: string[] = [];
+  const uzavri = () => {
+    if (!usek.length) return;
+    const slova = usek.filter((s) => !/^(\s+|-)$/.test(s));
+    const ceskych = slova.filter((s) => {
+      const p = s.replace(/[^\p{L}]/gu, '');
+      return p.length >= 4 && /[ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/u.test(p) && !/^(MARIÁNSK|LÁZN)/u.test(p);
+    }).length;
+    const text = usek.join('');
+    ven.push(ceskych >= 2 && slova.length >= 2 ? bezVerzalek(text) || text : text);
+    usek = [];
+  };
+  for (const c of casti) {
+    if (c === '') continue;
+    if (/^(\s+|-)$/.test(c)) {
+      if (usek.length) usek.push(c);
+      else ven.push(c);
+    } else if (jeVelke(c)) {
+      usek.push(c);
+    } else {
+      // mezera na konci úseku patří až za něj
+      const konec = usek.length && /^(\s+|-)$/.test(usek[usek.length - 1]) ? usek.pop()! : '';
+      uzavri();
+      ven.push(konec, c);
+    }
+  }
+  const konec = usek.length && /^(\s+|-)$/.test(usek[usek.length - 1]) ? usek.pop()! : '';
+  uzavri();
+  ven.push(konec);
+  return ven.join('');
+}
 
 /* ─────────────────────────────  Záznam  ─────────────────────────────── */
 
@@ -54,7 +141,18 @@ export interface ZaznamHlasovani {
   vazby: VazbaHlasovani[];
   /** IČO protistran, na které vede stránka `/penize/[ico]`. */
   seStrankou: string[];
+  /** Sporné hlasování (aspoň jeden proti nebo zdržení). */
+  sporne: boolean;
+  /**
+   * Rozpis jmenovitých hlasů jako indexy do tabulky lidí souboru:
+   * [pro, proti, zdrželi se, ostatní]. Jen v datech načítaných na kliknutí
+   * (`/hlasovani/data/*.json`); na stránce rozpis nese `JmenoviteData`.
+   */
+  j?: number[][];
 }
+
+/** Tabulka lidí k rozpisům: [osoba_id, jméno, strana|null]. */
+export type TabulkaLidi = [string, string, string | null][];
 
 export function zaznamZPolozky(
   h: PolozkaHlasovani,
@@ -67,7 +165,7 @@ export function zaznamZPolozky(
     rok: h.rok,
     datum: h.datum,
     bod: h.bod,
-    nazev: h.nazev,
+    nazev: uhladNazevBodu(h.nazev),
     tagy: h.tagy,
     vysledek: h.vysledek,
     pro: h.pro,
@@ -79,6 +177,7 @@ export function zaznamZPolozky(
     seStrankou: vazby
       .map((v) => v.ico)
       .filter((i): i is string => Boolean(i && zname?.has(i))),
+    sporne: jeSporne(h),
   };
 }
 
@@ -164,7 +263,38 @@ export function hledatText(z: ZaznamHlasovani, nazvyTagu: Record<string, string>
  * Rozpis jmenovitých hlasů se vykreslí jako prázdný `<details>` — obsah do
  * něj doplní až skript v layoutu z ostrůvku, když ho někdo otevře.
  */
-export function polozkaHtml(z: ZaznamHlasovani, nazvyTagu: Record<string, string>): string {
+const NADPISY_ROZPISU = ['Pro', 'Proti', 'Zdrželi se', 'Ostatní'];
+
+/** Rozpis jmenovitých hlasů rovnou jako HTML (pro položky z načtených dat). */
+function rozpisHtml(skupiny: number[][], lide: TabulkaLidi): string {
+  return skupiny
+    .map((kdo, i) => {
+      if (!kdo?.length) return '';
+      const radky = kdo
+        .map((idx) => lide[idx])
+        .filter(Boolean)
+        .map(
+          ([osobaId, jmeno, strana]) =>
+            `<li><a href="/lide/${esc(osobaId)}">${esc(jmeno)}</a>` +
+            (strana ? `<span class="stav-dat__zdroj"> · ${esc(strana)}</span>` : '') +
+            `</li>`,
+        )
+        .join('');
+      return `<div><strong>${NADPISY_ROZPISU[i]} (${kdo.length})</strong><ul>${radky}</ul></div>`;
+    })
+    .join('');
+}
+
+/** Kotva položky: `#h-rada-2026-136-1`. Pagefind z nadpisu s id dělá podvýsledek. */
+export function kotvaHlasovani(id: string): string {
+  return `h-${String(id).replace(/[^\p{L}\p{N}_-]+/gu, '-')}`;
+}
+
+export function polozkaHtml(
+  z: ZaznamHlasovani,
+  nazvyTagu: Record<string, string>,
+  lide?: TabulkaLidi,
+): string {
   const znacky = z.tagy.length
     ? `<span class="znacky">${z.tagy
         .map((t) => {
@@ -176,11 +306,17 @@ export function polozkaHtml(z: ZaznamHlasovani, nazvyTagu: Record<string, string
 
   const nehlasoval = z.nehlasoval > 0 ? `<span>nehlasovalo ${z.nehlasoval}</span>` : '';
 
-  const rozpis = z.jmenovitych
-    ? `<details class="tabulkovy-pohled" data-jmenovite="${esc(z.id)}">` +
-      `<summary>Jmenovité hlasování (${z.jmenovitych})</summary>` +
-      `<div class="mrizka-2" data-jmenovite-obsah></div></details>`
-    : '';
+  /* Položka z načtených dat má rozpis s sebou a vloží ho rovnou (je jich
+     na obrazovce desítky). Položka vysázená serverem čeká na ostrůvek. */
+  const rozpis = !z.jmenovitych
+    ? ''
+    : z.j && lide
+      ? `<details class="tabulkovy-pohled">` +
+        `<summary>Jmenovité hlasování (${z.jmenovitych})</summary>` +
+        `<div class="mrizka-2">${rozpisHtml(z.j, lide)}</div></details>`
+      : `<details class="tabulkovy-pohled" data-jmenovite="${esc(z.id)}">` +
+        `<summary>Jmenovité hlasování (${z.jmenovitych})</summary>` +
+        `<div class="mrizka-2" data-jmenovite-obsah></div></details>`;
 
   return (
     `<li class="polozka" data-hlasovani data-tagy="${esc(z.tagy.join(' '))}" ` +
@@ -191,7 +327,7 @@ export function polozkaHtml(z: ZaznamHlasovani, nazvyTagu: Record<string, string
     `<div class="polozka__hlava"><span>${esc(nazevOrganu(z.organ))}</span>` +
     `<span>${esc(datumKratke(z.datum))}</span>` +
     `<span class="mono">bod ${esc(z.bod)}</span></div>` +
-    `<h3 class="polozka__nazev">${esc(z.nazev)}</h3>` +
+    `<h3 class="polozka__nazev" id="${esc(kotvaHlasovani(z.id))}">${esc(z.nazev)}</h3>` +
     `<div class="polozka__meta">` +
     `<span class="vysledek vysledek--${esc(tridaVysledku(z.vysledek))}">` +
     `<span class="vysledek__tecka" aria-hidden="true"></span>${esc(nazevVysledku(z.vysledek))}</span>` +

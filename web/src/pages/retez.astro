@@ -16,32 +16,42 @@ import { nactiDiagram } from '../lib/diagramy';
 import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiProtistrany } from '../lib/data';
-import { nactiNespojene, nactiRetezy, popisJistoty, type Jistota, type Retez } from '../lib/vazby';
-import { cislo, datumKratke, kc, kcZkraceno, nazevOrganu, orez, polidstiData, sklonuj } from '../lib/format';
+import { popisJistoty, type Jistota, type Retez } from '../lib/vazby';
+import { cislo, datum, datumKratke, kc, kcZkraceno, nazevOrganu, polidstiData, sklonuj } from '../lib/format';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
+import { bezVerzalek } from '../lib/text';
+import Tabulka from './retez/_Tabulka.astro';
+import {
+  KARET,
+  NADPISY,
+  UKAZKA,
+  adresaDruhu,
+  nactiRetezAVse,
+  popisJistotyCisty,
+  type Druh,
+} from './retez/_spolecne';
 
-const zRetezu = nactiRetezy();
-const zNespojenych = nactiNespojene();
+const vse = nactiRetezAVse();
+const { zRetezu, zNespojenych, stavK } = vse;
 const zname = new Set((nactiProtistrany().data.protistrany ?? []).map((p) => p.klic));
 
 const retezy = zRetezu.data.retezy;
-const varovani = zRetezu.data.varovani;
+const varovani = vse.varovani;
 const jistotyZdroje = zRetezu.data.jistoty;
-const nespojeneSmlouvy = zNespojenych.data.smlouvy;
-const nespojenaUsneseni = zNespojenych.data.usneseni;
+const nespojeneSmlouvy = vse.nespojeneSmlouvy;
+const nespojenaUsneseni = vse.nespojenaUsneseni;
 
-/** Kolik položek se vypisuje jako karta. Zbytek je v tabulce pod tím. */
-const KARET = 25;
-
-const poradi: Jistota[] = ['vysoka', 'stredni', 'nizka', null];
+const poradi: { jistota: Jistota; druh: Druh }[] = [
+  { jistota: 'vysoka', druh: 'vysoka' },
+  { jistota: 'stredni', druh: 'stredni' },
+  { jistota: 'nizka', druh: 'nizka' },
+  { jistota: null, druh: 'bez-jistoty' },
+];
 const skupiny = poradi
-  .map((j) => ({
-    jistota: j,
-    polozky: [...retezy.filter((r) => r.jistota === j)].sort(
-      (a, b) => (b.smlouva?.castka_czk ?? 0) - (a.smlouva?.castka_czk ?? 0),
-    ),
-  }))
+  .map((p) => ({ ...p, polozky: vse.skupiny[p.druh as 'vysoka' | 'stredni' | 'nizka' | 'bez-jistoty'] }))
   .filter((s) => s.polozky.length > 0);
 
 const pocet = (j: Jistota) => retezy.filter((r) => r.jistota === j).length;
@@ -75,6 +85,15 @@ const dlazdice: Polozka[] = maData
     ]
   : [];
 
+const veta = maData
+  ? `Mezi usneseními a smlouvami jsme našli ${cislo(retezy.length)} možných spojení. Pevně doložených je ${cislo(pocet('vysoka'))}, u ${cislo(pocet('nizka'))} jde jen o domněnku.`
+  : '';
+const popis = popisZDat(
+  maData
+    ? `Usnesení a smlouvy Mariánských Lázní: ${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`
+    : 'Spojení usnesení města Mariánské Lázně se smlouvami a penězi.',
+);
+
 function popisUsneseni(r: Retez): string {
   const u = r.usneseni;
   if (!u) return 'usnesení v datech nemáme';
@@ -100,10 +119,19 @@ const schemaRetez = nactiDiagram('retez').data;
 ---
 
 <Zaklad
-  titulek="Řetěz"
+  titulek="Od usnesení ke smlouvě a k penězům"
   aktivni="retez"
   nadpis="Od usnesení ke smlouvě a k penězům"
-  uvod="Zkoušíme spojit usnesení, smlouvu a peníze, které město firmě platí. Společné číslo neexistuje, a tak u každého spojení píšeme, jak jisté je."
+  popis={popis}
+  drobecky={[{ nazev: 'Od usnesení ke smlouvě' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Spojení usnesení a smluv města Mariánské Lázně',
+    popis,
+    url: '/retez',
+    zdroj: [{ nazev: 'Usnesení města' }, { nazev: 'Registr smluv přes Hlídač státu', url: 'https://www.hlidacstatu.cz/smlouvy' }],
+    stavK,
+    klicovaSlova: ['usnesení', 'smlouvy', 'řetěz usnesení a smluv', 'Mariánské Lázně'],
+  })}
 >
   <StavDat
     stav={zRetezu.stav}
@@ -116,39 +144,41 @@ const schemaRetez = nactiDiagram('retez').data;
   {
     maData && (
       <>
+        <Odpoved veta={veta} stavK={stavK} zdroj="usnesení města a registr smluv" />
+
+        <p class="graf-poznamka graf-poznamka--duraz">
+          <strong>Tohle je pomůcka pro ty, kdo chtějí dohledat, z jakého usnesení smlouva vznikla.</strong>{' '}
+          Spojení je náš odhad z nepřímých indicií a u každého píšeme, jak je jisté. Běžný přehled,
+          komu město platí, je v <a href="/penize">Penězích města</a>.
+        </p>
+
         <Dlazdice polozky={dlazdice} />
 
         <section class="karta">
           <h2 class="karta__nadpis">Co která jistota znamená</h2>
           <ul class="jistoty">
             {(['vysoka', 'stredni', 'nizka'] as Jistota[]).map((j) => {
-              const p = popisJistoty(j, jistotyZdroje);
+              const p = popisJistotyCisty(j, jistotyZdroje);
               return (
                 <li>
                   <span class={`stav-znacka stav-znacka--${p.uroven}`}>
                     <span class="stav-znacka__tecka" aria-hidden="true" />
                     <span>{p.nazev}</span>
                   </span>
-                  <span> — {p.vysvetleni}</span>
+                  <span>: {p.vysvetleni}</span>
                 </li>
               );
             })}
           </ul>
-          <p class="graf-poznamka">
-            Není to úřední doklad, že smlouva vznikla z daného usnesení. Usnesení, smlouvy
-            a platby město zveřejňuje odděleně, a tak spojení skládáme z nepřímých indicií.
-            Je to náš odhad, a proto u každého píšeme, na čem stojí. Částky nesčítáme do
-            jednoho čísla. Součet přes spojení s nízkou jistotou by tvrdil víc, než v datech je.
-          </p>
         </section>
 
         {skupiny.map((s) => {
-          const p = popisJistoty(s.jistota, jistotyZdroje);
+          const p = popisJistotyCisty(s.jistota, jistotyZdroje);
           const karty = s.polozky.slice(0, KARET);
           return (
             <section>
               <h2>
-                {p.nazev.charAt(0).toUpperCase() + p.nazev.slice(1)} ({cislo(s.polozky.length)})
+                {NADPISY[s.druh]} ({cislo(s.polozky.length)})
               </h2>
               <p class="uvod">{p.vysvetleni}</p>
 
@@ -165,7 +195,7 @@ const schemaRetez = nactiDiagram('retez').data;
                     </div>
 
                     <h3 class="polozka__nazev">
-                      {r.usneseni?.nazev ?? r.smlouva?.predmet ?? 'Bez názvu'}
+                      {bezVerzalek(r.usneseni?.nazev ?? r.smlouva?.predmet ?? 'Bez názvu')}
                     </h3>
 
                     {r.duvod && <p class="graf-poznamka">Podle čeho jsme to spojili: {r.duvod}</p>}
@@ -193,7 +223,7 @@ const schemaRetez = nactiDiagram('retez').data;
                       <li class="retez-krok">
                         <span class="retez-krok__popisek">2 · Smlouva</span>
                         <span class="retez-krok__hlavni">
-                          {r.smlouva?.predmet ?? 'smlouva v datech není'}
+                          {bezVerzalek(r.smlouva?.predmet) || 'smlouva v datech není'}
                         </span>
                         <span class="retez-krok__doplnek">
                           {r.smlouva?.datum ? `uzavřena ${datumKratke(r.smlouva.datum)} · ` : ''}
@@ -204,9 +234,9 @@ const schemaRetez = nactiDiagram('retez').data;
                         {r.smlouva?.protistrana && (
                           <span class="retez-krok__doplnek">
                             {r.smlouva.ico && zname.has(r.smlouva.ico) ? (
-                              <a href={`/penize/${r.smlouva.ico}`}>{r.smlouva.protistrana}</a>
+                              <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(r.smlouva.protistrana)}</a>
                             ) : (
-                              r.smlouva.protistrana
+                              bezVerzalek(r.smlouva.protistrana)
                             )}
                           </span>
                         )}
@@ -241,57 +271,10 @@ const schemaRetez = nactiDiagram('retez').data;
               </ul>
 
               {s.polozky.length > karty.length && (
-                <details class="tabulkovy-pohled">
-                  <summary>
-                    Zbývajících {cislo(s.polozky.length - karty.length)} v tabulce
-                  </summary>
-                  <div class="tabulka-obal">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Datum usnesení</th>
-                          <th scope="col">Usnesení</th>
-                          <th scope="col">Smlouva</th>
-                          <th scope="col">Firma</th>
-                          <th scope="col" class="cislo">Částka smlouvy</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {s.polozky.slice(KARET).map((r) => (
-                          <tr>
-                            <td class="cislo">{datumKratke(r.usneseni?.datum ?? null)}</td>
-                            <td>
-                              {r.usneseni?.url ? (
-                                <a href={r.usneseni.url} rel="noreferrer noopener">
-                                  {orez(r.usneseni?.nazev ?? 'usnesení', 90)}
-                                </a>
-                              ) : (
-                                orez(r.usneseni?.nazev ?? 'usnesení', 90)
-                              )}
-                            </td>
-                            <td>
-                              {r.smlouva?.url ? (
-                                <a href={r.smlouva.url} rel="noreferrer noopener">
-                                  {orez(r.smlouva?.predmet ?? 'smlouva', 70)}
-                                </a>
-                              ) : (
-                                orez(r.smlouva?.predmet ?? 'smlouva', 70)
-                              )}
-                            </td>
-                            <td>
-                              {r.smlouva?.ico && zname.has(r.smlouva.ico) ? (
-                                <a href={`/penize/${r.smlouva.ico}`}>{r.smlouva.protistrana}</a>
-                              ) : (
-                                (r.smlouva?.protistrana ?? '—')
-                              )}
-                            </td>
-                            <td class="cislo">{kc(r.smlouva?.castka_czk ?? null)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
+                <p>
+                  Ukazujeme {cislo(karty.length)} spojení s největší smlouvou.{' '}
+                  <a href={adresaDruhu(s.druh)}>Všech {cislo(s.polozky.length)} v tabulce</a>.
+                </p>
               )}
             </section>
           );
@@ -303,67 +286,24 @@ const schemaRetez = nactiDiagram('retez').data;
   {
     varovani.length > 0 && (
       <section>
-        <h2>Smlouva podepsaná před usnesením ({cislo(varovani.length)})</h2>
+        <h2>{NADPISY['pred-usnesenim']} ({cislo(varovani.length)})</h2>
         <p class="uvod">
-          {/* Zdrojová metodika u „varování" popisuje jen umístění v souboru, ne věc samu —
-              proto se tady drží vlastní vysvětlení. */}
-          {popisJistoty('varovani').vysvetleni} Důvodů může být víc: chyba v datech, dodatek
+          {popisJistotyCisty('varovani').vysvetleni} Důvodů může být víc: chyba v datech, dodatek
           k dřívější smlouvě nebo dodatečné schválení. Který z nich platí, nevíme.
         </p>
-        <div class="tabulka-obal">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Datum usnesení</th>
-                <th scope="col">Usnesení</th>
-                <th scope="col">Smlouva</th>
-                <th scope="col">Firma</th>
-                <th scope="col" class="cislo">Částka</th>
-                <th scope="col">Odstup</th>
-              </tr>
-            </thead>
-            <tbody>
-              {varovani.map((r) => (
-                <tr>
-                  <td class="cislo">{datumKratke(r.usneseni?.datum ?? null)}</td>
-                  <td>
-                    {r.usneseni?.url ? (
-                      <a href={r.usneseni.url} rel="noreferrer noopener">
-                        {orez(r.usneseni?.nazev ?? 'usnesení', 90)}
-                      </a>
-                    ) : (
-                      orez(r.usneseni?.nazev ?? 'usnesení', 90)
-                    )}
-                  </td>
-                  <td>
-                    {r.smlouva?.url ? (
-                      <a href={r.smlouva.url} rel="noreferrer noopener">
-                        {orez(r.smlouva?.predmet ?? 'smlouva', 70)}
-                      </a>
-                    ) : (
-                      orez(r.smlouva?.predmet ?? 'smlouva', 70)
-                    )}
-                  </td>
-                  <td>
-                    {r.smlouva?.ico && zname.has(r.smlouva.ico) ? (
-                      <a href={`/penize/${r.smlouva.ico}`}>{r.smlouva.protistrana}</a>
-                    ) : (
-                      (r.smlouva?.protistrana ?? '—')
-                    )}
-                  </td>
-                  <td class="cislo">{kc(r.smlouva?.castka_czk ?? null)}</td>
-                  <td>{popisOdstupu(r) ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Tabulka druh="pred-usnesenim" radky={varovani.slice(0, UKAZKA)} zname={zname} />
+        {varovani.length > UKAZKA && (
+          <p>
+            Ukazujeme {cislo(UKAZKA)} s největší smlouvou.{' '}
+            <a href={adresaDruhu('pred-usnesenim')}>Všech {cislo(varovani.length)} v tabulce</a>.
+          </p>
+        )}
       </section>
     )
   }
 
   <section>
-    <h2>Velké smlouvy bez nalezeného usnesení</h2>
+    <h2>{NADPISY['bez-usneseni']} ({cislo(nespojeneSmlouvy.length)})</h2>
     <p class="uvod">
       Smlouvy nad {zNespojenych.data.prah_czk === null ? 'stanovenou hranicí' : kcZkraceno(zNespojenych.data.prah_czk, true)},
       ke kterým jsme odpovídající usnesení nenašli. Neznamená to, že usnesení neexistuje.
@@ -381,44 +321,15 @@ const schemaRetez = nactiDiagram('retez').data;
 
     {
       nespojeneSmlouvy.length > 0 && (
-        <div class="tabulka-obal">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Datum</th>
-                <th scope="col">Předmět</th>
-                <th scope="col">Firma</th>
-                <th scope="col">Za město</th>
-                <th scope="col" class="cislo">Částka</th>
-                <th scope="col">Poznámka</th>
-              </tr>
-            </thead>
-            <tbody>
-              {nespojeneSmlouvy.map((s) => (
-                <tr>
-                  <td class="cislo">{datumKratke(s.datum)}</td>
-                  <td>
-                    {s.url ? (
-                      <a href={s.url} rel="noreferrer noopener">{s.predmet ?? 'Smlouva'}</a>
-                    ) : (
-                      (s.predmet ?? 'Smlouva')
-                    )}
-                  </td>
-                  <td>
-                    {s.ico && zname.has(s.ico) ? (
-                      <a href={`/penize/${s.ico}`}>{s.protistrana ?? s.ico}</a>
-                    ) : (
-                      (s.protistrana ?? 'neuvedena')
-                    )}
-                  </td>
-                  <td>{s.subjekt ?? '—'}</td>
-                  <td class="cislo">{s.castka_czk === null ? 'v datech není' : kc(s.castka_czk)}</td>
-                  <td>{s.poznamka ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <Tabulka druh="bez-usneseni" radky={nespojeneSmlouvy.slice(0, UKAZKA)} zname={zname} />
+          {nespojeneSmlouvy.length > UKAZKA && (
+            <p>
+              Ukazujeme {cislo(UKAZKA)} největších.{' '}
+              <a href={adresaDruhu('bez-usneseni')}>Všech {cislo(nespojeneSmlouvy.length)} v tabulce</a>.
+            </p>
+          )}
+        </>
       )
     }
   </section>
@@ -426,65 +337,33 @@ const schemaRetez = nactiDiagram('retez').data;
   {
     nespojenaUsneseni.length > 0 && (
       <section>
-        <h2>Schválené částky bez nalezené smlouvy ({cislo(nespojenaUsneseni.length)})</h2>
+        <h2>{NADPISY['bez-smlouvy']} ({cislo(nespojenaUsneseni.length)})</h2>
         <p class="uvod">
           Opačný směr: body usnesení s velkou částkou, ke kterým jsme v registru smluv nic nenašli.
           Velká část z nich žádnou smlouvu mít nemůže. Rozpočtová opatření, zapojení fondů,
           ručení za úvěr nebo záměr prodeje smlouvou nekončí. Registr smluv navíc běží až
           od 1. 7. 2016.
         </p>
-        <div class="tabulka-obal">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Datum</th>
-                <th scope="col">Orgán</th>
-                <th scope="col">Bod</th>
-                <th scope="col" class="cislo">Schválená částka</th>
-              </tr>
-            </thead>
-            <tbody>
-              {nespojenaUsneseni.map((u) => (
-                <tr>
-                  <td class="cislo">{datumKratke(u.datum)}</td>
-                  <td>{u.organ ? nazevOrganu(u.organ) : '—'}</td>
-                  <td>
-                    {u.url ? (
-                      <a href={u.url} rel="noreferrer noopener">{orez(u.nazev ?? 'bod usnesení', 110)}</a>
-                    ) : (
-                      orez(u.nazev ?? 'bod usnesení', 110)
-                    )}
-                    {u.bod && <span class="stav-dat__zdroj"> · bod {u.bod}</span>}
-                  </td>
-                  <td class="cislo">
-                    {u.castka_podezrela === true ? (
-                      <>
-                        <span>{u.castka_czk === null ? '—' : kc(u.castka_czk)}</span>
-                        <br />
-                        <span class="stav-dat__zdroj">
-                          {u.poznamka_k_castce ?? 'částka může být špatně načtená'}
-                        </span>
-                      </>
-                    ) : u.castka_czk === null ? (
-                      '—'
-                    ) : (
-                      kc(u.castka_czk)
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Tabulka druh="bez-smlouvy" radky={nespojenaUsneseni.slice(0, UKAZKA)} zname={zname} />
+        {nespojenaUsneseni.length > UKAZKA && (
+          <p>
+            Ukazujeme {cislo(UKAZKA)} s největší částkou.{' '}
+            <a href={adresaDruhu('bez-smlouvy')}>Všech {cislo(nespojenaUsneseni.length)} v tabulce</a>.
+          </p>
+        )}
       </section>
     )
   }
 
   {
     zRetezu.data.metodika.length > 0 && (
-      <JakPocitame nadpis="Jak to počítáme">
+      <JakPocitame zdroje={['usnesení města', 'registr smluv', 'Hlídač státu']} stavK={stavK}>
         <p>
-          Popis metody přebíráme přímo z dat, podle kterých jsme usnesení a smlouvy spojovali.
+          Spojení není úřední doklad, že smlouva vznikla z daného usnesení. Usnesení, smlouvy
+          a platby město zveřejňuje odděleně, a tak je skládáme z nepřímých indicií. Částky
+          nesčítáme do jednoho čísla, protože součet přes spojení s nízkou jistotou by tvrdil
+          víc, než v datech je. Popis metody přebíráme přímo z dat, podle kterých jsme
+          usnesení a smlouvy spojovali.
         </p>
         <dl class="metodika">
           {zRetezu.data.metodika.map((m) => (

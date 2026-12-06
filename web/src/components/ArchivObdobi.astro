@@ -1,0 +1,52 @@
+---
+/**
+ * Upozornění, že stránka popisuje uzavřené volební období.
+ *
+ * Čtenář má hned poznat, kterého období se čísla týkají a že od voleb 2026
+ * zasedá nové zastupitelstvo. Údaje o novém období se berou z dat města.
+ *
+ *   <ArchivObdobi obdobi="2022–2026" />
+ */
+import { nactiNoveObdobi } from '../lib/obdobi';
+
+export interface Props {
+  /** Období, kterého se stránka týká, třeba „2022–2026“. */
+  obdobi: string;
+  /** Doplňující věta za upozornění (volitelná). */
+  doplnek?: string;
+}
+
+const { obdobi, doplnek } = Astro.props;
+const nove = nactiNoveObdobi();
+---
+
+<aside class="archiv" aria-label="Archiv minulého období">
+  <p>
+    <strong>Archiv.</strong> Stránka popisuje volební období {obdobi}.
+    {
+      nove.obdobi && (
+        <>
+          {' '}
+          Po podzimních volbách 2026 zasedá nové zastupitelstvo na období {nove.obdobi}
+          {nove.pocet > 0 && <> ({nove.pocet} členů)</>}. Najdete ho mezi <a href="/lide">lidmi</a>.
+        </>
+      )
+    }
+    {doplnek && <> {doplnek}</>}
+  </p>
+</aside>
+
+<style>
+  .archiv {
+    max-width: 46rem;
+    margin: 0 0 1.25rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px dashed var(--rule, currentColor);
+    background: var(--surface-2, transparent);
+    font-size: 0.92rem;
+    color: var(--ink-soft, inherit);
+  }
+  .archiv p {
+    margin: 0;
+  }
+</style>

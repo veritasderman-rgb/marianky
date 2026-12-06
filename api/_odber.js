@@ -12,7 +12,15 @@
  */
 const crypto = require('node:crypto');
 
-const WEB = 'https://marianky.vercel.app';
+/* Veřejná adresa webu. Hlavní zápis je v config/zpravy.json (pole `web`);
+   funkce ho čte odtud a tahle hodnota je jen pojistka, kdyby se soubor
+   do funkce nedostal. */
+let WEB = 'https://zpravy.lepsiml.cz';
+try {
+  WEB = require('../config/zpravy.json').web || WEB;
+} catch {
+  /* zůstává pojistka */
+}
 const PLATNOST_ODKAZU_H = 72;
 
 function nastaveni() {

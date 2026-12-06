@@ -12,12 +12,14 @@ import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiSlibnik, type Ukol } from '../lib/radnice';
 import { grafRadaPoLetech, type BodRady } from '../lib/grafy_rady';
 import { souvisleRoky } from '../lib/grafy';
 import { cislo, datumKratke, nazevOrganu, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 const zSlibniku = nactiSlibnik();
 const souhrn = zSlibniku.data.souhrn;
@@ -87,6 +89,38 @@ const variantyGrafu: Varianta[] = maData
 /* ── Tabulky ──────────────────────────────────────────────────────────── */
 
 const sTerminem: Ukol[] = ukoly.filter((u) => u.termin !== null);
+/* Úkoly, kterým termín už uplynul, jdou první, od nejnovějšího termínu.
+   Úkoly s termínem, který teprve přijde, mají vlastní tabulku pod nimi. */
+const poTerminu: Ukol[] = sTerminem
+  .filter((u) => u.stav === 'termin_uplynul')
+  .sort((x, y) => String(y.termin ?? '').localeCompare(String(x.termin ?? '')));
+const beziTermin: Ukol[] = sTerminem
+  .filter((u) => u.stav !== 'termin_uplynul')
+  .sort((x, y) => String(x.termin ?? '').localeCompare(String(y.termin ?? '')));
+const tabulkyTerminu = [
+  {
+    id: 'po-terminu',
+    nadpis: `Úkoly po termínu (${cislo(poTerminu.length)})`,
+    podnadpis:
+      'Od nejnovějšího termínu. „Termín uplynul“ neříká, že úkol splněn nebyl. Výsledek kontroly plnění město nezveřejňuje. Navazující usnesení uvádíme jen tehdy, když na úkol výslovně odkazuje číslem.',
+    radky: poTerminu,
+  },
+  {
+    id: 'bezi',
+    nadpis: `Úkoly s termínem, který ještě neuplynul (${cislo(beziTermin.length)})`,
+    podnadpis: 'Od nejbližšího termínu.',
+    radky: beziTermin,
+  },
+].filter((t) => t.radky.length > 0);
+const stavK = zSlibniku.data.hodnoceno_k ?? null;
+
+const uvod =
+  'Úkoly, které rada a zastupitelstvo v usneseních uložily, a jejich termíny. Jestli byly splněny, z veřejných dat zjistit nejde.';
+const popis = popisZDat(
+  maData
+    ? `Slibník města Mariánské Lázně: ${cislo(souhrn.ukolu)} úkolů z usnesení rady a zastupitelstva, ${cislo(souhrn.termin_uplynul)} z nich je po termínu. Jestli byly splněny, veřejná data neříkají.`
+    : uvod,
+);
 const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
 ---
 
@@ -94,7 +128,16 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
   titulek="Slibník"
   aktivni="slibnik"
   nadpis="Co si radnice uložila"
-  uvod="Úkoly, které rada a zastupitelstvo v usneseních uložily, a jejich termíny. Jestli byly splněny, z veřejných dat zjistit nejde."
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje', cesta: '/lide' }, { nazev: 'Slibník' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Úkoly uložené v usneseních rady a zastupitelstva Mariánských Lázní',
+    popis,
+    url: '/slibnik',
+    zdroj: [{ nazev: 'portál usnesení města', url: 'https://usneseni.muml.cz' }],
+    stavK,
+  })}
 >
   <StavDat
     stav={zSlibniku.stav}
@@ -107,15 +150,65 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
   {
     maData && (
       <>
-        <Dlazdice polozky={dlazdice} />
+        <Odpoved
+          veta={`Rada a zastupitelstvo uložily ${cislo(souhrn.ukolu)} úkolů, u ${cislo(souhrn.s_terminem)} z nich je termín. U ${cislo(souhrn.termin_uplynul)} termín uplynul a jestli byly splněny, veřejná data neříkají.`}
+          stavK={stavK}
+          zdroj="portál usnesení města"
+        />
 
-        <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Proč tu není sloupec „splněno“.</strong> Rada plnění svých usnesení kontroluje
-          („Kontrola plnění usnesení…“), výsledek je ale pokaždé jen v příloze, kterou město
-          nezveřejňuje. Z veřejných dat proto nepoznáme, jestli byl úkol splněn. „Termín
-          uplynul“ znamená jen to, že termín je pryč a o výsledku nic veřejného nemáme. Kdyby
-          město přílohy kontrol zveřejnilo, mohli bychom říct víc.
-        </p>
+        {
+          tabulkyTerminu.map((t) => (
+            <section class="karta" id={t.id}>
+              <h2 class="karta__nadpis">{t.nadpis}</h2>
+              <p class="karta__podnadpis">{t.podnadpis}</p>
+              <div class="tabulka-obal">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Uloženo</th>
+                      <th scope="col">Úkol</th>
+                      <th scope="col">Komu</th>
+                      <th scope="col" class="cislo">Termín</th>
+                      <th scope="col">Stav</th>
+                      <th scope="col">Navazující usnesení</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.radky.map((u) => (
+                      <tr>
+                        <td class="cislo">
+                          {datumKratke(u.datum_ulozeni)}
+                          <br />
+                          <span class="stav-dat__zdroj">{nazevOrganu(u.organ ?? '')}</span>
+                        </td>
+                        <td>
+                          {u.url ? <a href={u.url} rel="noopener">{u.nazev ?? u.cislo_usneseni}</a> : (u.nazev ?? u.cislo_usneseni)}
+                          <br />
+                          <span class="stav-dat__zdroj">{u.citace.slice(0, 180)}{u.citace.length > 180 ? '…' : ''}</span>
+                        </td>
+                        <td>{u.adresat_typ}</td>
+                        <td class="cislo">{datumKratke(u.termin)}</td>
+                        <td>{NAZVY_STAVU[u.stav] ?? u.stav}</td>
+                        <td>
+                          {u.navazujici.length === 0
+                            ? '—'
+                            : u.navazujici.map((n, i) => (
+                                <>
+                                  {i > 0 && ', '}
+                                  {n.url ? <a href={n.url} rel="noopener">{n.cislo_usneseni ?? datumKratke(n.datum)}</a> : (n.cislo_usneseni ?? datumKratke(n.datum))}
+                                </>
+                              ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))
+        }
+
+        <Dlazdice polozky={dlazdice} />
 
         <GrafKarta
           id="slibnik-graf"
@@ -123,57 +216,6 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
           popis="Počítáme body usnesení rady a zastupitelstva, ve kterých je slovo „ukládá“. Většina úkolů termín nemá."
           varianty={variantyGrafu}
         />
-
-        <section class="karta">
-          <h2 class="karta__nadpis">Úkoly s termínem ({cislo(sTerminem.length)})</h2>
-          <p class="karta__podnadpis">
-            Od nejnovějších. Stav „termín uplynul“ neznamená, že úkol splněn nebyl, vysvětlujeme to
-            výše. Navazující usnesení uvádíme jen tehdy, když na úkol výslovně odkazuje číslem.
-          </p>
-          <div class="tabulka-obal">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Uloženo</th>
-                  <th scope="col">Úkol</th>
-                  <th scope="col">Komu</th>
-                  <th scope="col" class="cislo">Termín</th>
-                  <th scope="col">Stav</th>
-                  <th scope="col">Navazující usnesení</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sTerminem.map((u) => (
-                  <tr>
-                    <td class="cislo">
-                      {datumKratke(u.datum_ulozeni)}
-                      <br />
-                      <span class="stav-dat__zdroj">{nazevOrganu(u.organ ?? '')}</span>
-                    </td>
-                    <td>
-                      {u.url ? <a href={u.url} rel="noopener">{u.nazev ?? u.cislo_usneseni}</a> : (u.nazev ?? u.cislo_usneseni)}
-                      <br />
-                      <span class="stav-dat__zdroj">{u.citace.slice(0, 180)}{u.citace.length > 180 ? '…' : ''}</span>
-                    </td>
-                    <td>{u.adresat_typ}</td>
-                    <td class="cislo">{datumKratke(u.termin)}</td>
-                    <td>{NAZVY_STAVU[u.stav] ?? u.stav}</td>
-                    <td>
-                      {u.navazujici.length === 0
-                        ? '—'
-                        : u.navazujici.map((n, i) => (
-                            <>
-                              {i > 0 && ', '}
-                              {n.url ? <a href={n.url} rel="noopener">{n.cislo_usneseni ?? datumKratke(n.datum)}</a> : (n.cislo_usneseni ?? datumKratke(n.datum))}
-                            </>
-                          ))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
 
         <section class="karta">
           <h2 class="karta__nadpis">Úkoly bez termínu</h2>
@@ -208,7 +250,14 @@ const bezTerminu: Ukol[] = ukoly.filter((u) => u.termin === null).slice(0, 80);
           </details>
         </section>
 
-        <JakPocitame>
+        <JakPocitame zdroje={['portál usnesení města (usneseni.muml.cz)']} stavK={stavK}>
+          <p>
+            <strong>Proč tu není sloupec „splněno“.</strong> Rada plnění svých usnesení kontroluje
+            („Kontrola plnění usnesení…“), výsledek je ale pokaždé jen v příloze, kterou město
+            nezveřejňuje. Z veřejných dat proto nepoznáme, jestli byl úkol splněn. „Termín
+            uplynul“ znamená jen to, že termín je pryč a o výsledku nic veřejného nemáme. Kdyby
+            město přílohy kontrol zveřejnilo, mohli bychom říct víc.
+          </p>
           <p>
             Úkoly hledáme v textech usnesení rady a zastupitelstva (usneseni.muml.cz). Usnesení
             často zní třeba „rada ukládá odboru X do 30. 6. předložit…“. Bereme jen jasné případy

@@ -142,7 +142,7 @@ const NAZVY_KRITERII: Record<string, string> = {
   obchoduje_s_mestem: 'obchoduje s městem',
   mestsky_holding: 'subjekt městského holdingu',
   zamestnavatel: 'zaměstnavatel s doloženým počtem pracovníků',
-  pametnik: 'pamětník — právnická osoba starší roku 1995',
+  pametnik: 'pamětník: právnická osoba starší roku 1995',
   dotace: 'doložená dotace',
   sledovany_subjekt: 'sledovaný subjekt projektu',
   obor_lazenskeho_mesta: 'obor lázeňského města',
@@ -185,7 +185,7 @@ function kriteriumZe(z: Zaznam, kcFormat: (v: number | null) => string, cisloFor
   return {
     kod,
     nazev: NAZVY_KRITERII[kod] ?? kod.replace(/_/g, ' '),
-    detail: kusy.length > 0 ? kusy.join(' — ') : null,
+    detail: kusy.length > 0 ? kusy.join('; ') : null,
     zdroj: txt(z, 'zdroj'),
   };
 }
@@ -301,6 +301,8 @@ export interface FirmaSMestem {
 }
 
 export interface MestoAFirmy {
+  /** Ke kterému dni jsou data (ISO). */
+  generovano: string | null;
   firmy: FirmaSMestem[];
   souhrn: {
     protistranSIcem: number | null;
@@ -351,6 +353,7 @@ export function nactiMestoAFirmy(): Nacteno<MestoAFirmy> {
   return {
     ...v,
     data: {
+      generovano: (txt(k, 'generovano') ?? '').slice(0, 10) || null,
       firmy,
       souhrn: {
         protistranSIcem: cis(souhrn, 'protistran_mesta_s_icem'),

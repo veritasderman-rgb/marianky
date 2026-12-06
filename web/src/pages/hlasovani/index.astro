@@ -1,40 +1,58 @@
 ---
 import Zaklad from '../../layouts/Zaklad.astro';
 import StavDat from '../../components/StavDat.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
 import SeznamHlasovani from '../../components/SeznamHlasovani.astro';
-import { nactiCiselnikTagu, nactiHlasovani, nactiProtistrany } from '../../lib/data';
-import { mapaTagu, seradRoky, spocitejTagy, zplostiHlasovani } from '../../lib/prehledy';
-import { nactiVazbyHlasovani, vazbyPodleHlasovani } from '../../lib/vazby';
-import { cislo, nazevOrganu, orderCs, sklonuj } from '../../lib/format';
+import { podkladyHlasovani } from './_data';
+import { cislo, datum } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
 
-const zHlasovani = nactiHlasovani();
-const zTagu = nactiCiselnikTagu();
-const zVazeb = nactiVazbyHlasovani();
-const vazby = vazbyPodleHlasovani(zVazeb.data.vazby);
-const zname = new Set((nactiProtistrany().data.protistrany ?? []).map((p) => p.klic));
+const { zHlasovani, zTagu, zVazeb, vazby, zname, polozky, sporna, ciselnik, roky, stavK } = podkladyHlasovani();
 
-const polozky = zplostiHlasovani(zHlasovani.data ?? []);
+const NA_STRANKU = 60;
 const sVazbou = polozky.filter((p) => (vazby.get(p.id)?.length ?? 0) > 0).length;
-const ciselnik = mapaTagu(zTagu.data?.tagy ?? []);
-const pocty = spocitejTagy(polozky);
-const roky = seradRoky(polozky);
-const organy = [...new Set(polozky.map((p) => p.organ))].sort(orderCs);
+const organy = [...new Set(polozky.map((p) => p.organ))];
+const sProti = sporna.filter((p) => p.proti > 0).length;
+const nejstarsi = roky[roky.length - 1];
+const poctyRoku = roky.map((r) => ({
+  rok: r,
+  vse: polozky.filter((p) => p.rok === r).length,
+  sporna: sporna.filter((p) => p.rok === r).length,
+}));
 
-// Nabízíme jen tagy, které v datech opravdu něco najdou — prázdná volba ve
-// filtru je horší než chybějící volba.
-const dostupneTagy = (zTagu.data?.tagy ?? [])
-  .filter((t) => (pocty.get(t.id) ?? 0) > 0)
-  .sort((a, b) => orderCs(a.nazev, b.nazev));
+const veta =
+  polozky.length > 0
+    ? `Od roku ${nejstarsi} máme ${cislo(polozky.length)} hlasování rady a zastupitelstva. ` +
+      `Sporných, kde aspoň jeden člen hlasoval proti nebo se zdržel, bylo ${cislo(sporna.length)}. ` +
+      `U ostatních nikdo nehlasoval proti ani se nezdržel.`
+    : 'Hlasování rady a zastupitelstva zatím v datech nemáme.';
 
-const skupiny = zTagu.data?.skupiny ?? [];
+const popis = popisZDat(
+  polozky.length > 0
+    ? `Sporná hlasování rady a zastupitelstva Mariánských Lázní: ${cislo(sporna.length)} z ${cislo(polozky.length)} ` +
+        `hlasování od roku ${nejstarsi}, s rozpisem, kdo hlasoval jak.`
+    : 'Hlasování rady a zastupitelstva Mariánských Lázní.',
+);
 ---
 
 <Zaklad
-  titulek="Hlasování"
+  titulek="Hlasování rady a zastupitelstva"
   aktivni="hlasovani"
   nadpis="Hlasování rady a zastupitelstva"
-  uvod="Jak hlasovala rada a zastupitelstvo. Kde město zveřejnilo jména, uvidíte i to, kdo byl pro a kdo proti. Odkaz s vybranými filtry můžete poslat dál."
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje' }, { nazev: 'Hlasování' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Hlasování rady a zastupitelstva města Mariánské Lázně',
+    popis,
+    url: '/hlasovani',
+    zdroj: [{ nazev: 'Portál usnesení města Mariánské Lázně', url: 'https://usneseni.muml.cz' }],
+    stavK,
+    klicovaSlova: ['hlasování', 'rada města', 'zastupitelstvo', 'Mariánské Lázně'],
+  })}
 >
+  <Odpoved veta={veta} stavK={stavK} zdroj="portál usnesení města" zdrojUrl="https://usneseni.muml.cz" />
+
   <StavDat
     stav={zHlasovani.stav}
     zdroj={zHlasovani.zdroj}
@@ -61,178 +79,103 @@ const skupiny = zTagu.data?.skupiny ?? [];
   }
 
   {
-    polozky.length > 0 && (
-      <>
-        <form class="filtry" id="filtry-hlasovani" role="search" aria-label="Filtr hlasování">
-          <div class="filtr filtr--siroky">
-            <label class="filtr__popisek" for="f-tema">Téma</label>
-            <select id="f-tema" name="tema">
-              <option value="">Všechna témata ({cislo(polozky.length)})</option>
-              {skupiny.map((s) => {
-                const vSkupine = dostupneTagy.filter((t) => t.skupina === s.id);
-                return vSkupine.length > 0 ? (
-                  <optgroup label={s.nazev}>
-                    {vSkupine.map((t) => (
-                      <option value={t.id}>
-                        {t.nazev} ({cislo(pocty.get(t.id) ?? 0)})
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null;
-              })}
-              {dostupneTagy.filter((t) => !skupiny.some((s) => s.id === t.skupina)).map((t) => (
-                <option value={t.id}>
-                  {t.nazev} ({cislo(pocty.get(t.id) ?? 0)})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div class="filtr">
-            <label class="filtr__popisek" for="f-organ">Orgán</label>
-            <select id="f-organ" name="organ">
-              <option value="">Oba orgány</option>
-              {organy.map((o) => (
-                <option value={o}>{nazevOrganu(o)}</option>
-              ))}
-            </select>
-          </div>
-
-          <div class="filtr">
-            <label class="filtr__popisek" for="f-rok">Rok</label>
-            <select id="f-rok" name="rok">
-              <option value="">Všechny roky</option>
-              {roky.map((r) => (
-                <option value={String(r)}>{r}</option>
-              ))}
-            </select>
-          </div>
-
-          <div class="filtr">
-            <label class="filtr__popisek" for="f-vysledek">Výsledek</label>
-            <select id="f-vysledek" name="vysledek">
-              <option value="">Jakýkoliv</option>
-              <option value="schvaleno">Schváleno</option>
-              <option value="neschvaleno">Neschváleno</option>
-            </select>
-          </div>
-
-          <div class="filtr filtr--siroky">
-            <label class="filtr__popisek" for="f-text">Hledat v názvu</label>
-            <input type="search" id="f-text" name="text" placeholder="např. kolonáda" autocomplete="off" />
-          </div>
-
-          {sVazbou > 0 && (
-            <div class="filtr">
-              <span class="filtr__popisek">Vazby</span>
-              <label class="filtr__zaskrtnuti">
-                <input type="checkbox" id="f-vazba" name="vazba" />
-                <span>Jen s vazbou na firmu, které se hlasování týká ({cislo(sVazbou)})</span>
-              </label>
-            </div>
-          )}
-
-          <div class="filtry__akce">
-            <button type="button" class="tlacitko" id="f-reset">Zrušit filtry</button>
-          </div>
-        </form>
-
-        <p class="pocet-vysledku" id="pocet-vysledku" aria-live="polite">
-          {cislo(polozky.length)} {sklonuj(polozky.length, 'hlasování', 'hlasování', 'hlasování')}
-        </p>
-
-        <div class="stav-dat stav-dat--prazdno" id="prazdny-vyber" hidden>
-          <strong class="stav-dat__nadpis">Nic jsme nenašli</strong>
-          <span>Těmhle filtrům neodpovídá žádné hlasování. Zkuste některý zrušit.</span>
-        </div>
-
-        <SeznamHlasovani polozky={polozky} ciselnik={ciselnik} vazby={vazby} zname={zname} />
-      </>
+    poctyRoku.length > 0 && (
+      <nav class="roky-hlasovani" aria-label="Sporná hlasování po letech">
+        <span class="filtr__popisek">Po letech</span>
+        <ul class="znacky">
+          {poctyRoku.map((r) => (
+            <li>
+              <a class="znacka" href={`/hlasovani/${r.rok}`}>
+                {r.rok} <span class="roky-hlasovani__pocet">{cislo(r.sporna)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     )
   }
+
+  {
+    polozky.length > 0 && (
+      <SeznamHlasovani
+        polozky={sporna.slice(0, NA_STRANKU)}
+        celkem={sporna.length}
+        popisVychozi="sporných hlasování"
+        ciselnik={ciselnik}
+        ciselnikSurovy={zTagu.data}
+        vazby={vazby}
+        zname={zname}
+        organy={organy}
+        roky={roky}
+        sVazbou={sVazbou}
+        naStranku={NA_STRANKU}
+        mimoHledani
+      />
+    )
+  }
+
+  <JakPocitame zdroje={['portál usnesení města Mariánské Lázně']} stavK={stavK}>
+    <p>
+      Sporné hlasování je takové, při kterém aspoň jeden přítomný člen rady nebo zastupitelstva
+      hlasoval proti nebo se zdržel. Takových je {cislo(sporna.length)}, z toho
+      {' '}{cislo(sProti)} s aspoň jedním hlasem proti. Ve výchozím výpisu ukazujeme jen je.
+      Jednomyslná hlasování zobrazíte zaškrtnutím „I jednomyslná hlasování“.
+    </p>
+    <p>
+      Výpis začíná nejnovějším hlasováním. Do stránky se vejde prvních {NA_STRANKU}, další se
+      načtou tlačítkem. Všechna sporná hlasování jednoho roku jsou na stránce roku, třeba
+      {' '}<a href={`/hlasovani/${roky[0] ?? ''}`}>{roky[0]}</a>.
+    </p>
+    <p>
+      Jména u hlasů ukazujeme tam, kde je město zveřejnilo. U hlasování o firmě ukazujeme
+      hlasující, kteří jsou v ní vedeni jako angažovaní. Přehled z toho nic nevyvozuje.
+      Odkaz s vybranými filtry můžete poslat dál.
+    </p>
+    {
+      poctyRoku.length > 0 && (
+        <div class="tabulka-obal">
+          <table>
+            <caption>Hlasování po letech</caption>
+            <thead>
+              <tr>
+                <th scope="col">Rok</th>
+                <th scope="col" class="cislo">Všech</th>
+                <th scope="col" class="cislo">Sporných</th>
+              </tr>
+            </thead>
+            <tbody>
+              {poctyRoku.map((r) => (
+                <tr>
+                  <th scope="row"><a href={`/hlasovani/${r.rok}`}>{r.rok}</a></th>
+                  <td class="cislo">{cislo(r.vse)}</td>
+                  <td class="cislo">{cislo(r.sporna)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+    {stavK && <p>Poslední jednání v datech je z {datum(stavK)}.</p>}
+  </JakPocitame>
 </Zaklad>
 
-<script>
-  /* Filtrování hlasování.
-
-     Filtr nesahá do DOM — pošle zvolené hodnoty seznamu a ten se z dat
-     překreslí. Dřív se procházelo 12 349 vykreslených položek a každá se
-     skrývala zvlášť; při 250 000 uzlech to telefon nezvládl.
-
-     Zvolené filtry jdou do adresy, aby se dal výběr poslat odkazem. */
-  {
-    const form = document.getElementById('filtry-hlasovani') as HTMLFormElement | null;
-    const seznam = document.getElementById('seznam-hlasovani');
-    const pocet = document.getElementById('pocet-vysledku');
-    const prazdno = document.getElementById('prazdny-vyber');
-
-    if (form && seznam) {
-      const pole = {
-        tema: document.getElementById('f-tema') as HTMLSelectElement,
-        organ: document.getElementById('f-organ') as HTMLSelectElement,
-        rok: document.getElementById('f-rok') as HTMLSelectElement,
-        vysledek: document.getElementById('f-vysledek') as HTMLSelectElement,
-        text: document.getElementById('f-text') as HTMLInputElement,
-        vazba: document.getElementById('f-vazba') as HTMLInputElement | null,
-      };
-
-      /* Počet výsledků hlásí seznam — jen on ví, kolik jich po filtru zbylo. */
-      seznam.addEventListener('hlasovani:vysledek', (e) => {
-        const n = (e as CustomEvent).detail?.pocet ?? 0;
-        // „hlasování" má stejný tvar v jednotném i množném čísle, skloňovat není co
-        if (pocet) pocet.textContent = `${n.toLocaleString('cs-CZ')} hlasování`;
-        if (prazdno) prazdno.hidden = n !== 0;
-      });
-
-      function pouzij(zapsatDoUrl = true) {
-        const vyber = {
-          tema: pole.tema.value,
-          organ: pole.organ.value,
-          rok: pole.rok.value,
-          vysledek: pole.vysledek.value,
-          text: pole.text.value,
-          jenVazba: Boolean(pole.vazba?.checked),
-        };
-
-        seznam!.dispatchEvent(new CustomEvent('hlasovani:filtr', { detail: vyber }));
-
-        if (zapsatDoUrl) {
-          const q = new URLSearchParams();
-          if (vyber.tema) q.set('tema', vyber.tema);
-          if (vyber.organ) q.set('organ', vyber.organ);
-          if (vyber.rok) q.set('rok', vyber.rok);
-          if (vyber.vysledek) q.set('vysledek', vyber.vysledek);
-          if (vyber.jenVazba) q.set('vazba', '1');
-          if (vyber.text.trim()) q.set('text', vyber.text.trim());
-          const adresa = q.toString() ? `?${q}` : location.pathname;
-          history.replaceState(null, '', adresa);
-        }
-      }
-
-      /* Předvyplnění z adresy — odkaz z /hlasovani/tag/[tag] i sdílený odkaz. */
-      const q = new URLSearchParams(location.search);
-      const nastav = (el: HTMLSelectElement | HTMLInputElement, klic: string) => {
-        const v = q.get(klic);
-        if (v !== null) el.value = v;
-      };
-      nastav(pole.tema, 'tema');
-      nastav(pole.organ, 'organ');
-      nastav(pole.rok, 'rok');
-      nastav(pole.vysledek, 'vysledek');
-      nastav(pole.text, 'text');
-      if (pole.vazba && q.get('vazba') === '1') pole.vazba.checked = true;
-
-      form.addEventListener('change', () => pouzij());
-      pole.text.addEventListener('input', () => pouzij());
-      document.getElementById('f-reset')?.addEventListener('click', () => {
-        form.reset();
-        pouzij();
-      });
-
-      /* Překreslí se jen tehdy, když adresa nějaký filtr nese. Bez toho by
-         se zahodila první stránka, kterou vysázel server, a nahradila se
-         stejnou — zbytečná práce hned při načtení. */
-      if ([...q.keys()].length > 0) pouzij(false);
-    }
+<style>
+  .roky-hlasovani {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+    margin: 0 0 1.25rem;
   }
-</script>
+  .roky-hlasovani ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .roky-hlasovani__pocet {
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+  }
+</style>

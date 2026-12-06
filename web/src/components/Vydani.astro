@@ -20,6 +20,7 @@
  */
 import Dlazdice from './Dlazdice.astro';
 import VydaniRadek from './VydaniRadek.astro';
+import Odpoved from './Odpoved.astro';
 import type { Polozka as PolozkaDlazdice } from './Dlazdice.astro';
 import type { Radek } from './VydaniRadek.astro';
 import type { SekceVydani, Vydani } from '../lib/data';
@@ -37,6 +38,8 @@ import {
   polidstiData,
   sklonuj,
 } from '../lib/format';
+import { bezVerzalek } from '../lib/text';
+import { souhrnVydani } from '../lib/vydani-souhrn';
 
 export interface Props {
   vydani: Vydani;
@@ -85,6 +88,7 @@ function radekZPolozky(p: unknown): Radek | null {
 
   const nadpis = txt(o, ['nazev', 'nadpis', 'titulek', 'predmet', 'jmeno', 'popis', 'text']);
   if (!nadpis) return null;
+  nadpis.hodnota = bezVerzalek(nadpis.hodnota);
 
   const url = txt(o, ['url', 'odkaz']);
   const zdroj = txt(o, ['zdroj']);
@@ -119,7 +123,7 @@ function radekZPolozky(p: unknown): Radek | null {
   if (zdroj && !jeOdkaz(zdroj.hodnota)) meta.push(zdroj.hodnota);
 
   const protistrana = txt(o, ['protistrana']);
-  if (protistrana) meta.push(protistrana.hodnota);
+  if (protistrana) meta.push(bezVerzalek(protistrana.hodnota));
 
   const subjekt = txt(o, ['subjekt']);
   if (subjekt) meta.push(`za ${subjekt.hodnota}`);
@@ -341,16 +345,19 @@ const vlastniNazev = v.nazev && !nazevWebu ? v.nazev : null;
 const perexJeStrojovy = /^(Přehled za období|Za období)/.test((v.perex ?? '').trim());
 const perex = v.perex && !perexJeStrojovy ? polidstiData(v.perex) : null;
 
+const souhrn = souhrnVydani(v);
 const celkemPolozek = plne.reduce((s, x) => s + x.polozek, 0);
 ---
 
 <article class="karta vydani">
-  <Nadpis class="karta__nadpis">{nadpisKarty}</Nadpis>
+  <Nadpis class="karta__nadpis">{souhrn.vety.length > 0 ? 'Co je důležité' : nadpisKarty}</Nadpis>
   <p class="karta__podnadpis">
     {`${vlastniNazev ? `${vlastniNazev} · ` : ''}${v.cislo ? `číslo ${v.cislo} · ` : ''}${
       v.datum ? `vydáno ${fmtDatum(v.datum)}` : v.id
     }`}
   </p>
+
+  {souhrn.vety.length > 0 && <Odpoved veta={souhrn.vety.join(' ')} stavK={v.datum ?? v.obdobi_do ?? null} />}
 
   {perex && <p>{perex}</p>}
 

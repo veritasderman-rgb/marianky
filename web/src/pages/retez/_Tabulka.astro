@@ -1,0 +1,173 @@
+---
+/**
+ * Tabulka řádků pro jeden druh seznamu na `/retez`. Používá ji úvodní stránka
+ * (ukázka) i podstránky `/retez/<druh>` (úplný seznam po stránkách).
+ */
+import { bezVerzalek } from '../../lib/text';
+import { cislo, datumKratke, kc, nazevOrganu, orez, sklonuj } from '../../lib/format';
+import type { NespojeneUsneseni, NespojenaSmlouva, Retez } from '../../lib/vazby';
+import type { Druh } from './_spolecne';
+
+export interface Props {
+  druh: Druh;
+  radky: (Retez | NespojenaSmlouva | NespojeneUsneseni)[];
+  /** Klíče protistran, které mají vlastní stránku v `/penize/`. */
+  zname: Set<string>;
+}
+
+const { druh, radky, zname } = Astro.props;
+
+function odstup(r: Retez): string {
+  if (r.odstup_dni === null) return '—';
+  const d = Math.abs(r.odstup_dni);
+  const tvar = sklonuj(d, 'den', 'dny', 'dní');
+  return r.odstup_dni >= 0
+    ? `smlouva ${cislo(d)} ${tvar} po usnesení`
+    : `smlouva ${cislo(d)} ${tvar} před usnesením`;
+}
+
+const jeRetez = druh !== 'bez-usneseni' && druh !== 'bez-smlouvy';
+const retezy = jeRetez ? (radky as Retez[]) : [];
+const smlouvy = druh === 'bez-usneseni' ? (radky as NespojenaSmlouva[]) : [];
+const usneseni = druh === 'bez-smlouvy' ? (radky as NespojeneUsneseni[]) : [];
+---
+
+<div class="tabulka-obal">
+  <table>
+    {
+      jeRetez && (
+        <>
+          <thead>
+            <tr>
+              <th scope="col">Datum usnesení</th>
+              <th scope="col">Usnesení</th>
+              <th scope="col">Smlouva</th>
+              <th scope="col">Firma</th>
+              <th scope="col" class="cislo">Částka smlouvy</th>
+              {druh === 'pred-usnesenim' && <th scope="col">Odstup</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {retezy.map((r) => (
+              <tr>
+                <td class="cislo">{datumKratke(r.usneseni?.datum ?? null)}</td>
+                <td>
+                  {r.usneseni?.url ? (
+                    <a href={r.usneseni.url} rel="noreferrer noopener">
+                      {orez(bezVerzalek(r.usneseni?.nazev ?? 'usnesení'), 90)}
+                    </a>
+                  ) : (
+                    orez(bezVerzalek(r.usneseni?.nazev ?? 'usnesení'), 90)
+                  )}
+                </td>
+                <td>
+                  {r.smlouva?.url ? (
+                    <a href={r.smlouva.url} rel="noreferrer noopener">
+                      {orez(bezVerzalek(r.smlouva?.predmet ?? 'smlouva'), 70)}
+                    </a>
+                  ) : (
+                    orez(bezVerzalek(r.smlouva?.predmet ?? 'smlouva'), 70)
+                  )}
+                </td>
+                <td>
+                  {r.smlouva?.ico && zname.has(r.smlouva.ico) ? (
+                    <a href={`/penize/${r.smlouva.ico}`}>{bezVerzalek(r.smlouva.protistrana)}</a>
+                  ) : (
+                    bezVerzalek(r.smlouva?.protistrana) || '—'
+                  )}
+                </td>
+                <td class="cislo">{kc(r.smlouva?.castka_czk ?? null)}</td>
+                {druh === 'pred-usnesenim' && <td>{odstup(r)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </>
+      )
+    }
+    {
+      druh === 'bez-usneseni' && (
+        <>
+          <thead>
+            <tr>
+              <th scope="col">Datum</th>
+              <th scope="col">Předmět</th>
+              <th scope="col">Firma</th>
+              <th scope="col">Za město</th>
+              <th scope="col" class="cislo">Částka</th>
+              <th scope="col">Poznámka</th>
+            </tr>
+          </thead>
+          <tbody>
+            {smlouvy.map((s) => (
+              <tr>
+                <td class="cislo">{datumKratke(s.datum)}</td>
+                <td>
+                  {s.url ? (
+                    <a href={s.url} rel="noreferrer noopener">{bezVerzalek(s.predmet ?? 'Smlouva')}</a>
+                  ) : (
+                    bezVerzalek(s.predmet ?? 'Smlouva')
+                  )}
+                </td>
+                <td>
+                  {s.ico && zname.has(s.ico) ? (
+                    <a href={`/penize/${s.ico}`}>{bezVerzalek(s.protistrana ?? s.ico)}</a>
+                  ) : (
+                    bezVerzalek(s.protistrana ?? 'neuvedena')
+                  )}
+                </td>
+                <td>{s.subjekt ?? '—'}</td>
+                <td class="cislo">{s.castka_czk === null ? 'v datech není' : kc(s.castka_czk)}</td>
+                <td>{s.poznamka ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </>
+      )
+    }
+    {
+      druh === 'bez-smlouvy' && (
+        <>
+          <thead>
+            <tr>
+              <th scope="col">Datum</th>
+              <th scope="col">Orgán</th>
+              <th scope="col">Bod</th>
+              <th scope="col" class="cislo">Schválená částka</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usneseni.map((u) => (
+              <tr>
+                <td class="cislo">{datumKratke(u.datum)}</td>
+                <td>{u.organ ? nazevOrganu(u.organ) : '—'}</td>
+                <td>
+                  {u.url ? (
+                    <a href={u.url} rel="noreferrer noopener">{orez(bezVerzalek(u.nazev ?? 'bod usnesení'), 110)}</a>
+                  ) : (
+                    orez(bezVerzalek(u.nazev ?? 'bod usnesení'), 110)
+                  )}
+                  {u.bod && <span class="stav-dat__zdroj"> · bod {u.bod}</span>}
+                </td>
+                <td class="cislo">
+                  {u.castka_podezrela === true ? (
+                    <>
+                      <span>{u.castka_czk === null ? '—' : kc(u.castka_czk)}</span>
+                      <br />
+                      <span class="stav-dat__zdroj">
+                        {u.poznamka_k_castce ?? 'částka může být špatně načtená'}
+                      </span>
+                    </>
+                  ) : u.castka_czk === null ? (
+                    '—'
+                  ) : (
+                    kc(u.castka_czk)
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </>
+      )
+    }
+  </table>
+</div>

@@ -2,6 +2,7 @@
 import Zaklad from '../../layouts/Zaklad.astro';
 import { nactiCiselnikTagu, type Tag } from '../../lib/data';
 import { mapaTagu } from '../../lib/prehledy';
+import { jsonLdClanek, popisZDat } from '../../lib/seo';
 import { bezpecnyOdkaz, datumVydani, nactiZpravy, type Zprava } from '../../lib/zpravy';
 
 export async function getStaticPaths() {
@@ -43,6 +44,14 @@ function jmenoZdroje(nazev: string, url: string): string {
   uvod={z.perex || undefined}
   ogTyp="article"
   publikovano={z.vydano}
+  popis={popisZDat(z.perex || z.odstavce[0]?.text || z.titulek)}
+  drobecky={[{ nazev: 'Zprávy', cesta: '/zpravy' }, { nazev: z.titulek }]}
+  jsonLd={jsonLdClanek({
+    titulek: z.titulek,
+    popis: z.perex || z.odstavce[0]?.text || z.titulek,
+    url: `/zpravy/${z.id}`,
+    vydano: z.vydano,
+  })}
   rss={[{ titulek: 'Zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' }]}
 >
   <article class="zprava">

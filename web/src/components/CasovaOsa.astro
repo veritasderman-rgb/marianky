@@ -34,11 +34,13 @@ export interface Props {
   zdroje: string[];
   /** Věta o tom, co v ose ještě chybí. */
   neuplnost?: string;
+  /** Kolik nejnovějších událostí vypsat v tabulce. Výchozí 300. */
+  radkuTabulky?: number;
 }
 
-const { udalosti, nadpis, id, popis, zdroje, neuplnost } = Astro.props;
+const { udalosti, nadpis, id, popis, zdroje, neuplnost, radkuTabulky } = Astro.props;
 
-const osa = grafCasovaOsa(udalosti, nadpis);
+const osa = grafCasovaOsa(udalosti, nadpis, 900, radkuTabulky);
 const maCo = osa.pocet > 0;
 ---
 

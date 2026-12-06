@@ -2,17 +2,20 @@
 /**
  * Úvodní stránka.
  *
- * POŘADÍ JE OD NEJČERSTVĚJŠÍHO K NEJTRVALEJŠÍMU: co se děje tento týden →
- * zprávy → týden v datech → město v číslech → jak město funguje → všechny
- * přehledy. Provozní věci (stav sběru, deník změn, metodika) mají vlastní
- * stránku `/o-prehledu`; tady z nich zůstává jedna věta se stavem.
+ * HIERARCHIE (mobil napřed, shora dolů):
+ *   1. hero s hledáním,
+ *   2. pruh „Tento týden“: zasedání, největší smlouva, akce,
+ *   3. „Za týden“: tři až pět vět z dat (kdo, co, za kolik, odkaz),
+ *   4. zprávy z radnice, pokud nějaké vyšly,
+ *   5. dva velké bloky: Kam šla moje tisícovka a Jak koalice plní sliby,
+ *   6. odběr, sledovaná témata, průvodce městem (sbalený), stav sběru.
  *
- * Stránka je dlouhá nejvýš pár obrazovek. Celé týdenní vydání se šesti
- * seznamy tu už není — má svou stránku a odsud na ni vede souhrn.
+ * Počty po sekcích („úřední deska (15)“), město v číslech a rozcestník
+ * všech sekcí tu nejsou: počty nic neříkají a všechny sekce jsou v nabídce
+ * i v patičce. Každé číslo na stránce se počítá z dat při buildu.
  */
 import Zaklad from '../layouts/Zaklad.astro';
 import Sledovat from '../components/Sledovat.astro';
-import Rozcestnik from '../components/Rozcestnik.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
 import OdberFormular from '../components/OdberFormular.astro';
 import UvodHero from '../components/UvodHero.astro';
@@ -27,10 +30,14 @@ import {
   nactiVydani,
 } from '../lib/data';
 import { datumVydani, nactiZpravy } from '../lib/zpravy';
-import { FOTKY, fotkaProZpravu } from '../lib/fotky';
+import { fotkaProZpravu } from '../lib/fotky';
 import { nactiOrganigram } from '../lib/mesto';
-import { mapaTagu, zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
+import { zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
 import { prehledStavuSekci, souhrnBehu } from '../lib/stav_sekci';
+import { nactiSrovnaniMest, nactiVydajeStrukturu, uzavreneRoky } from '../lib/rozpocet';
+import { nactiVysvedceni } from '../lib/vysvedceni';
+import { absolutniUrl, popisZDat, type JsonLd } from '../lib/seo';
+import { bezVerzalek } from '../lib/text';
 import {
   cislo,
   datum,
@@ -51,11 +58,14 @@ const pole = (v: unknown): Zaznam[] =>
   Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Zaznam[]) : [];
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** Ořízne a zajistí, že věta nekončí dvěma tečkami. */
+const kratce = (s: string, max: number): string => orez(bezVerzalek(s), max).replace(/[.\s]+$/, '');
+const vnejsi = (u: string | null): boolean => Boolean(u && /^https?:/.test(u));
 
 const zVydani = nactiVydani();
 const vydani = zVydani.data ?? [];
 const posledni = vydani[0] ?? null;
-const starsi = vydani.slice(1, 7);
+const starsi = vydani.slice(1, 5);
 
 const zUsneseni = nactiUsneseni();
 const zHlasovani = nactiHlasovani();
@@ -67,10 +77,9 @@ const hlasovani = zplostiHlasovani(zHlasovani.data ?? []);
 
 const dnes = new Date().toISOString().slice(0, 10);
 
-/* ── Pruh „Tento týden" ─────────────────────────────────────────────────
-   Čtyři údaje, které se mění každý týden. Co má datum v budoucnu, nese ho
-   v `data-plati-do`: stránka se staví jednou týdně a skript na konci
-   schová to, co mezitím proběhlo — jinak by v pátek zvala na úterý. */
+/* ── Pruh „Tento týden“ ─────────────────────────────────────────────────
+   Co má datum v budoucnu, nese ho v `data-plati-do`: stránka se staví
+   jednou týdně a skript na konci schová to, co mezitím proběhlo. */
 const organigram = nactiOrganigram();
 const pristiZasedani = organigram.zasedani.find((z) => z.datum >= dnes) ?? null;
 const posledniJednani = [...usneseni].sort((a, b) => b.datum.localeCompare(a.datum))[0] ?? null;
@@ -80,11 +89,13 @@ const smlouvyTydne = pole(sekceVydani('penize')?.polozky)
   .map((p) => ({
     predmet: text(p.predmet) ?? '',
     castka: num(p.castka_czk),
+    subjekt: text(p.subjekt),
     protistrana: text(p.protistrana),
     url: text(p.url),
   }))
-  .filter((p) => p.predmet);
-const nejvetsiSmlouva = [...smlouvyTydne].sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0))[0] ?? null;
+  .filter((p) => p.predmet)
+  .sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0));
+const nejvetsiSmlouva = smlouvyTydne[0] ?? null;
 
 /* Akce: kino se vynechává (denně tři filmy by zabraly celý pruh) a stejně
    tak celoroční nabídky, které nemají den konání. */
@@ -95,139 +106,211 @@ const akce = pole(zAkci.data.akce)
     od: text(a.datum_od) ?? '',
     do_: text(a.datum_do) ?? '',
     typ: text(a.typ),
-    misto: text(a.misto),
     url: text(a.url),
   }))
   .filter((a) => a.nazev && a.od >= dnes && a.od === a.do_ && a.typ !== 'Kino')
   .sort((a, b) => a.od.localeCompare(b.od))
   .slice(0, 2);
 
-/* ── Zprávy ─────────────────────────────────────────────────────────────
-   Jedna velká s fotkou, další čtyři jako řádky. Dokud žádná zpráva
-   nevyšla, zastoupí hlavní místo týdenní vydání a řádky se vezmou z něj —
-   blok nesmí zůstat prázdný jen proto, že zprávy teprve začínají. */
+/* ── Za týden: věty z dat ───────────────────────────────────────────────
+   Každá věta říká kdo, co a za kolik a končí odkazem na podklad. Největší
+   smlouva je už v pruhu, proto věta o smlouvách jmenuje druhou největší. */
+interface Veta {
+  stitek: string;
+  kdy: string | null;
+  veta: string;
+  odkaz: { href: string; text: string } | null;
+}
+const vety: Veta[] = [];
+
+if (posledniJednani) {
+  const den = posledniJednani.datum;
+  const body = usneseni.filter((u) => u.datum === den && u.organ === posledniJednani.organ);
+  const sCastkou = body
+    .filter((b) => (b.castka_czk ?? 0) > 0)
+    .sort((a, b) => (b.castka_czk ?? 0) - (a.castka_czk ?? 0))[0];
+  const rada = posledniJednani.organ === 'rada';
+  vety.push({
+    stitek: nazevOrganu(posledniJednani.organ),
+    kdy: null,
+    veta:
+      `${nazevOrganu(posledniJednani.organ)} ${datumVolne(den)} ${rada ? 'přijala' : 'přijalo'} ` +
+      `${cislo(body.length)} usnesení.` +
+      (sCastkou
+        ? ` Nejvyšší částka, ${kc(sCastkou.castka_czk)}, je u bodu „${kratce(sCastkou.nazev, 110)}“.`
+        : ''),
+    odkaz: { href: '/usneseni', text: 'Co schválili' },
+  });
+}
+
+if (smlouvyTydne.length > 1) {
+  const soucet = smlouvyTydne.reduce((n, s) => n + (s.castka ?? 0), 0);
+  const druha = smlouvyTydne[1];
+  vety.push({
+    stitek: 'Smlouvy',
+    kdy: null,
+    veta:
+      `Za týden přibylo v registru ${cislo(smlouvyTydne.length)} ` +
+      `${sklonuj(smlouvyTydne.length, 'smlouva', 'smlouvy', 'smluv')} města a jeho organizací za ${kcZkraceno(soucet, true)}.` +
+      (druha.castka
+        ? ` Druhá největší: ${kratce(druha.predmet, 90)}, ${kc(druha.castka)}` +
+          (druha.protistrana ? `, dodavatel ${kratce(druha.protistrana, 60)}.` : '.')
+        : ''),
+    odkaz: { href: '/penize', text: 'Všechny smlouvy' },
+  });
+}
+
+/* Hlasování jen tehdy, když je čerstvé (do měsíce před koncem týdne). */
+{
+  const posledniDen = hlasovani[0]?.datum ?? null;
+  const hranice = posledni?.obdobi_do
+    ? new Date(new Date(posledni.obdobi_do).getTime() - 31 * 864e5).toISOString().slice(0, 10)
+    : dnes;
+  const stejneJednani =
+    posledniJednani && hlasovani[0] && hlasovani[0].datum === posledniJednani.datum && hlasovani[0].organ === posledniJednani.organ;
+  if (posledniDen && posledniDen >= hranice && !stejneJednani) {
+    const den = hlasovani.filter((h) => h.datum === posledniDen && h.pro + h.proti + h.zdrzel > 0);
+    const tesne = [...den].sort((a, b) => Math.abs(a.pro - a.proti - a.zdrzel) - Math.abs(b.pro - b.proti - b.zdrzel))[0];
+    if (tesne) {
+      vety.push({
+        stitek: 'Hlasování',
+        kdy: null,
+        veta:
+          `${nazevOrganu(tesne.organ)} ${datumVolne(posledniDen)} ${tesne.organ === 'rada' ? 'hlasovala' : 'hlasovalo'} ${cislo(den.length)}krát. ` +
+          `Nejtěsněji to bylo u bodu „${kratce(tesne.nazev, 100)}“: pro ${tesne.pro}, proti ${tesne.proti}, ` +
+          `zdrželo se ${tesne.zdrzel} (${nazevVysledku(tesne.vysledek).toLowerCase()}).`,
+        odkaz: { href: '/hlasovani', text: 'Kdo jak hlasoval' },
+      });
+    }
+  }
+}
+
+{
+  const deska = pole(sekceVydani('uredni-deska')?.polozky);
+  const prvniZaznam = deska.find((d) => text(d.nazev)) ?? null;
+  const prvni = prvniZaznam ? text(prvniZaznam.nazev) : null;
+  const urlDesky = prvniZaznam ? text(prvniZaznam.url) : null;
+  if (deska.length > 0 && prvni) {
+    vety.push({
+      stitek: 'Úřední deska',
+      kdy: null,
+      veta:
+        `Na úřední desce přibylo ${cislo(deska.length)} oznámení, ` +
+        `mezi nimi „${kratce(prvni, 90)}“.`,
+      odkaz: urlDesky ? { href: urlDesky, text: 'Oznámení na desce' } : null,
+    });
+  }
+}
+
+for (const z of pole(sekceVydani('zpravodaj')?.polozky).slice(0, 1)) {
+  const c = text(z.cislo);
+  const nazev = text(z.nazev);
+  const stran = num(z.stran);
+  const cl = pole(z.clanky).find((x) => (num(x.strana) ?? 0) > 1) ?? pole(z.clanky)[0];
+  const nadpis = cl ? text(cl.nadpis) : null;
+  if (c && nazev) {
+    vety.push({
+      stitek: 'Zpravodaj',
+      kdy: null,
+      veta:
+        `Vyšel ${nazev}${stran ? ` na ${cislo(stran)} stranách` : ''}.` +
+        (nadpis ? ` Mezi články je „${kratce(nadpis, 90)}“.` : ''),
+      odkaz: { href: `/zpravodaj/${c}`, text: 'Obsah čísla' },
+    });
+  }
+}
+
+for (const m of pole(sekceVydani('media')?.polozky).slice(0, 1)) {
+  const t = text(m.titulek);
+  const url = text(m.url);
+  if (t) {
+    vety.push({
+      stitek: 'Psali o nás',
+      kdy: text(m.datum),
+      veta: `Vyšel článek „${kratce(t, 110)}“${text(m.zdroj) ? ` (${text(m.zdroj)})` : ''}.`,
+      odkaz: url ? { href: url, text: 'Číst článek' } : null,
+    });
+  }
+}
+
+const vetyTydne = vety.slice(0, 5);
+
+/* ── Zprávy ───────────────────────────────────────────────────────────── */
 const zpravy = zZprav.data;
 const hlavniZprava = zpravy[0] ?? null;
 const dalsiZpravy = zpravy.slice(1, 5);
 
-interface RadekTydne {
-  stitek: string;
-  nazev: string;
-  url: string | null;
-  meta: string | null;
-}
-const radkyTydne: RadekTydne[] = [];
-for (const s of [...smlouvyTydne].sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0)).slice(0, 2)) {
-  radkyTydne.push({
-    stitek: 'Smlouva',
-    nazev: orez(s.predmet, 110),
-    url: s.url,
-    meta: [s.castka !== null ? kc(s.castka) : null, s.protistrana].filter(Boolean).join(' · ') || null,
-  });
-}
-for (const m of pole(sekceVydani('media')?.polozky).slice(0, 1)) {
-  const t = text(m.titulek);
-  if (t) radkyTydne.push({ stitek: 'Psali o nás', nazev: orez(t, 110), url: text(m.url), meta: text(m.zdroj) });
-}
-for (const z of pole(sekceVydani('zpravodaj')?.polozky).slice(0, 1)) {
-  const c = text(z.cislo);
-  const cl = pole(z.clanky).find((x) => num(x.strana) !== null && (num(x.strana) ?? 0) > 1) ?? pole(z.clanky)[0];
-  const n = cl ? text(cl.nadpis) : null;
-  if (c && n) radkyTydne.push({ stitek: 'Zpravodaj', nazev: orez(n, 110), url: `/zpravodaj/${c}`, meta: text(z.nazev) });
-}
+/* ── Kam šla moje tisícovka ─────────────────────────────────────────────
+   Stejný výpočet jako /tisicovka: poslední uzavřený rok srovnání měst,
+   výdaje bez převodů vlastním fondům rozpočítané na 1 000 Kč. */
+const zSrovnani = nactiSrovnaniMest();
+const zStruktury = nactiVydajeStrukturu();
+const srovnaniRoky = (zSrovnani.data.roky ?? []).filter((r) => r.koncove);
+const posledniSrovnani = srovnaniRoky[srovnaniRoky.length - 1] ?? null;
+const nase = posledniSrovnani?.mesta.find((m) => m.moje) ?? null;
+const rokTisicovky = posledniSrovnani?.rok ?? null;
+const struktura =
+  rokTisicovky !== null ? (uzavreneRoky(zStruktury.data.roky ?? []).find((s) => s.rok === rokTisicovky) ?? null) : null;
+const zakladna = struktura?.bez_prevodu_vlastnim_fondum.skutecnost ?? 0;
 
-/* ── Mariánky v číslech ─────────────────────────────────────────────────
-   Tři čísla, každé s větou, co znamená a s čím ho srovnat. Šest holých
-   počitadel („1 755 protistran") neříkalo nic. */
-interface BodRady { obdobi?: string; hodnota?: number }
-const zCsu = nactiJson<{ rady?: { kod?: string; body?: BodRady[] }[] }>('opendata/csu/casove_rady.json', {});
-function posledniDva(kod: string): [BodRady, BodRady | null] | null {
-  const r = (zCsu.data.rady ?? []).find((x) => x.kod === kod);
-  const b = (r?.body ?? []).filter((x) => typeof x.hodnota === 'number' && typeof x.obdobi === 'string');
-  return b.length > 0 ? [b[b.length - 1], b[b.length - 2] ?? null] : null;
-}
-const obyv = posledniDva('obyvatel_celkem');
-const noci = posledniDva('prenocovani_celkem');
+/* Krátké názvy oddílů rozpočtové skladby. Plný název je v title. */
+const KRATKE_ODDILY: Record<string, string> = {
+  '61': 'Úřad a samospráva',
+  '22': 'Doprava',
+  '36': 'Komunální služby a rozvoj',
+  '33': 'Kultura',
+  '37': 'Životní prostředí',
+  '43': 'Sociální služby',
+  '34': 'Sport',
+  '31': 'Školy',
+  '53': 'Bezpečnost',
+  '35': 'Zdravotnictví',
+};
+const tisicovka = zakladna
+  ? (struktura?.oddily ?? [])
+      .filter((o) => o.skutecnost_bez_prevodu > 0)
+      .map((o) => ({
+        nazev: KRATKE_ODDILY[String(o.kod)] ?? (o.nazev ?? '').split(',')[0],
+        plny: o.nazev ?? '',
+        kc: (o.skutecnost_bez_prevodu / zakladna) * 1000,
+      }))
+      .sort((a, b) => b.kc - a.kc)
+      .slice(0, 4)
+  : [];
+const naObyvatele = nase?.vydaje_na_obyvatele ?? null;
+const maTisicovku = naObyvatele !== null && tisicovka.length > 0;
 
-const zSouhrn = nactiJson<{ po_letech?: Record<string, { smluv?: number; vydaj_czk?: number }> }>(
-  'penize/agregace/souhrn.json',
-  {},
-);
-/* Poslední CELÝ rok — běžný rok je neúplný a vedle loňska by vypadal jako propad. */
-const rokSmluv = String(new Date().getFullYear() - 1);
-const smlouvyRok = zSouhrn.data.po_letech?.[rokSmluv] ?? null;
-const smlouvyPredtim = zSouhrn.data.po_letech?.[String(Number(rokSmluv) - 1)] ?? null;
+/* ── Jak koalice plní sliby ───────────────────────────────────────────── */
+const zVysvedceni = nactiVysvedceni();
+const audit = zVysvedceni.data;
+const sz = audit.souhrn;
+const znamka = (k: string) => sz.podle_znamky[k] ?? 0;
+const plneni = [
+  { klic: 'splneno', nazev: 'splněno', pocet: znamka('1') + znamka('2') },
+  { klic: 'skluz', nazev: 'skluz nebo neúplné', pocet: znamka('3') },
+  { klic: 'papir', nazev: 'jen na papíře nebo nesplněno', pocet: znamka('4') + znamka('5') },
+].filter((p) => p.pocet > 0);
+const maSliby = sz.projektu > 0;
 
-interface Cislo { hodnota: string; jednotka: string; veta: string; zdroj: string; cesta: string }
-const cisla: Cislo[] = [];
-if (obyv) {
-  const [ted, pred] = obyv;
-  const rozdil = pred ? (ted.hodnota ?? 0) - (pred.hodnota ?? 0) : null;
-  cisla.push({
-    hodnota: cislo(ted.hodnota),
-    jednotka: 'obyvatel',
-    veta:
-      `Tolik lidí tu žilo na konci roku ${ted.obdobi}.` +
-      (rozdil !== null && rozdil !== 0
-        ? ` Za rok jich ${rozdil < 0 ? 'ubylo' : 'přibylo'} ${cislo(Math.abs(rozdil))}.`
-        : ''),
-    zdroj: 'ČSÚ',
-    cesta: '/statistika',
-  });
-}
-if (noci) {
-  const [ted] = noci;
-  const naObyvatele = obyv?.[0].hodnota ? Math.round((ted.hodnota ?? 0) / obyv[0].hodnota) : null;
-  cisla.push({
-    hodnota: kcZkraceno(ted.hodnota),
-    jednotka: 'nocí hostů',
-    veta:
-      `Tolik přenocování napočítaly hotely a penziony za rok ${ted.obdobi}` +
-      (naObyvatele ? `. Na každého obyvatele jich vychází zhruba ${cislo(naObyvatele)}.` : '.'),
-    zdroj: 'ČSÚ',
-    cesta: '/statistika',
-  });
-}
-if (smlouvyRok?.vydaj_czk) {
-  cisla.push({
-    hodnota: kcZkraceno(smlouvyRok.vydaj_czk),
-    jednotka: 'Kč ve smlouvách',
-    veta:
-      `Tolik mají město a jeho organizace zaplatit podle smluv zveřejněných za rok ${rokSmluv}.` +
-      (smlouvyRok.smluv ? ` Smluv je ${cislo(smlouvyRok.smluv)}.` : '') +
-      (smlouvyPredtim?.vydaj_czk ? ` Rok předtím to bylo ${kcZkraceno(smlouvyPredtim.vydaj_czk, true)}.` : ''),
-    zdroj: 'registr smluv',
-    cesta: '/penize',
-  });
-}
-
-/* ── Stav sběru jednou větou ────────────────────────────────────────────
-   Podrobná tabulka je na `/o-prehledu`. Tady stačí vědět, kdy sběr běžel
-   naposledy a jestli něco selhalo — zamlčet se to nesmí ani na titulce. */
+/* ── Stav sběru jednou větou ──────────────────────────────────────────── */
 const stav = prehledStavuSekci({});
 const beh = stav.beh.data;
 const behSouhrn = beh ? souhrnBehu(beh) : null;
 
-/* ── Podklad pro osobní sekci „Vaše sledovaná témata" ─────────────────────
-   Web je statický a bez přihlášení: výběr témat žije jen v localStorage
-   prohlížeče. Server proto nemůže vědět, co kdo sleduje — do stránky se vloží
-   poslední dění ke VŠEM tématům a prohlížeč z toho vybere jen ta sledovaná.
-   Data se skládají při buildu, nic se nikam nedotahuje. */
-
+/* ── Podklad pro osobní sekci „Témata, která sledujete“ ─────────────────
+   Web je statický a bez přihlášení: výběr témat žije jen v localStorage.
+   Do stránky se vloží poslední dění ke VŠEM tématům a prohlížeč z toho
+   vybere jen ta sledovaná. */
 const zTagu = nactiCiselnikTagu();
 const tagy = [...(zTagu.data?.tagy ?? [])].sort((a, b) => orderCs(a.nazev, b.nazev));
-const ciselnikTagu = mapaTagu(zTagu.data?.tagy ?? []);
 
 interface UdalostTematu {
-  /** ISO datum — jen pro řazení. */
   d: string;
-  /** Datum k zobrazení, naformátované už při buildu. */
   dz: string;
-  /** Druh záznamu — Usnesení / Hlasování / Zpravodaj. */
   k: string;
-  n: string; // nadpis
-  m: string; // doplňující údaje
-  o: string | null; // odkaz
+  n: string;
+  m: string;
+  o: string | null;
 }
 
 const NEJVYSE_UDALOSTI = 5;
@@ -235,29 +318,29 @@ const denikTemat = new Map<string, UdalostTematu[]>();
 
 function pridejUdalost(tagyPolozky: string[] | undefined, u: UdalostTematu): void {
   for (const t of tagyPolozky ?? []) {
-    const pole = denikTemat.get(t);
-    if (pole) pole.push(u);
+    const p = denikTemat.get(t);
+    if (p) p.push(u);
     else denikTemat.set(t, [u]);
   }
 }
 
-for (const u of zplostiUsneseni(zUsneseni.data ?? [])) {
+for (const u of usneseni) {
   pridejUdalost(u.tagy, {
     d: u.datum,
     dz: datumKratke(u.datum),
     k: 'Usnesení',
-    n: orez(u.nazev ?? '', 140),
+    n: orez(bezVerzalek(u.nazev ?? ''), 140),
     m: `${nazevOrganu(u.organ)} · bod ${u.cislo}`,
     o: u.url ?? null,
   });
 }
 
-for (const h of zplostiHlasovani(zHlasovani.data ?? [])) {
+for (const h of hlasovani) {
   pridejUdalost(h.tagy, {
     d: h.datum,
     dz: datumKratke(h.datum),
     k: 'Hlasování',
-    n: orez(h.nazev ?? '', 140),
+    n: orez(bezVerzalek(h.nazev ?? ''), 140),
     m: `${nazevOrganu(h.organ)} · ${nazevVysledku(h.vysledek)} · pro ${h.pro}, proti ${h.proti}, zdrželo se ${h.zdrzel}`,
     o: null,
   });
@@ -285,15 +368,37 @@ for (const t of tagy) {
 
 // `<` se escapuje, aby obsah nemohl předčasně ukončit značku <script>.
 const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
+
+/* ── Popis a strukturovaná data ───────────────────────────────────────── */
+const popis = popisZDat(
+  `Co radnice v Mariánských Lázních schválila, kdo jak hlasoval a komu město platí. ` +
+    (vetyTydne[0]?.veta ?? ''),
+);
+const jsonLd: JsonLd[] = [];
+if (zpravy.length > 0) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Zprávy z radnice',
+    itemListElement: zpravy.slice(0, 5).map((z, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: absolutniUrl(`/zpravy/${z.id}`),
+      name: z.titulek,
+    })),
+  });
+}
 ---
 
 <Zaklad
-  titulek="Úvod"
+  titulek="Co se děje na radnici v Mariánských Lázních"
   aktivni="vydani"
   bezZnaku
   bezNadpisu
   nadpis="Naše Mariánky v přehledech"
-  uvod="Co rada a zastupitelstvo Mariánských Lázní schválily, kdo jak hlasoval a komu město platí. Čteme veřejné dokumenty radnice a každý týden z nich skládáme přehled."
+  uvod="Co rada a zastupitelstvo Mariánských Lázní schválily, kdo jak hlasoval a komu město platí."
+  popis={popis}
+  jsonLd={jsonLd}
 >
   <UvodHero slot="nad" />
 
@@ -316,27 +421,17 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
           </li>
         )
       )}
-      {posledni && (
-        <li>
-          <span class="tyden-pruh__stitek">Přibylo za týden</span>
-          <strong>
-            {typeof posledni.souhrn?.polozek === 'number'
-              ? `${cislo(posledni.souhrn.polozek)} ${sklonuj(posledni.souhrn.polozek, 'nový záznam', 'nové záznamy', 'nových záznamů')}`
-              : 'Nové vydání'}
-          </strong>
-          <span>
-            {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}.{' '}
-            <a href={`/vydani/${posledni.id}`}>Celé vydání</a>
-          </span>
-        </li>
-      )}
       {nejvetsiSmlouva && (
         <li>
           <span class="tyden-pruh__stitek">Největší nová smlouva</span>
           <strong>{nejvetsiSmlouva.castka !== null ? kc(nejvetsiSmlouva.castka) : 'bez uvedené ceny'}</strong>
           <span>
-            {orez(nejvetsiSmlouva.predmet, 70)}.{' '}
-            <a href="/penize">Všechny smlouvy</a>
+            {kratce(nejvetsiSmlouva.predmet, 80)}.{' '}
+            {nejvetsiSmlouva.url ? (
+              <a href={nejvetsiSmlouva.url} rel="noreferrer noopener">Smlouva v registru</a>
+            ) : (
+              <a href="/penize">Všechny smlouvy</a>
+            )}
           </span>
         </li>
       )}
@@ -346,7 +441,7 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
           {akce.map((a) => (
             <span class="tyden-pruh__akce" data-plati-do={a.od}>
               <b>{datumKratke(a.od)}</b>{' '}
-              {a.url ? <a href={a.url} rel="noreferrer noopener">{orez(a.nazev, 60)}</a> : orez(a.nazev, 60)}
+              {a.url ? <a href={a.url} rel="noreferrer noopener">{kratce(a.nazev, 60)}</a> : kratce(a.nazev, 60)}
             </span>
           ))}
         </li>
@@ -354,10 +449,59 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
     </ul>
   </section>
 
+  {/* ── Za týden: věty ──────────────────────────────────────────────── */}
+  {
+    vetyTydne.length > 0 && (
+      <section class="za-tyden" aria-labelledby="za-tyden-nadpis">
+        <div class="za-tyden__hlava">
+          <h2 id="za-tyden-nadpis">Co se stalo za týden</h2>
+          {posledni && (
+            <p class="za-tyden__obdobi">
+              {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}
+            </p>
+          )}
+        </div>
+        <ol class="za-tyden__seznam">
+          {vetyTydne.map((v) => (
+            <li>
+              <p class="za-tyden__stitek">
+                {v.stitek}
+                {v.kdy && <time datetime={v.kdy}>{datumKratke(v.kdy)}</time>}
+              </p>
+              <p class="za-tyden__veta">{v.veta}</p>
+              {v.odkaz && (
+                <a
+                  class="za-tyden__odkaz"
+                  href={v.odkaz.href}
+                  rel={vnejsi(v.odkaz.href) ? 'noreferrer noopener' : undefined}
+                >
+                  {v.odkaz.text}
+                </a>
+              )}
+            </li>
+          ))}
+        </ol>
+        {posledni && (
+          <p class="za-tyden__pata">
+            <a href={`/vydani/${posledni.id}`}>Celé týdenní vydání</a>
+            {starsi.length > 0 && (
+              <span class="za-tyden__starsi">
+                Starší vydání
+                {starsi.map((v) => (
+                  <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum).replace(/ \d{4}$/, '') : v.id}</a>
+                ))}
+              </span>
+            )}
+          </p>
+        )}
+      </section>
+    )
+  }
+
   {/* ── Zprávy ──────────────────────────────────────────────────────── */}
   {(zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />}
   {
-    hlavniZprava ? (
+    hlavniZprava && (
       <section class="titulka" id="zpravy" aria-labelledby="titulka-nadpis" data-pagefind-ignore>
         <h2 id="titulka-nadpis">Zprávy z radnice</h2>
         <div class="titulka__mriz">
@@ -385,105 +529,70 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
           </div>
         </div>
       </section>
-    ) : (
-      posledni && (
-        <section class="titulka" id="zpravy" aria-labelledby="titulka-nadpis">
-          <h2 id="titulka-nadpis">Co je nového</h2>
-          <div class="titulka__mriz">
-            <article class="titulka__hlavni">
-              <Fotka fotka={FOTKY.karolina} orez="hlavni" ilustracni />
-              <p class="titulka__datum">Týdenní vydání · {datum(posledni.datum)}</p>
-              <h3>
-                <a href={`/vydani/${posledni.id}`}>
-                  Co město zveřejnilo {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? 'tento týden'}
-                </a>
-              </h3>
-              <p class="titulka__perex">
-                {(posledni.sekce ?? [])
-                  .filter((s) => (s.pocet ?? 0) > 0)
-                  .map((s) => `${s.nadpis.toLowerCase()} (${cislo(s.pocet)})`)
-                  .join(', ')
-                  .replace(/^./, (z) => z.toUpperCase()) + '.'}
-              </p>
-            </article>
-            <div class="titulka__dalsi">
-              {radkyTydne.length > 0 && (
-                <ol class="titulka__radky">
-                  {radkyTydne.map((r) => (
-                    <li>
-                      <span class="titulka__stitek">{r.stitek}</span>
-                      {r.url ? (
-                        <a href={r.url} rel={r.url.startsWith('http') ? 'noreferrer noopener' : undefined}>{r.nazev}</a>
-                      ) : (
-                        <span>{r.nazev}</span>
-                      )}
-                      {r.meta && <small>{r.meta}</small>}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              <p class="titulka__odkazy">
-                <a href={`/vydani/${posledni.id}`}>Celé vydání</a>
-                <a href="/zpravy">Zprávy</a>
-              </p>
-            </div>
-          </div>
-        </section>
-      )
     )
   }
 
-  {/* ── Týden v datech: souhrn, když hlavní místo drží zpráva ───────── */}
+  {/* ── Tisícovka a sliby ───────────────────────────────────────────── */}
   {
-    posledni && (
-      <section class="tyden-data" aria-labelledby="tyden-data-nadpis">
-        <h2 id="tyden-data-nadpis">Týdenní přehledy</h2>
-        {hlavniZprava && <p class="tyden-data__veta">
-          <a href={`/vydani/${posledni.id}`}>
-            <strong>{obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}</strong>
-          </a>
-          {(posledni.sekce ?? []).filter((s) => (s.pocet ?? 0) > 0).map((s) => (
-            <span class="tyden-data__sekce">
-              <b>{cislo(s.pocet)}</b> {s.nadpis.toLowerCase()}
-            </span>
-          ))}
-        </p>}
-        {starsi.length > 0 && (
-          <p class="tyden-data__starsi">
-            <span>Starší</span>
-            {starsi.map((v) => (
-              <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum) : v.id}</a>
-            ))}
-          </p>
+    (maTisicovku || maSliby) && (
+      <div class="dva-bloky">
+        {maTisicovku && (
+          <section class="blok blok--tisicovka" aria-labelledby="tisicovka-nadpis">
+            <h2 id="tisicovka-nadpis">Kam šla moje tisícovka</h2>
+            <p class="blok__velke">
+              <strong>{cislo(Math.round(naObyvatele ?? 0))} Kč</strong>
+              <span>utratilo město v roce {rokTisicovky} na jednoho obyvatele</span>
+            </p>
+            <p class="blok__mezititulek">Z každé tisícovky výdajů šlo na</p>
+            <ul class="tisicovka">
+              {tisicovka.map((t) => (
+                <li title={t.plny}>
+                  <span class="tisicovka__nazev">{t.nazev}</span>
+                  <span class="tisicovka__pruh" aria-hidden="true">
+                    <span style={`width:${Math.min(100, (t.kc / tisicovka[0].kc) * 100).toFixed(1)}%`} />
+                  </span>
+                  <b>{cislo(Math.round(t.kc))} Kč</b>
+                </li>
+              ))}
+            </ul>
+            <p class="blok__vyhrada">
+              Je to rozpočet města přepočtený na obyvatele. Většinu do něj dává stát ze sdílených daní.
+            </p>
+            <a class="blok__tlacitko" href="/tisicovka">Rozpočítat celou tisícovku</a>
+          </section>
         )}
-      </section>
+        {maSliby && (
+          <section class="blok blok--sliby" aria-labelledby="sliby-nadpis">
+            <h2 id="sliby-nadpis">Jak koalice plní sliby</h2>
+            <p class="blok__velke">
+              <strong>{cislo(plneni.find((p) => p.klic === 'splneno')?.pocet ?? 0)} z {cislo(sz.projektu)}</strong>
+              <span>projektů koalice {audit.volebni_obdobi} je podle našeho hodnocení splněno</span>
+            </p>
+            <div class="plneni" aria-hidden="true">
+              {plneni.map((p) => (
+                <span class={`plneni__dil plneni__dil--${p.klic}`} style={`flex-grow:${p.pocet}`} />
+              ))}
+            </div>
+            <ul class="plneni__legenda">
+              {plneni.map((p) => (
+                <li>
+                  <span class={`plneni__tecka plneni__dil--${p.klic}`} aria-hidden="true" />
+                  <b>{cislo(p.pocet)}</b> {p.nazev}
+                </li>
+              ))}
+            </ul>
+            <p class="blok__vyhrada">
+              Projekty z městského portálu jsme porovnali se smlouvami, zakázkami a dotacemi
+              {audit.hodnoceno_k ? ` k ${datum(audit.hodnoceno_k)}` : ''}. Známka je naše hodnocení.
+              {sz.slibu > 0 &&
+                ` U ${cislo(sz.slibu_nedohledanych)} z ${cislo(sz.slibu)} slibů programového prohlášení jsme veřejný doklad nenašli.`}
+            </p>
+            <a class="blok__tlacitko" href="/vysvedceni">Projít vysvědčení</a>
+          </section>
+        )}
+      </div>
     )
   }
-
-  {/* ── Mariánky v číslech ──────────────────────────────────────────── */}
-  {
-    cisla.length > 0 && (
-      <section class="cisla" aria-labelledby="cisla-nadpis">
-        <h2 id="cisla-nadpis">Mariánky v číslech</h2>
-        <ul class="cisla__seznam">
-          {cisla.map((c) => (
-            <li>
-              <a href={c.cesta}>
-                <strong>{c.hodnota}</strong>
-                <span class="cisla__jednotka">{c.jednotka}</span>
-              </a>
-              <p>{c.veta}</p>
-              <small>Zdroj: {c.zdroj}</small>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
-
-  <JakMestoFunguje />
-
-  <Rozcestnik nadpis="Všechny přehledy" krome="vydani" uroven="h2" />
 
   <section class="odber-pruh" id="odber" aria-labelledby="odber-nadpis" data-pagefind-ignore>
     <h2 id="odber-nadpis">Novinky e-mailem</h2>
@@ -534,6 +643,14 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
     <script is:inline type="application/json" id="denik-temat" set:html={denikJson} />
   </section>
 
+  <details class="pruvodce" id="jak-mesto">
+    <summary>
+      <span class="pruvodce__nadpis">Jak město funguje</span>
+      <span class="pruvodce__popis">Kdo o čem rozhoduje, co městu patří a kdo ve městě sportuje</span>
+    </summary>
+    <JakMestoFunguje />
+  </details>
+
   <p class="uvod-stav">
     {beh && behSouhrn ? (
       <>
@@ -553,6 +670,290 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
     <a href="/zdroje#fotografie">Čí jsou fotky</a>
   </p>
 </Zaklad>
+
+<style>
+  /* ── Za týden ── */
+  .za-tyden {
+    margin: 0 0 3rem;
+  }
+  .za-tyden__hlava {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 1rem;
+  }
+  .za-tyden__obdobi {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .za-tyden__seznam {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    gap: 0 2.25rem;
+    counter-reset: veta;
+  }
+  .za-tyden__seznam li {
+    counter-increment: veta;
+    position: relative;
+    padding: 0.9rem 0 1.1rem 2.4rem;
+    border-top: 1px solid var(--rule);
+  }
+  .za-tyden__seznam li::before {
+    content: counter(veta);
+    position: absolute;
+    left: 0;
+    top: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--zlata);
+  }
+  .za-tyden__stitek {
+    display: flex;
+    gap: 0.6rem;
+    margin: 0 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .za-tyden__stitek time {
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+  }
+  .za-tyden__veta {
+    margin: 0 0 0.35rem;
+    font-size: 1.04rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .za-tyden__odkaz {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .za-tyden__pata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.5rem;
+    margin: 0.4rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 2px solid var(--ink);
+    font-size: 0.92rem;
+  }
+  .za-tyden__pata > a {
+    font-weight: 600;
+  }
+  .za-tyden__starsi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  /* ── Dva velké bloky ── */
+  .dva-bloky {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 1.5rem;
+    margin: 0 0 3.5rem;
+  }
+  .blok {
+    display: flex;
+    flex-direction: column;
+    padding: 1.4rem 1.5rem 1.5rem;
+    background: var(--surface);
+    border-top: 4px solid var(--zlata);
+    box-shadow: var(--stin);
+  }
+  .blok--sliby {
+    border-top-color: var(--accent);
+  }
+  .blok h2 {
+    margin-top: 0;
+  }
+  .blok__velke {
+    margin: 0 0 1rem;
+  }
+  .blok__velke strong {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(3rem, 2.2rem + 2.6vw, 4.2rem);
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+  }
+  .blok__velke span {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+    color: var(--ink-soft);
+  }
+  .blok__mezititulek {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .tisicovka {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+  }
+  .tisicovka li {
+    display: grid;
+    grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.35rem 0;
+    font-size: 0.95rem;
+  }
+  .tisicovka__nazev {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tisicovka__pruh {
+    height: 0.7rem;
+    background: var(--rule-soft);
+  }
+  .tisicovka__pruh span {
+    display: block;
+    height: 100%;
+    background: var(--zlata);
+  }
+  .tisicovka b {
+    font-variant-numeric: tabular-nums;
+    min-width: 4.2rem;
+    text-align: right;
+  }
+  .plneni {
+    display: flex;
+    height: 1.1rem;
+    gap: 2px;
+    margin: 0 0 0.7rem;
+  }
+  .plneni__dil {
+    flex-basis: 0;
+  }
+  .plneni__dil--splneno {
+    background: var(--stav-dobre);
+  }
+  .plneni__dil--skluz {
+    background: var(--stav-pozor);
+  }
+  .plneni__dil--papir {
+    background: var(--stav-vazne);
+  }
+  .plneni__legenda {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.2rem;
+    font-size: 0.95rem;
+  }
+  .plneni__legenda li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .plneni__tecka {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+  }
+  .blok__vyhrada {
+    margin: 0 0 1.1rem;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .blok__tlacitko {
+    align-self: flex-start;
+    margin-top: auto;
+    padding: 0.6rem 1.1rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .blok__tlacitko:hover,
+  .blok__tlacitko:focus-visible {
+    background: var(--accent);
+    color: var(--accent-kontrast);
+  }
+
+  /* ── Průvodce městem, sbalený ── */
+  .pruvodce {
+    margin: 2.5rem 0;
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--rule);
+  }
+  .pruvodce > summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0.9rem 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .pruvodce > summary::-webkit-details-marker {
+    display: none;
+  }
+  .pruvodce > summary::after {
+    content: '+';
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    line-height: 1;
+    color: var(--accent);
+  }
+  .pruvodce[open] > summary::after {
+    content: '−';
+  }
+  .pruvodce__nadpis {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .pruvodce__popis {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 40rem) {
+    .blok {
+      padding: 1.1rem 1rem 1.2rem;
+    }
+    .tisicovka li {
+      grid-template-columns: 1fr auto;
+      gap: 0.2rem 0.75rem;
+    }
+    .tisicovka__pruh {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>
+
 
 <script is:inline>
   /* Stránka se staví jednou týdně. Co mezitím proběhlo, schová se. */

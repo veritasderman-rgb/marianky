@@ -5,7 +5,10 @@ import Znacky from '../../components/Znacky.astro';
 import { nactiCiselnikTagu, nactiCisla, nactiClanky, type CisloZpravodaje, type Clanek } from '../../lib/data';
 import { mapaTagu } from '../../lib/prehledy';
 import { jmenaLidiSeStrankou } from '../../lib/lide_stranky';
+import Odpoved from '../../components/Odpoved.astro';
 import { cislo, orez, sklonuj } from '../../lib/format';
+import { absolutniUrl, popisZDat } from '../../lib/seo';
+import { hlavniTitulky, jeTitulka, oznaceniCisla, rozsahCisla, rubrikaClanku, spojTitulky } from '../../lib/zpravodaj';
 
 export async function getStaticPaths() {
   const { data: cisla } = nactiCisla();
@@ -33,10 +36,47 @@ const ciselnik = mapaTagu(zTagu.data?.tagy ?? []);
 const jmena = jmenaLidiSeStrankou();
 
 const serazene = [...clanky].sort((a, b) => (a.strana ?? 0) - (b.strana ?? 0));
-const rubriky = [...new Set(serazene.map((a) => a.rubrika ?? 'Bez rubriky'))];
+const rubriky = [...new Set(serazene.map(rubrikaClanku))];
+
+const oznaceni = oznaceniCisla(c);
+const hlavni = hlavniTitulky(clanky);
+const rozsah = rozsahCisla(c, serazene.length);
+const veta =
+  `Číslo ${oznaceni} má ${rozsah || 'zatím nerozebrané články'}.` +
+  (hlavni.length > 0 ? ` Mezi hlavními jsou ${spojTitulky(hlavni.map((t) => `„${t}“`))}.` : '');
+const popis = popisZDat(
+  `Městský zpravodaj Mariánské Lázně ${oznaceni}: ${rozsah ? `${rozsah}. ` : ''}` +
+    (hlavni.length > 0 ? `Hlavní titulky: ${hlavni.join('; ')}.` : 'Odkaz na originální PDF.'),
+);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'PublicationIssue',
+  name: `Městský zpravodaj Mariánské Lázně ${oznaceni}`,
+  issueNumber: String(c.mesic),
+  datePublished: `${c.rok}-${String(c.mesic).padStart(2, '0')}`,
+  description: popis,
+  url: absolutniUrl(`/zpravodaj/${c.id}`),
+  inLanguage: 'cs',
+  ...(c.stran ? { numberOfPages: c.stran } : {}),
+  ...(c.url ? { sameAs: c.url } : {}),
+  isPartOf: {
+    '@type': 'Periodical',
+    name: 'Městský zpravodaj Mariánské Lázně',
+    url: absolutniUrl('/zpravodaj'),
+  },
+};
 ---
 
-<Zaklad titulek={c.nazev} aktivni="zpravodaj" nadpis={c.nazev}>
+<Zaklad
+  titulek={c.nazev}
+  aktivni="zpravodaj"
+  nadpis={c.nazev}
+  popis={popis}
+  drobecky={[{ nazev: 'Zpravodaj', cesta: '/zpravodaj' }, { nazev: c.nazev }]}
+  jsonLd={jsonLd}
+>
+  <Odpoved veta={veta} />
+
   <p class="uvod">
     {c.stran ? `${cislo(c.stran)} ${sklonuj(c.stran, 'strana', 'strany', 'stran')}` : ''}
     {c.znaku ? ` · ${cislo(c.znaku)} znaků textu` : ''}
@@ -63,7 +103,7 @@ const rubriky = [...new Set(serazene.map((a) => a.rubrika ?? 'Bez rubriky'))];
         <h2>{r}</h2>
         <ul class="seznam">
           {serazene
-            .filter((a) => (a.rubrika ?? 'Bez rubriky') === r)
+            .filter((a) => rubrikaClanku(a) === r)
             .map((a) => (
               <li class="polozka">
                 <div class="polozka__hlava">
@@ -72,17 +112,19 @@ const rubriky = [...new Set(serazene.map((a) => a.rubrika ?? 'Bez rubriky'))];
                 <h3 class="polozka__nazev">
                   {a.pdf_odkaz ? <a href={a.pdf_odkaz} rel="noreferrer noopener">{a.nadpis}</a> : a.nadpis}
                 </h3>
-                {a.perex && <p>{orez(a.perex, 400)}</p>}
+                {a.perex && !jeTitulka(a) && <p>{orez(a.perex, 400)}</p>}
                 <div class="polozka__meta">
-                  <Znacky tagy={a.tagy} ciselnik={ciselnik} />
-                  {a.osoby && a.osoby.length > 0 && (
+                  {!jeTitulka(a) && <Znacky tagy={a.tagy} ciselnik={ciselnik} />}
+                  {!jeTitulka(a) && (a.osoby ?? []).some((o) => jmena.has(o)) && (
                     <span>
-                      {a.osoby.map((o, i) => (
-                        <>
-                          {i > 0 && ', '}
-                          {jmena.has(o) ? <a href={`/lide/${o}`}>{jmena.get(o)}</a> : <span class="mono">{o}</span>}
-                        </>
-                      ))}
+                      {(a.osoby ?? [])
+                        .filter((o) => jmena.has(o))
+                        .map((o, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <a href={`/lide/${o}`}>{jmena.get(o)}</a>
+                          </>
+                        ))}
                     </span>
                   )}
                 </div>

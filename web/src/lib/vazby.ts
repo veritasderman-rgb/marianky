@@ -144,6 +144,12 @@ function nactiMetodiku(data: unknown): Metodika {
   return ven;
 }
 
+/** Datum vzniku souboru (`generovano`), ISO `YYYY-MM-DD`. */
+function generovanoZ(data: unknown): string | null {
+  const g = jeObjekt(data) ? txt(data as Zaznam, 'generovano') : null;
+  return g && /^\d{4}-\d{2}-\d{2}/.test(g) ? g.slice(0, 10) : null;
+}
+
 function rokZ(datum: string | null): number | null {
   if (!datum) return null;
   const m = /^(\d{4})/.exec(datum);
@@ -224,6 +230,8 @@ export interface OsobaFirmy {
 }
 
 export interface PropojeniOsob {
+  /** Ke kterému dni jsou data o propojení. */
+  generovano: string | null;
   osoby: OsobaFirmy[];
   metodika: Metodika;
   souhrn: Zaznam | null;
@@ -329,6 +337,7 @@ export function nactiOsobyFirmy(): Nacteno<PropojeniOsob> {
   return {
     ...v,
     data: {
+      generovano: generovanoZ(v.data),
       osoby,
       metodika: nactiMetodiku(v.data),
       souhrn: jeObjekt(v.data) && jeObjekt(v.data['souhrn']) ? (v.data['souhrn'] as Zaznam) : null,
@@ -569,7 +578,8 @@ export function dodavateleZOsob(p: PropojeniOsob): DodavatelSVazbou[] {
         osoba_id: o.osoba_id,
         jmeno: o.jmeno,
         strana: o.strana,
-        role: f.role.length > 0 ? f.role : o.role,
+        /* Role ve firmě, jen když ji zdroj uvádí. Role osoby ve městě (zastupitel, statutár) sem nepatří. */
+        role: f.role,
         zaklad: [],
         zdroj: f.url,
         overeni: o.overeni.stav,
@@ -927,6 +937,8 @@ export interface ProfilOsoby {
 }
 
 export interface Profily {
+  /** Ke kterému dni jsou profily spočítané. */
+  generovano: string | null;
   profily: Map<string, ProfilOsoby>;
   metodika: Metodika;
   /** Od kdy je příznak omluvy ve zdroji spolehlivý, po orgánech. */
@@ -1044,6 +1056,7 @@ export function nactiProfily(): Nacteno<Profily> {
   return {
     ...v,
     data: {
+      generovano: generovanoZ(v.data),
       profily,
       metodika: nactiMetodiku(v.data),
       omluvySpolehliveOd,

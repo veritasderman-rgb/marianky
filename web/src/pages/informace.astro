@@ -16,11 +16,13 @@ import Dlazdice from '../components/Dlazdice.astro';
 import CastiPoCastech from '../components/CastiPoCastech.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import { nactiJson } from '../lib/data';
 import { grafVodorovny } from '../lib/grafy';
 import { cislo, datumKratke, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 import { esc } from '../lib/polozka_hlasovani';
 
 interface Zadost {
@@ -134,13 +136,38 @@ const odbory = Object.entries(souhrn.po_odborech ?? {})
   .filter(([k]) => k !== 'odbor neuveden')
   .sort(([, a], [, b]) => b - a);
 const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
+
+/* Poslední zveřejněná odpověď určuje, ke kterému dni přehled platí. */
+const stavK =
+  zadosti
+    .map((x) => x.vlozeno ?? '')
+    .filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d))
+    .sort()
+    .pop()
+    ?.slice(0, 10) ?? null;
+const uvod =
+  'Na co se lidé úřadu ptali podle zákona 106/1999 Sb. a co jim odpověděl. Všude jinde je vidět jen to, co úřad zveřejnit chtěl.';
+const popis = popisZDat(
+  zadosti.length > 0
+    ? `Žádosti o informace v Mariánských Lázních: město zveřejnilo ${cislo(souhrn.v_rejstriku ?? 0)} odpovědí podle zákona 106/1999 Sb., ${cislo(souhrn.odmitnuto ?? 0)} z nich bylo odmítnuto nebo částečně. Jméno žadatele nezveřejňujeme.`
+    : uvod,
+);
 ---
 
 <Zaklad
   titulek="Žádosti o informace"
   aktivni="informace"
   nadpis="Žádosti o informace"
-  uvod="Na co se lidé úřadu ptali podle zákona 106/1999 Sb. a co jim odpověděl. Všude jinde je vidět jen to, co úřad zveřejnit chtěl."
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Co se děje', cesta: '/' }, { nazev: 'Žádosti o informace' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Informace poskytnuté Městským úřadem Mariánské Lázně podle zákona 106/1999 Sb.',
+    popis,
+    url: '/informace',
+    zdroj: [{ nazev: 'web města Mariánské Lázně' }],
+    stavK,
+  })}
 >
   <StavDat
     stav={z.stav}
@@ -149,6 +176,16 @@ const neuvedeno = souhrn.po_odborech?.['odbor neuveden'] ?? 0;
     prazdno={z.stav === 'ok' && zadosti.length === 0}
     modul="scrapers/informace106.py"
   />
+
+  {
+    zadosti.length > 0 && (
+      <Odpoved
+        veta={`Město zveřejnilo ${cislo(souhrn.v_rejstriku ?? 0)} odpovědí na žádosti o informace, ${cislo(souhrn.odmitnuto ?? 0)} z nich bylo odmítnuto nebo vyhověno jen částečně.`}
+        stavK={stavK}
+        zdroj="web města"
+      />
+    )
+  }
 
   {zadosti.length > 0 && <Dlazdice polozky={dlazdice} />}
 

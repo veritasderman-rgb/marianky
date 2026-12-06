@@ -10,6 +10,7 @@
 import type { VazbaHlasovani } from '../lib/vazby';
 import { popisVztahu } from '../lib/vazby';
 import { kc, nazevHlasu } from '../lib/format';
+import { bezVerzalek } from '../lib/text';
 
 export interface Props {
   vazby: VazbaHlasovani[];
@@ -49,9 +50,8 @@ const popisOvereniOsoby: Record<string, string> = {
       </summary>
 
       <p class="vazby__popis">
-        Kdo hlasoval a jak, jakou má ve firmě roli a kolik firma dostala od města a jeho
-        organizací. Nic z toho nevyvozujeme a nehodnotíme, jestli měl někdo hlasovat jinak.
-        Řada těch firem jsou organizace samotného města.
+        Kdo hlasoval a jak, co o jeho vazbě na firmu víme a kolik firma dostala od města a jeho
+        organizací.
       </p>
 
       <div class="tabulka-obal">
@@ -62,7 +62,7 @@ const popisOvereniOsoby: Record<string, string> = {
               <th scope="col">Hlas</th>
               <th scope="col">Firma</th>
               <th scope="col">Vztah firmy k městu</th>
-              <th scope="col">Role ve firmě</th>
+              <th scope="col">Co o vazbě víme</th>
               <th scope="col" class="cislo">Od města celkem</th>
             </tr>
           </thead>
@@ -89,9 +89,9 @@ const popisOvereniOsoby: Record<string, string> = {
                 <td>{v.hlas ? nazevHlasu(v.hlas) : 'v datech není'}</td>
                 <td>
                   {maStranku(v.ico) ? (
-                    <a href={`/penize/${v.ico}`}>{v.firma ?? v.ico}</a>
+                    <a href={`/penize/${v.ico}`}>{bezVerzalek(v.firma ?? v.ico ?? '')}</a>
                   ) : (
-                    (v.firma ?? v.ico ?? 'neuvedena')
+                    (v.firma ? bezVerzalek(v.firma) : (v.ico ?? 'neuvedena'))
                   )}
                   {v.ico && (
                     <>

@@ -3,6 +3,8 @@ import Zaklad from '../../layouts/Zaklad.astro';
 import VydaniKarta from '../../components/Vydani.astro';
 import { nactiVydani, type Vydani } from '../../lib/data';
 import { datum, obdobiText } from '../../lib/format';
+import { jsonLdClanek } from '../../lib/seo';
+import { souhrnVydani } from '../../lib/vydani-souhrn';
 
 export async function getStaticPaths() {
   const { data } = nactiVydani();
@@ -26,6 +28,9 @@ const { vydani: v, novejsi, starsi } = Astro.props as Props;
    byla označená i stránka právě vydaného čísla. */
 const stitek = novejsi ? 'Starší vydání z archivu.' : 'Nejnovější vydání.';
 
+const souhrn = souhrnVydani(v);
+const vydano = (v.datum ?? v.obdobi_do)?.slice(0, 10);
+
 /** Popisek sousedního vydání — datum říká víc než pořadové číslo. */
 function popisek(x: Vydani): string {
   return x.datum ? datum(x.datum) : (x.nazev ?? `Vydání ${x.id}`);
@@ -33,12 +38,25 @@ function popisek(x: Vydani): string {
 ---
 
 <Zaklad
-  titulek={v.datum ? `Přehled z ${datum(v.datum)}` : `Vydání ${v.id}`}
+  titulek={`Týdenní přehled ${souhrn.obdobi ?? v.id}`}
   aktivni="vydani"
-  nadpis="Týdenní přehled"
+  nadpis={souhrn.nadpis}
   uvod={obdobiText(v.obdobi_od ?? null, v.obdobi_do ?? null)
     ? `${stitek} ${obdobiText(v.obdobi_od ?? null, v.obdobi_do ?? null)}.`
     : stitek}
+  popis={souhrn.popis}
+  drobecky={[
+    { nazev: 'Týdenní přehledy', cesta: '/' },
+    { nazev: v.datum ? `Přehled z ${datum(v.datum)}` : `Vydání ${v.id}` },
+  ]}
+  ogTyp="article"
+  publikovano={vydano}
+  jsonLd={jsonLdClanek({
+    titulek: souhrn.nadpis,
+    popis: souhrn.popis,
+    url: `/vydani/${v.id}`,
+    vydano: vydano ?? '',
+  })}
 >
   <VydaniKarta vydani={v} uroven="h2" />
 

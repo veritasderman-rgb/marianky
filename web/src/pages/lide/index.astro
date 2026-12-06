@@ -7,6 +7,8 @@ import { nactiHlasovani, nactiJson, nactiLidi, type Osobnost } from '../../lib/d
 import { nactiZastupitele } from '../../lib/volby';
 import { zplostiHlasovani } from '../../lib/prehledy';
 import { cislo, datum, orderCs, orez, sklonuj } from '../../lib/format';
+import { popisZDat, jsonLdDataset } from '../../lib/seo';
+import { uskupeniOsoby } from '../../lib/uskupeni';
 
 const zLidi = nactiLidi();
 const zHlasovani = nactiHlasovani();
@@ -127,7 +129,12 @@ const soucasni = (
         };
       })
     : zWebu
-).map((z) => ({ ...z, profil: podleId.get(z.id) ?? null }));
+).map((z) => ({
+  ...z,
+  // Web města uskupení u některých zastupitelů neuvádí, doplňuje se z dalších zdrojů v datech.
+  uskupeni: z.uskupeni || uskupeniOsoby(z.id) || undefined,
+  profil: podleId.get(z.id) ?? null,
+}));
 const obdobiSoucasne = webZaostava
   ? `${rokPoslednichVoleb}–${(rokPoslednichVoleb as number) + 4}`
   : (zSoucasnych.data?.volebni_obdobi ?? '').replace('-', '–');
@@ -272,7 +279,7 @@ const obdobi = rokyVoleb.map((rok, i) => {
       (z): RadekObdobi => ({
         id: z.osoba.id,
         jmeno: z.osoba.jmeno,
-        strana: z.osoba.strana ?? null,
+        strana: z.osoba.strana ?? uskupeniOsoby(z.osoba.id) ?? null,
         profil: z.osoba,
         nahradnik: true,
       }),
@@ -331,6 +338,13 @@ const chybejici = [...new Set(hlasovani.flatMap((h) => h.jmenovite.map((j) => j.
 /* Schéma k této sekci. Kompletní sada je na /diagramy. */
 const schemaVedeni = nactiDiagram('vedeni').data;
 
+const popisStranky = popisZDat(
+  soucasni.length > 0
+    ? `Kdo ve městě rozhoduje: ${cislo(soucasni.length)} zastupitelů${radni.length > 0 ? `, ${cislo(radni.length)} členů rady` : ''} a ${cislo(lide.length)} profilů osobností. U zastupitelů uskupení, funkce a to, jak hlasovali.`
+    : `Profily ${cislo(lide.length)} osobností města. U zastupitelů uskupení, funkce a to, jak hlasovali.`,
+);
+const stavK = zSoucasnych.data?.generovano?.slice(0, 10) ?? null;
+
 ---
 
 <Zaklad
@@ -338,6 +352,17 @@ const schemaVedeni = nactiDiagram('vedeni').data;
   aktivni="lide"
   nadpis="Kdo je kdo"
   uvod="Lidé, kteří ve městě rozhodují nebo ho reprezentují. U zastupitelů a radních najdete i to, jak hlasovali."
+  popis={popisStranky}
+  jsonLd={jsonLdDataset({
+    nazev: 'Zastupitelé, rada a osobnosti města Mariánské Lázně',
+    popis: popisStranky,
+    url: '/lide',
+    zdroj: [
+      { nazev: 'Web města Mariánské Lázně', url: 'https://www.muml.cz/samosprava/zastupitelstvo/clenove-1/' },
+      { nazev: 'Výsledky voleb, Český statistický úřad', url: 'https://volby.gov.cz' },
+    ],
+    stavK,
+  })}
 >
   {/* Tři zdroje, tři hlášky. Sloučený stav by u výpadku voleb tvrdil, že
       selhaly „Profily osobností", a poslal čtenáře po špatné stopě —
@@ -449,7 +474,7 @@ const schemaVedeni = nactiDiagram('vedeni').data;
             <li class="seznam-temat__polozka">
               <a href={`/lide/${r.id}`}>{r.jmeno}</a>
               {r.funkce && <span class="polozka__hlava">{r.funkce}</span>}
-              {r.uskupeni && <span class="polozka__hlava">{r.uskupeni}</span>}
+              {(r.uskupeni || uskupeniOsoby(r.id)) && <span class="polozka__hlava">{r.uskupeni || uskupeniOsoby(r.id)}</span>}
             </li>
           ))}
         </ul>
@@ -546,6 +571,7 @@ const schemaVedeni = nactiDiagram('vedeni').data;
                 <li class="seznam-temat__polozka">
                   <a href={`/lide/${o.id}`}>{o.jmeno}</a>
                   {o.role && o.role.length > 0 && <span class="polozka__hlava">{o.role[0]}</span>}
+                  {uskupeniOsoby(o.id) && <span class="polozka__hlava">{uskupeniOsoby(o.id)}</span>}
                 </li>
               ))}
             </ul>
@@ -569,7 +595,7 @@ const schemaVedeni = nactiDiagram('vedeni').data;
                 </h3>
                 <div class="polozka__hlava">
                   {o.role && o.role.length > 0 && <span>{o.role.join(', ')}</span>}
-                  {o.strana && <span>{o.strana}</span>}
+                  {(o.strana ?? uskupeniOsoby(o.id)) && <span>{o.strana ?? uskupeniOsoby(o.id)}</span>}
                   {o.zijici === false && <span>historická osobnost</span>}
                   {(pocetHlasu.get(o.id) ?? 0) > 0 && (
                     <span>{cislo(pocetHlasu.get(o.id) ?? 0)} zaznamenaných hlasů</span>

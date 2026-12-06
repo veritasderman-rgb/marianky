@@ -14,12 +14,15 @@ import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
+import ArchivObdobi from '../components/ArchivObdobi.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiUcetObdobi } from '../lib/radnice';
 import { nactiRozpocetPoLetech, uzavreneRoky } from '../lib/rozpocet';
 import { grafVodorovny } from '../lib/grafy';
 import { cislo, datumKratke, kc, kcZkraceno, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 const zUctu = nactiUcetObdobi();
 const ucet = zUctu.data;
@@ -96,13 +99,31 @@ const sumaObdobi = (vyber: (r: (typeof rokyObdobi)[number]) => number | null) =>
 const vydajeObdobi = sumaObdobi((r) => r.vydaje.skutecnost);
 const investiceObdobi = sumaObdobi((r) => r.vydaje_struktura.kapitalove_vydaje.skutecnost);
 const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
+const obdobiText = `${obdobi?.volby ?? '2022'}–2026`;
+const stavK = ((ucet as { generovano?: string }).generovano ?? '').slice(0, 10) || null;
+const uvod =
+  'Jak hlasovalo zastupitelstvo zvolené na podzim 2022: nejtěsněji schválená hlasování, účast každého zastupitele a shoda s klubem.';
+const popis = popisZDat(
+  maData
+    ? `Účet volebního období ${obdobiText}: zastupitelstvo mělo ${cislo(ucet.souhrn.jednani)} jednání a ${cislo(ucet.souhrn.hlasovani)} zveřejněných hlasování, ${cislo(ucet.souhrn.ne_zcela_jednomyslnych)} z nich nebylo zcela jednomyslných.`
+    : uvod,
+);
 ---
 
 <Zaklad
-  titulek="Účet volebního období"
+  titulek={`Účet volebního období ${obdobiText}`}
   aktivni="ucet-obdobi"
-  nadpis={`Účet volebního období ${obdobi?.volby ?? '2022'}–2026`}
-  uvod="Jak hlasovalo zastupitelstvo zvolené na podzim 2022. Najdete tu nejtěsněji schválená hlasování, účast každého zastupitele a to, jak kdo drží s klubem."
+  nadpis={`Účet volebního období ${obdobiText}`}
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje', cesta: '/lide' }, { nazev: 'Účet volebního období' }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Hlasování zastupitelstva Mariánských Lázní v období ${obdobiText}`,
+    popis,
+    url: '/ucet-obdobi',
+    zdroj: [{ nazev: 'portál usnesení města', url: 'https://usneseni.muml.cz' }],
+    stavK,
+  })}
 >
   <StavDat
     stav={zUctu.stav}
@@ -115,12 +136,12 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
   {
     maData && (
       <>
-        <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Jedna věc předem.</strong> Portál města zveřejňuje
-          <strong> jen schválená hlasování</strong>. Návrhy, které neprošly, ve veřejných datech
-          nejsou, a právě ty bývají nejspornější. Níž proto najdete hlasování
-          <em> nejtěsněji schválená</em>. Nejspornější ze všech to být nemusí.
-        </p>
+        <Odpoved
+          veta={`Zastupitelstvo zvolené v roce ${obdobi?.volby ?? '2022'} mělo ${cislo(ucet.souhrn.jednani)} jednání a ${cislo(ucet.souhrn.hlasovani)} zveřejněných hlasování. U ${cislo(ucet.souhrn.ne_zcela_jednomyslnych)} z nich se aspoň jeden zastupitel zdržel nebo hlasoval proti.`}
+          stavK={stavK}
+          zdroj="portál usnesení města"
+        />
+        <ArchivObdobi obdobi={obdobiText} />
 
         <Dlazdice polozky={dlazdice} />
 
@@ -271,7 +292,13 @@ const saldoObdobi = sumaObdobi((r) => r.saldo.skutecnost);
           </ul>
         </section>
 
-        <JakPocitame>
+        <JakPocitame zdroje={['jmenovitá hlasování zastupitelstva (usneseni.muml.cz)']} stavK={stavK}>
+          <p>
+            <strong>Jedna věc předem.</strong> Portál města zveřejňuje
+            <strong> jen schválená hlasování</strong>. Návrhy, které neprošly, ve veřejných datech
+            nejsou, a právě ty bývají nejspornější. Proto stránka ukazuje hlasování
+            <em> nejtěsněji schválená</em>. Nejspornější ze všech to být nemusí.
+          </p>
           <p>
             Vycházíme ze jmenovitých hlasování zastupitelstva od {datumKratke(obdobi?.od ?? '2022-10-01')}
             (usneseni.muml.cz). Pravidla výpočtu jsou vypsaná níž.

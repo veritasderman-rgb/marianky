@@ -527,6 +527,25 @@ kbd,
   color: var(--h-akcent);
 }
 
+/* Skupina „Pro pokročilé“: menší a tlumenější než tři hlavní otázky.
+   Čtenář, který přišel poprvé, ji nemusí řešit. */
+.navigace__skupina--vedlejsi > summary {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.navigace__skupina--vedlejsi[open] > summary,
+.navigace__skupina--vedlejsi > summary:hover,
+.navigace__skupina--vedlejsi[data-aktivni] > summary {
+  opacity: 1;
+}
+@media (min-width: 52rem) {
+  /* Poslední položka hlavičky: nabídka se vysouvá doleva, ať nepřeteče okraj. */
+  .navigace__skupina--vedlejsi .navigace__nabidka {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+
 .navigace__polozka-nazev {
   display: block;
 }
@@ -590,6 +609,35 @@ kbd,
 
 main {
   padding: 2rem 0 4rem;
+}
+
+/* Drobečková navigace nad nadpisem (prop `drobecky` v Zaklad.astro). */
+.drobecky {
+  margin: -0.75rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.drobecky ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0;
+}
+.drobecky li + li::before {
+  content: "›";
+  margin: 0 0.45rem;
+  color: var(--ink-faint);
+}
+.drobecky a {
+  color: var(--ink-soft);
+}
+.drobecky a:hover {
+  color: var(--ink);
+}
+.drobecky [aria-current="page"] {
+  color: var(--ink);
 }
 
 /* Patička je VŽDY černá jako na lepsiml.cz, s týmž barevným pruhem

@@ -434,7 +434,12 @@ function krokLet(rozsah: number): number {
   return 1000;
 }
 
-export function grafCasovaOsa(udalosti: UdalostOsy[], nazev: string, sirka = 900): Osa {
+export function grafCasovaOsa(
+  udalosti: UdalostOsy[],
+  nazev: string,
+  sirka = 900,
+  maxRadkuTabulky = MAX_RADKU_TABULKY,
+): Osa {
   // Podezřelé datum zdroj sám označuje za zkomolené — do rozsahu osy nevstupuje,
   // jinak by jedna useknutá číslice roztáhla osu o dva tisíce let.
   const platne = udalosti.filter((u) => rokZIso(u.datum) !== null && !u.podezrele);
@@ -568,7 +573,7 @@ export function grafCasovaOsa(udalosti: UdalostOsy[], nazev: string, sirka = 900
     );
   }
 
-  const doTabulky = kresleneVse.slice(0, MAX_RADKU_TABULKY);
+  const doTabulky = kresleneVse.slice(0, maxRadkuTabulky);
 
   return {
     svg:

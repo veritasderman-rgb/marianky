@@ -5,7 +5,8 @@ import Dlazdice from '../../components/Dlazdice.astro';
 import GrafKarta from '../../components/GrafKarta.astro';
 import Vazby from '../../components/Vazby.astro';
 import CasovaOsa from '../../components/CasovaOsa.astro';
-import TabulkaPoCastech from '../../components/TabulkaPoCastech.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import HistorieHlasovani from '../../components/HistorieHlasovani.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
 import type { Polozka } from '../../components/Dlazdice.astro';
 import { nactiCiselnikTagu, nactiHlasovani, nactiJson, nactiLidi, nactiProtistrany, type Osobnost } from '../../lib/data';
@@ -24,8 +25,11 @@ import {
   type Rez,
   type ShodaSOsobou,
 } from '../../lib/vazby';
-import { cislo, datumKratke, kc, nazevHlasu, nazevOrganu, nazevVysledku, sklonuj } from '../../lib/format';
-import { esc } from '../../lib/polozka_hlasovani';
+import { cislo, datumKratke, datumVolneKratke, kc, nazevHlasu, nazevOrganu, sklonuj } from '../../lib/format';
+import { popisZDat, absolutniUrl } from '../../lib/seo';
+import { uskupeniOsoby } from '../../lib/uskupeni';
+import { bezVerzalek } from '../../lib/text';
+import { historieOsoby, nazvyTemat } from '../../lib/historie_osoby';
 
 export async function getStaticPaths() {
   const { data: lide } = jednou('lide', nactiLidi);
@@ -240,7 +244,6 @@ const sponzoring = zaznamOsoby?.sponzoring ?? null;
 
 const vsechnyVazby = zVazeb.data.vazby;
 const vazbyOsoby = vsechnyVazby.filter((v) => v.osoba_id === osoba.id);
-const idSVazbou = new Set(vazbyOsoby.map((v) => v.hlasovani_id).filter((x): x is string => Boolean(x)));
 
 /* ── Shoda s ostatními ────────────────────────────────────────────────── */
 
@@ -327,40 +330,73 @@ const zdrojeOsy =
 const hlasovaniMimoOsu =
   zOsy.data.hlasovaniVSouhrnu !== null && zOsy.data.hlasovaniVSouhrnu > 0 ? zOsy.data.hlasovaniVSouhrnu : null;
 
-/* ── Řádky hlasovací historie ────────────────────────────────────────────
-   Skládají se jako HTML řetězce, aby se daly vypisovat po částech. Profil
-   dlouho sloužícího zastupitele má přes 10 000 hlasování a celá tabulka
-   dělala 101 896 DOM uzlů — stránka se sice načetla, ale na telefonu to
-   trvalo vteřiny a scrollování drhlo.
+/* ── Hlasovací historie: výběr do HTML, zbytek v /lide/{id}.json ───────── */
 
-   Cizí data (názvy bodů) jdou do HTML přes `esc()`. */
-const maVazby = vazbyOsoby.length > 0;
+const historie = historieOsoby(osoba.id);
+const temataHistorie = nazvyTemat([...historie.posledni, ...historie.protiNeboZdrzel]);
 
-const radkyHistorie = st.zaznamy.map((u) => {
-  const omluven = u.h.jmenovite.find((j) => j.osoba_id === osoba.id)?.omluven === true;
-  const znacky = u.h.tagy.length
-    ? `<span class="znacky">${u.h.tagy
-        .map((t) => {
-          const nazev = ciselnik.get(t)?.nazev ?? t;
-          return `<a class="znacka" href="/temata/${esc(t)}">${esc(nazev)}</a>`;
-        })
-        .join('')}</span>`
-    : '';
-  const vazba = maVazby
-    ? `<td>${idSVazbou.has(u.h.id) ? '<span class="znacka znacka--vazba">vazba na dotčenou firmu</span>' : ''}</td>`
-    : '';
-  return (
-    `<tr><td class="cislo">${esc(datumKratke(u.h.datum))}</td>` +
-    `<td>${esc(nazevOrganu(u.h.organ))}</td>` +
-    `<td>${esc(u.h.nazev)}</td>` +
-    `<td>${esc(nazevHlasu(u.hlas))}${omluven ? '<span class="stav-dat__zdroj"> (omluven)</span>' : ''}</td>` +
-    `<td>${esc(nazevVysledku(u.h.vysledek))}</td>` +
-    `<td>${znacky}</td>${vazba}</tr>`
-  );
-});
+/* ── Věta nahoře, popis a strukturovaná data ──────────────────────────── */
+
+const uskupeni = uskupeniOsoby(osoba.id);
+const funkceHlavni = (osoba.funkce ?? [])[0] ?? null;
+const obdobiFunkce =
+  (osoba.funkce ?? []).length > 0
+    ? (osoba.funkce ?? [])
+        .slice(0, 3)
+        .map(
+          (f) =>
+            `${f.nazev}${f.od ? `, od ${datumVolneKratke(f.od)}` : ''}${f.do ? ` do ${datumVolneKratke(f.do)}` : ''}`,
+        )
+        .join('; ')
+    : null;
+const podil = rez?.podil_hlasoval ?? st.podilOdevzdanych;
+const odevzdanych = rez?.hlasoval ?? st.odevzdanych;
+const zakladVety = [
+  osoba.role && osoba.role.length > 0 ? osoba.role.join(', ') : null,
+  uskupeni ? `uskupení ${uskupeni}` : null,
+]
+  .filter(Boolean)
+  .join(', ');
+const vetaOdpovedi = [
+  `${osoba.jmeno}${zakladVety ? `: ${zakladVety}` : ''}.`,
+  obdobiFunkce ? `Funkce: ${obdobiFunkce}.` : null,
+  celkem > 0 && st.prvni && st.posledni
+    ? `Ve jmenovitých hlasováních se jméno objevuje u ${cislo(celkem)} ${sklonuj(celkem, 'bodu', 'bodů', 'bodů')} od ${datumKratke(st.prvni)} do ${datumKratke(st.posledni)}, odevzdaný hlas je zapsaný u ${cislo(odevzdanych)} z nich${podil !== null && !(rez?.maly_vzorek ?? false) ? ` (${procenta(podil)})` : ''}.`
+    : 'Ve jmenovitých hlasováních se zatím nevyskytuje.',
+]
+  .filter(Boolean)
+  .join(' ');
+const stavK = zProfilu.data.generovano ?? st.posledni ?? null;
+const popisStranky = popisZDat(osoba.popis ? `${vetaOdpovedi} ${osoba.popis}` : vetaOdpovedi);
+const adresaStranky = `/lide/${osoba.id}`;
+const jsonLdProfil = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  url: absolutniUrl(adresaStranky),
+  name: osoba.jmeno,
+  inLanguage: 'cs',
+  ...(stavK ? { dateModified: String(stavK).slice(0, 10) } : {}),
+  mainEntity: {
+    '@type': 'Person',
+    '@id': `${absolutniUrl(adresaStranky)}#osoba`,
+    name: osoba.jmeno,
+    url: absolutniUrl(adresaStranky),
+    ...(funkceHlavni ? { jobTitle: funkceHlavni.nazev } : {}),
+    ...(osoba.popis ? { description: popisZDat(osoba.popis, 500) } : {}),
+    ...(uskupeni ? { affiliation: { '@type': 'Organization', name: uskupeni } } : {}),
+  },
+};
 ---
 
-<Zaklad titulek={osoba.jmeno} aktivni="lide" nadpis={osoba.jmeno}>
+<Zaklad
+  titulek={osoba.jmeno}
+  aktivni="lide"
+  nadpis={osoba.jmeno}
+  popis={popisStranky}
+  ogTyp="website"
+  drobecky={[{ nazev: 'Lidé', cesta: '/lide' }, { nazev: osoba.jmeno }]}
+  jsonLd={jsonLdProfil}
+>
   {
     !maProfil && (
       <div class="stav-dat stav-dat--chybi">
@@ -373,10 +409,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
     )
   }
 
-  <p class="uvod">
-    {osoba.role && osoba.role.length > 0 && <>{osoba.role.join(', ')}. </>}
-    {osoba.strana && <>Politická příslušnost: {osoba.strana}. </>}
-  </p>
+  <Odpoved veta={vetaOdpovedi} stavK={stavK} zdroj="jmenovitá hlasování a přehled osobností města" />
 
   {osoba.popis && <p>{osoba.popis}</p>}
 
@@ -711,7 +744,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
           U tohoto člověka seznam firem nemáme: {popisOvereni(zaznamOsoby.overeni.stav)}
           {zaznamOsoby.overeni.kandidatu !== null && zaznamOsoby.overeni.kandidatu > 1 && (
             <>, v rejstříku je {cislo(zaznamOsoby.overeni.kandidatu)} osob téhož jména</>
-          )}. Firmy mít může, jen se mu nedaly spolehlivě přiřadit.
+          )}. Firmy mít může, nedaly se mu ale spolehlivě přiřadit.
         </span>
       </div>
     )
@@ -721,8 +754,8 @@ const radkyHistorie = st.zaznamy.map((u) => {
     firmy.length > 0 && (
       <section class="karta">
         <p class="karta__podnadpis">
-          Všechny firmy, ve kterých tohoto člověka najdeme, včetně těch, které s městem
-          neobchodují. Z {cislo(firmy.length)} {sklonuj(firmy.length, 'firmy', 'firem', 'firem')}
+          Firmy, ve kterých je člověk uvedený, včetně těch, které s městem neobchodují.
+          Z {cislo(firmy.length)} {sklonuj(firmy.length, 'firmy', 'firem', 'firem')}
           {' '}je {cislo(mestskych)} organizace města, {cislo(obchodujicich)} obchoduje s městem
           zvenčí a {cislo(bezVazby)} s městem neobchoduje.
         </p>
@@ -733,7 +766,6 @@ const radkyHistorie = st.zaznamy.map((u) => {
               <tr>
                 <th scope="col">Firma</th>
                 <th scope="col">Vztah k městu</th>
-                <th scope="col">Role</th>
                 <th scope="col" class="cislo">Od města</th>
                 <th scope="col" class="cislo">Městu</th>
                 <th scope="col" class="cislo">Smluv</th>
@@ -743,7 +775,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
               {firmy.map((f) => (
                 <tr>
                   <td>
-                    {f.ico && zname.has(f.ico) ? <a href={`/penize/${f.ico}`}>{f.nazev}</a> : f.nazev}
+                    {f.ico && zname.has(f.ico) ? <a href={`/penize/${f.ico}`}>{bezVerzalek(f.nazev)}</a> : bezVerzalek(f.nazev)}
                     {f.ico && (
                       <>
                         <br />
@@ -752,7 +784,6 @@ const radkyHistorie = st.zaznamy.map((u) => {
                     )}
                   </td>
                   <td>{popisVztahu(f.vztah)}</td>
-                  <td>{f.role.length > 0 ? f.role.join(', ') : 'neuvedena'}</td>
                   <td class="cislo">
                     {f.vztah === 'bez-vazby-na-mesto'
                       ? '—'
@@ -769,9 +800,9 @@ const radkyHistorie = st.zaznamy.map((u) => {
         </div>
 
         <p class="graf-poznamka">
-          Zápis ve firmě je veřejný údaj z rejstříku. Sám o sobě znamená jen to, že je tam
-          člověk zapsaný, a nic dalšího z něj nevyvozujeme. Sloupec „Od města“ je
-          objem smluv mezi městem nebo jeho organizacemi a tou firmou. Příjem člověka to není.
+          Zápisy o firmách přebíráme z Hlídače státu. V jaké roli a od kdy do kdy je člověk
+          ve firmě uvedený, v datech není. Sloupec „Od města“ je součet smluv v registru smluv,
+          kde město nebo jeho organizace firmě platí. Příjem člověka to není.
           {zaznamOsoby?.hlidacUrl && (
             <>
               {' '}
@@ -789,8 +820,7 @@ const radkyHistorie = st.zaznamy.map((u) => {
       <section class="karta">
         <h2 class="karta__nadpis">Sponzoring politických stran</h2>
         <p class="karta__podnadpis">
-          Dary a příspěvky politickým stranám. Sponzoring je zákonný a veřejně se vykazuje.
-          Uvádíme ho jako fakt a nikomu tím nic nevytýkáme.
+          Dary a příspěvky politickým stranám podle Hlídače státu.
           {sponzoring.uplne === false && ' Seznam nemusí být úplný, upozorňuje na to sám zdroj.'}
         </p>
 
@@ -845,22 +875,20 @@ const radkyHistorie = st.zaznamy.map((u) => {
       <section>
         <h2>Hlasovací historie</h2>
         <p class="uvod">
-          Všechna zaznamenaná jmenovitá hlasování, od nejnovějšího.
-          {vazbyOsoby.length > 0 && ' Ve sloupci „Vazba“ jsou označené body o firmě, na kterou má vazbu.'}
+          Nejnovější hlasování a ta, kde šel proti nebo se zdržel. Celých {cislo(celkem)}{' '}
+          {sklonuj(celkem, 'hlasování', 'hlasování', 'hlasování')} se načte až na kliknutí.
+          {historie.sVazbou && ' Ve sloupci „Vazba“ jsou body o firmě, ve které je člověk uvedený.'}
         </p>
-        <TabulkaPoCastech radky={radkyHistorie} id={`historie-${osoba.id}`} jednotka="hlasování">
-          <thead slot="hlavicka">
-            <tr>
-              <th scope="col">Datum</th>
-              <th scope="col">Orgán</th>
-              <th scope="col">Bod</th>
-              <th scope="col">Hlas</th>
-              <th scope="col">Výsledek</th>
-              <th scope="col">Téma</th>
-              {maVazby && <th scope="col">Vazba</th>}
-            </tr>
-          </thead>
-        </TabulkaPoCastech>
+        <HistorieHlasovani
+          id={`historie-${osoba.id}`}
+          adresaVse={`/lide/${osoba.id}.json`}
+          celkem={celkem}
+          posledni={historie.posledni}
+          protiNeboZdrzel={historie.protiNeboZdrzel}
+          protiNeboZdrzelCelkem={historie.protiNeboZdrzelCelkem}
+          sVazbou={historie.sVazbou}
+          temata={temataHistorie}
+        />
       </section>
     )
   }

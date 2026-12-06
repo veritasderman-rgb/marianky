@@ -10,13 +10,16 @@
  *   2. **Chybějící hodnota není nula.** Zdroj rozlišuje „údaj v datech není"
  *      a „ČSÚ ho tají kvůli malému počtu subjektů"; obojí je neznámo a v grafu
  *      to je mezera, ne nulový bod.
+ *
+ * Nahoře stojí čtyři čísla s malým grafem (HLAVNI). Srovnání indexem je až
+ * na konci: čtenář, který chce vědět, kolik lidí ve městě žije, nemá začínat
+ * grafem pěti přepočítaných křivek.
  */
 import Zaklad from '../layouts/Zaklad.astro';
 import StavDat from '../components/StavDat.astro';
-import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
-import type { Polozka } from '../components/Dlazdice.astro';
 import {
   formatujHodnotu,
   hodnotaVObdobi,
@@ -27,9 +30,13 @@ import {
   souvisleObdobi,
   ukazateleSady,
   type Perioda,
+  type RadaCsu,
   type Ukazatel,
 } from '../lib/csu';
-import { grafSpojnice, type SerieRady } from '../lib/grafy_rady';
+import { grafSpojnice, malyGraf, type SerieRady } from '../lib/grafy_rady';
+import { nactiJson } from '../lib/data';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
+import { jeObjekt, txt } from '../lib/tolerantni';
 import JakPocitame from '../components/JakPocitame.astro';
 import { cislo, datumVolneKratke, sklonuj } from '../lib/format';
 
@@ -111,7 +118,9 @@ function grafUkazatele(u: Ukazatel): Varianta | null {
    Jediný poctivý způsob, jak dát různě velké veličiny do jednoho obrázku.
    Základ = nejstarší rok, ve kterém mají údaj VŠECHNY srovnávané řady. */
 
-const SROVNAVANE = ['obyvatel_celkem', 'hoste_celkem', 'prenocovani_celkem', 'podil_nezamestnanych', 'byty_celkem'];
+/* Dokončené byty v indexu nejsou: rok od roku skáčou o desítky procent
+   a jejich čára přebila všechny ostatní. Mají vlastní graf níže. */
+const SROVNAVANE = ['obyvatel_celkem', 'hoste_celkem', 'prenocovani_celkem', 'podil_nezamestnanych'];
 
 const proIndex = SROVNAVANE.map((kod) => rady.find((r) => r.kod === kod)).filter(
   (r): r is (typeof rady)[number] => r !== undefined && r.perioda !== 'mesic',
@@ -159,40 +168,155 @@ const variantaIndexu: Varianta | null =
       })()
     : null;
 
-/* ── Dlaždice ──────────────────────────────────────────────────────────── */
+/* ── Čtyři hlavní čísla ─────────────────────────────────────────────────
+   Každé je poslední známá hodnota řady, k ní malý graf celé řady a jedna
+   věta se srovnáním. Všechno se počítá z dat, žádné číslo tu není napsané. */
 
+const MESICE = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+
+interface BodHodnoty {
+  obdobi: string;
+  hodnota: number | null;
+}
+
+function bodyRady(r: RadaCsu): BodHodnoty[] {
+  if (!r.od || !r.do) return [];
+  return souvisleObdobi(r.perioda, r.od, r.do).map((o) => ({ obdobi: o, hodnota: hodnotaVObdobi(r, o, r.perioda).hodnota }));
+}
+
+function nazevObdobi(o: string, perioda: Perioda): string {
+  const m = /^(\d{4})-(\d{2})/.exec(o);
+  if (perioda === 'mesic' && m) return `${MESICE[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
+  return o.slice(0, 4);
+}
+
+/** „o 1 234 méně (−8 %)“ */
+function rozdilText(nyni: number, drive: number, formatuj: (v: number) => string, procentaBodu = false): string {
+  const d = nyni - drive;
+  if (d === 0) return 'stejně';
+  const kolik = procentaBodu
+    ? `o ${Math.abs(d).toFixed(1).replace('.', ',')} procentního bodu`
+    : `o ${formatuj(Math.abs(d))}`;
+  const pct = !procentaBodu && drive !== 0 ? ` (${d > 0 ? '+' : '−'}${Math.abs(Math.round((d / drive) * 100))}\u00a0%)` : '';
+  return `${kolik} ${d > 0 ? 'víc' : 'míň'}${pct}`;
+}
+
+interface HlavniCislo {
+  klic: string;
+  popisek: string;
+  hodnota: string;
+  kdy: string;
+  veta: string;
+  graf: string;
+  odkaz: string | null;
+}
+
+const rada = (kod: string) => rady.find((r) => r.kod === kod) ?? null;
+const ukazatelRady = (r: RadaCsu) =>
+  ukazateleSady(rady, r.sada).find((u) => u.rady.some((x) => x.kod === r.kod)) ?? null;
+
+function hlavniCislo(kod: string, popisek: string, druh: 'cara' | 'sloupce'): HlavniCislo | null {
+  const r = rada(kod);
+  if (!r) return null;
+  const body = bodyRady(r);
+  const zname = body.filter((b): b is { obdobi: string; hodnota: number } => b.hodnota !== null);
+  const posl = zname[zname.length - 1];
+  const prvni = zname[0];
+  if (!posl || !prvni || zname.length < 2) return null;
+
+  const formatuj = formatujHodnotu(r.jednotka);
+  const procenta = (r.jednotka ?? '').trim() === '%';
+  const obdobiPosl = nazevObdobi(posl.obdobi, r.perioda);
+  const kdy =
+    r.perioda === 'mesic'
+      ? obdobiPosl
+      : /31\. ?12\./.test(r.nazev)
+        ? `k 31. 12. ${obdobiPosl}`
+        : `za rok ${obdobiPosl}`;
+
+  let veta: string;
+  if (druh === 'sloupce') {
+    // Řada, která skáče: součet za posledních deset let a nejlepší rok.
+    const deset = zname.slice(-10);
+    const soucet = deset.reduce((s, b) => s + b.hodnota, 0);
+    const nej = deset.reduce((a, b) => (b.hodnota > a.hodnota ? b : a));
+    veta = `Za roky ${deset[0].obdobi}–${posl.obdobi} celkem ${formatuj(soucet)}, nejvíc ${formatuj(nej.hodnota)} v roce ${nej.obdobi}.`;
+  } else if (r.perioda === 'mesic') {
+    const predRokem = zname.find((b) => b.obdobi === `${Number(posl.obdobi.slice(0, 4)) - 1}${posl.obdobi.slice(4)}`);
+    veta = predRokem
+      ? `O rok dřív ${formatuj(predRokem.hodnota)}, tedy ${rozdilText(posl.hodnota, predRokem.hodnota, formatuj, procenta)}.`
+      : `První údaj máme za ${nazevObdobi(prvni.obdobi, r.perioda)}: ${formatuj(prvni.hodnota)}.`;
+  } else {
+    veta = `Proti roku ${prvni.obdobi.slice(0, 4)} ${rozdilText(posl.hodnota, prvni.hodnota, formatuj, procenta)}.`;
+  }
+
+  const u = ukazatelRady(r);
+  return {
+    klic: kod,
+    popisek,
+    hodnota: formatuj(posl.hodnota),
+    kdy,
+    veta,
+    graf: malyGraf(
+      body.map((b) => b.hodnota),
+      `${popisek} od ${nazevObdobi(body[0].obdobi, r.perioda)} do ${obdobiPosl}`,
+      druh,
+    ),
+    odkaz: u ? `#ukazatel-${r.sada}-${u.klic}-nadpis` : null,
+  };
+}
+
+const HLAVNI: HlavniCislo[] = [
+  hlavniCislo('obyvatel_celkem', 'Obyvatel', 'cara'),
+  hlavniCislo('prenocovani_celkem', 'Přenocování turistů', 'cara'),
+  hlavniCislo('podil_nezamestnanych', 'Podíl nezaměstnaných', 'cara'),
+  hlavniCislo('byty_celkem', 'Dokončených bytů', 'sloupce'),
+].filter((h): h is HlavniCislo => h !== null);
+
+/* ── Věta nahoře, popis a strukturovaná data ─────────────────────────── */
+
+const zRadSurove = nactiJson<unknown>('opendata/csu/casove_rady.json', null);
+const generovano = jeObjekt(zRadSurove.data) ? txt(zRadSurove.data, 'generovano') : null;
+const stavK = generovano && /^\d{4}-\d{2}-\d{2}/.test(generovano) ? generovano.slice(0, 10) : null;
+
+const odpoved = (() => {
+  const r = rada('obyvatel_celkem');
+  if (!r) return null;
+  const zname = bodyRady(r).filter((b): b is { obdobi: string; hodnota: number } => b.hodnota !== null);
+  const posl = zname[zname.length - 1];
+  const prvni = zname[0];
+  if (!posl || !prvni) return null;
+  const kdy = /31\. ?12\./.test(r.nazev) ? `Na konci roku ${posl.obdobi.slice(0, 4)}` : `V roce ${posl.obdobi.slice(0, 4)}`;
+  const d = posl.hodnota - prvni.hodnota;
+  const srovnani =
+    d === 0 || posl === prvni
+      ? ''
+      : `, o ${cislo(Math.abs(d))} ${d > 0 ? 'víc' : 'míň'} než v roce ${prvni.obdobi.slice(0, 4)}`;
+  return `${kdy} měly Mariánské Lázně ${cislo(posl.hodnota)} obyvatel${srovnani}.`;
+})();
+
+const popis = popisZDat(
+  HLAVNI.length > 0
+    ? `Mariánské Lázně v číslech ČSÚ: ${HLAVNI.map((h) => `${h.popisek.toLowerCase()} ${h.hodnota} (${h.kdy})`).join(', ')}.`
+    : 'Mariánské Lázně v číslech ČSÚ: obyvatelé, nezaměstnanost, cestovní ruch a bydlení.',
+);
+
+const jsonLd = maData
+  ? jsonLdDataset({
+      nazev: 'Časové řady ČSÚ o Mariánských Lázních',
+      popis,
+      url: '/statistika',
+      zdroj: [{ nazev: 'Český statistický úřad', url: zCsu.data.zdroj ?? undefined }],
+      stavK,
+      klicovaSlova: ['Mariánské Lázně', 'počet obyvatel', 'nezaměstnanost', 'cestovní ruch', 'bytová výstavba'],
+    })
+  : undefined;
+
+/* Souhrn řad pro metodiku dole. */
 const vsechnaObdobi = rady.flatMap((r) => [...r.body.keys()]);
 const roky = vsechnaObdobi.map((o) => Number(o.slice(0, 4))).filter((r) => Number.isFinite(r));
 const bodu = rady.reduce((s, r) => s + r.body.size, 0);
 const tajenych = rady.reduce((s, r) => s + [...r.body.values()].filter((b) => b.duverne).length, 0);
-
-const dlazdice: Polozka[] = maData
-  ? [
-      {
-        popisek: 'Časových řad',
-        hodnota: cislo(rady.length),
-        doplnek: `v ${cislo(sady.length)} ${sklonuj(sady.length, 'sadě', 'sadách', 'sadách')} dat ČSÚ`,
-      },
-      {
-        popisek: 'Za které roky',
-        hodnota: roky.length > 0 ? `${Math.min(...roky)}–${Math.max(...roky)}` : '—',
-        doplnek: 'nejstarší a nejnovější údaj ze všech řad',
-      },
-      {
-        popisek: 'Jednotlivých údajů',
-        hodnota: cislo(bodu),
-        doplnek: tajenych > 0 ? `${cislo(tajenych)} z nich ČSÚ tají` : 'ČSÚ žádný netají',
-      },
-      {
-        popisek: 'Výchozí rok srovnání',
-        hodnota: zakladniRok ?? '—',
-        doplnek:
-          zakladniRok === null
-            ? 'srovnávané řady nemají žádný společný rok'
-            : 'první rok, kdy máme údaj u všech srovnávaných řad',
-      },
-    ]
-  : [];
 
 const sadyKZobrazeni = sady.filter((s) => rady.some((r) => r.sada === s.kod));
 const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
@@ -203,7 +327,12 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
   aktivni="statistika"
   nadpis="Město v číslech"
   uvod="Jak se v čase měnil počet obyvatel, nezaměstnanost, cestovní ruch a bydlení. Vycházíme z otevřených dat ČSÚ."
+  popis={popis}
+  drobecky={[{ nazev: 'Čísla o městě' }]}
+  jsonLd={jsonLd}
 >
+  {odpoved && <Odpoved veta={odpoved} stavK={stavK} zdroj="Český statistický úřad" />}
+
   <StavDat
     stav={zCsu.stav}
     zdroj={zCsu.zdroj}
@@ -215,18 +344,24 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
   {
     maData && (
       <>
-        <Dlazdice polozky={dlazdice} />
-
-        {zCsu.data.poznamka && <p class="graf-poznamka">{zCsu.data.poznamka}</p>}
-
-        {variantaIndexu && (
-          <GrafKarta
-            id="index"
-            nadpis="Co rostlo a co klesalo"
-            popis="Počet obyvatel a počet nocí v hotelu se přímo srovnat nedají. Každá řada proto začíná na stovce a další roky ukazují, o kolik procent se od té doby změnila."
-            varianty={[variantaIndexu]}
-          />
+        {HLAVNI.length > 0 && (
+          <section class="hlavni-cisla" aria-labelledby="hlavni-cisla-nadpis">
+            <h2 id="hlavni-cisla-nadpis" class="vizualne-skryto">Hlavní čísla</h2>
+            <ul class="hlavni-cisla__seznam">
+              {HLAVNI.map((h) => (
+                <li class="hlavni-cislo">
+                  <p class="hlavni-cislo__popisek">{h.popisek}</p>
+                  <p class="hlavni-cislo__hodnota">{h.hodnota}</p>
+                  <p class="hlavni-cislo__kdy">{h.kdy}</p>
+                  {h.graf && <div class="hlavni-cislo__graf"><Fragment set:html={h.graf} /></div>}
+                  <p class="hlavni-cislo__veta">{h.veta}</p>
+                  {h.odkaz && <a class="hlavni-cislo__odkaz" href={h.odkaz}>Celý graf a tabulka</a>}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
+
 
         {sadyKZobrazeni.map((s) => {
           const ukazatele = ukazateleSady(rady, s.kod)
@@ -245,7 +380,7 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
               </p>
               {ukazatele.map((v) => (
                 <GrafKarta
-                  id={`ukazatel-${v.klic}`}
+                  id={`ukazatel-${s.kod}-${v.klic}`}
                   nadpis={v.popisek}
                   popis="Všechny čáry v grafu ukazují totéž číslo rozdělené na části, svislá osa proto platí pro všechny. Kde je čára přerušená, údaj za to období chybí."
                   varianty={[v]}
@@ -288,14 +423,30 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
           </section>
         )}
 
-        <p class="graf-poznamka">
-          Čísla ukazujeme tak, jak je ČSÚ zveřejnil. Chybějící období nedopočítáváme.
-        </p>
+        {variantaIndexu && (
+          <section>
+            <h2 id="srovnani">Srovnání vývoje</h2>
+            <GrafKarta
+              id="index"
+              nadpis="Co rostlo a co klesalo"
+              popis="Počet obyvatel a počet nocí v hotelu se přímo srovnat nedají. Každá řada proto začíná na stovce a další roky ukazují, o kolik procent se od té doby změnila."
+              varianty={[variantaIndexu]}
+            />
+          </section>
+        )}
 
-        <JakPocitame>
+        <JakPocitame stavK={stavK} zdroje={['Český statistický úřad, veřejná databáze a otevřená data']}>
           <p>
             Čísla vede Český statistický úřad a my je ukazujeme beze změny. Každý ukazatel má
             vlastní graf, který končí posledním známým údajem.
+          </p>
+          <p>
+            Máme {cislo(rady.length)} {sklonuj(rady.length, 'časovou řadu', 'časové řady', 'časových řad')} v{' '}
+            {cislo(sady.length)} {sklonuj(sady.length, 'sadě', 'sadách', 'sadách')} dat ČSÚ, celkem{' '}
+            {cislo(bodu)} {sklonuj(bodu, 'údaj', 'údaje', 'údajů')}
+            {roky.length > 0 && ` z let ${Math.min(...roky)}–${Math.max(...roky)}`}.
+            {tajenych > 0 ? ` ${cislo(tajenych)} z nich ČSÚ tají.` : ''} Chybějící období
+            nedopočítáváme.
           </p>
           <ul>
             <li>
@@ -309,7 +460,13 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
             </li>
             <li>
               <strong>Srovnáváme indexem.</strong> U každé řady vezmeme společný výchozí rok
-              jako sto procent a sledujeme, jak se od něj změnila.
+              {zakladniRok ? ` (${zakladniRok})` : ''} jako sto procent a sledujeme, jak se od něj
+              změnila. Dokončené byty v tom srovnání nejsou, rok od roku skáčou příliš.
+            </li>
+            <li>
+              <strong>Čtyři čísla nahoře</strong> jsou poslední údaj, který ČSÚ zveřejnil. U
+              nezaměstnanosti srovnáváme se stejným měsícem o rok dřív, u bytů sčítáme posledních
+              deset let.
             </li>
           </ul>
         </JakPocitame>
@@ -328,3 +485,59 @@ const bezSady = rady.filter((r) => !sady.some((s) => s.kod === r.sada));
     )
   }
 </Zaklad>
+
+<style is:global>
+  /* Globálně kvůli velikosti: scoped styl by označil každou buňku tabulek. */
+  .hlavni-cisla__seznam {
+    list-style: none;
+    margin: 0 0 2rem;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  }
+  .hlavni-cislo {
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    padding: 0.9rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .hlavni-cislo p {
+    margin: 0;
+  }
+  .hlavni-cislo__popisek {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+  .hlavni-cislo__hodnota {
+    font-family: var(--font-mono);
+    font-size: 1.9rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .hlavni-cislo__kdy {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .hlavni-cislo__graf {
+    margin: 0.6rem 0 0.5rem;
+  }
+  .hlavni-cislo__graf .maly-graf {
+    display: block;
+    width: 100%;
+    max-width: 12rem;
+    height: auto;
+  }
+  .hlavni-cislo__veta {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .hlavni-cislo__odkaz {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    font-size: 0.85rem;
+  }
+</style>

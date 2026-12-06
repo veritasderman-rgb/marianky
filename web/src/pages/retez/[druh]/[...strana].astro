@@ -1,0 +1,137 @@
+---
+/**
+ * Úplné seznamy k `/retez`, po stránkách: `/retez/<druh>` a `/retez/<druh>/2`.
+ * Úvodní stránka ukazuje jen nejvýznamnější položky, tady je všechno.
+ */
+import Zaklad from '../../../layouts/Zaklad.astro';
+import StavDat from '../../../components/StavDat.astro';
+import Odpoved from '../../../components/Odpoved.astro';
+import JakPocitame from '../../../components/JakPocitame.astro';
+import { nactiProtistrany } from '../../../lib/data';
+import { cislo, datum, kcZkraceno, sklonuj } from '../../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../../lib/seo';
+import {
+  DRUHY,
+  NADPISY,
+  RADKU,
+  VYSVETLENI,
+  adresaDruhu,
+  nactiRetezAVse,
+  radkyDruhu,
+  type Druh,
+} from '../_spolecne';
+import Tabulka from '../_Tabulka.astro';
+
+export async function getStaticPaths() {
+  const cesty: { params: { druh: string; strana: string | undefined }; props: { druh: Druh; strana: number } }[] = [];
+  for (const druh of DRUHY) {
+    const n = radkyDruhu(druh).length;
+    if (n === 0) continue;
+    const stran = Math.ceil(n / RADKU);
+    for (let i = 1; i <= stran; i++) {
+      cesty.push({ params: { druh, strana: i === 1 ? undefined : String(i) }, props: { druh, strana: i } });
+    }
+  }
+  return cesty;
+}
+
+const { druh, strana } = Astro.props as { druh: Druh; strana: number };
+const v = nactiRetezAVse();
+const vsechny = radkyDruhu(druh);
+const celkem = vsechny.length;
+const stran = Math.ceil(celkem / RADKU);
+const radky = vsechny.slice((strana - 1) * RADKU, strana * RADKU);
+const od = (strana - 1) * RADKU + 1;
+const po = od + radky.length - 1;
+const zname = new Set((nactiProtistrany().data.protistrany ?? []).map((p) => p.klic));
+const prah = v.zNespojenych.data.prah_czk;
+const stavK = v.stavK;
+
+const nadpis = NADPISY[druh];
+const spojeni = (n: number) => sklonuj(n, 'spojení', 'spojení', 'spojení');
+
+let veta: string;
+let vysvetleni: string;
+if (druh === 'bez-usneseni') {
+  veta = `Našli jsme ${cislo(celkem)} ${sklonuj(celkem, 'smlouvu', 'smlouvy', 'smluv')} nad ${prah === null ? 'stanovenou hranicí' : kcZkraceno(prah, true)}, ke kterým jsme nenašli usnesení.`;
+  vysvetleni =
+    'Neznamená to, že usnesení neexistuje. Může být jinak pojmenované, může jít o pravomoc, kde se o smlouvě nehlasuje, nebo se nám spojení nepovedlo. Berte seznam jako podnět k dohledání.';
+} else if (druh === 'bez-smlouvy') {
+  veta = `Našli jsme ${cislo(celkem)} ${sklonuj(celkem, 'bod usnesení', 'body usnesení', 'bodů usnesení')} s velkou schválenou částkou, ke kterým jsme v registru smluv nenašli smlouvu.`;
+  vysvetleni =
+    'Velká část z nich žádnou smlouvu mít nemůže. Rozpočtová opatření, zapojení fondů, ručení za úvěr nebo záměr prodeje smlouvou nekončí. Registr smluv navíc běží až od 1. 7. 2016.';
+} else {
+  veta = `V seznamu je ${cislo(celkem)} ${spojeni(celkem)} usnesení a smlouvy. ${VYSVETLENI[druh]}`;
+  vysvetleni =
+    druh === 'nizka'
+      ? 'Tohle je nepotvrzená domněnka. Spojení skládáme z nepřímých indicií, není to úřední doklad, že smlouva vznikla z daného usnesení.'
+      : 'Spojení skládáme z nepřímých indicií. Není to úřední doklad, že smlouva vznikla z daného usnesení.';
+}
+
+const popis = popisZDat(
+  `${nadpis}, ${strana > 1 ? `strana ${strana} z ${stran}. ` : ''}${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`,
+);
+const adresa = adresaDruhu(druh, strana);
+const titulek = strana === 1 ? nadpis : `${nadpis}, strana ${strana}`;
+---
+
+<Zaklad
+  titulek={titulek}
+  aktivni="retez"
+  nadpis={nadpis}
+  popis={popis}
+  drobecky={[
+    { nazev: 'Usnesení, smlouvy a peníze', cesta: '/retez' },
+    { nazev: strana === 1 ? nadpis : `${nadpis}, strana ${strana}` },
+  ]}
+  jsonLd={jsonLdDataset({
+    nazev: `${nadpis}, usnesení a smlouvy města Mariánské Lázně`,
+    popis,
+    url: adresa,
+    zdroj: [{ nazev: 'Usnesení města' }, { nazev: 'Registr smluv přes Hlídač státu', url: 'https://www.hlidacstatu.cz/smlouvy' }],
+    stavK,
+    klicovaSlova: ['usnesení', 'smlouvy', 'řetěz usnesení a smluv', 'Mariánské Lázně'],
+  })}
+>
+  <StavDat
+    stav={v.zRetezu.stav}
+    zdroj={v.zRetezu.zdroj}
+    co="Spojení usnesení, smluv a plateb"
+    modul="propojení dat"
+  />
+
+  <Odpoved veta={veta} stavK={stavK} zdroj="usnesení města a registr smluv" />
+
+  <p class="graf-poznamka graf-poznamka--duraz">{vysvetleni}</p>
+  <p>Zobrazujeme řádky {cislo(od)} až {cislo(po)} z {cislo(celkem)}, seřazené podle částky.</p>
+
+  <Tabulka druh={druh} radky={radky} zname={zname} />
+
+  <nav class="strankovani" aria-label="Strany seznamu">
+    {strana > 1 && <a href={adresaDruhu(druh, strana - 1)} rel="prev">← Předchozí strana</a>}
+    <span>Strana {strana} z {stran}</span>
+    {strana < stran && <a href={adresaDruhu(druh, strana + 1)} rel="next">Další strana →</a>}
+  </nav>
+  <p><a href="/retez">← Zpět na přehled spojení</a></p>
+
+  <JakPocitame zdroje={['usnesení města', 'registr smluv', 'Hlídač státu']} stavK={stavK}>
+    <p>
+      Párování usnesení a smluv skládáme z nepřímých indicií a nemusí být správné. Jak jisté
+      spojení je a podle čeho jsme ho vytvořili, je popsané na stránce
+      <a href="/retez#jak-pocitame"> Od usnesení ke smlouvě a k penězům</a>.
+    </p>
+  </JakPocitame>
+</Zaklad>
+
+<style>
+  .strankovani {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    margin: 1.25rem 0;
+  }
+  .strankovani span {
+    color: var(--ink-soft);
+  }
+</style>

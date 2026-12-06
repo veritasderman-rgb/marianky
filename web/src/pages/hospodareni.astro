@@ -18,6 +18,7 @@ import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import type { Nacteno } from '../lib/data';
@@ -47,7 +48,8 @@ import {
   type SerieKc,
   type UdobiOsy,
 } from '../lib/grafy_rozpocet';
-import { cislo, kc, kcZkraceno, sklonuj } from '../lib/format';
+import { cislo, datum, kc, kcZkraceno, sklonuj } from '../lib/format';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
 
 const MESTO_ICO = '00254061';
 
@@ -103,6 +105,29 @@ const covidVeta =
   dan19 && dan20 && kap19 && kap20
     ? `Daňové příjmy města za covidu spadly z ${kcZkraceno(dan19, true)} (2019) na ${kcZkraceno(dan20, true)} (2020), tedy o ${(((dan19 - dan20) / dan19) * 100).toFixed(0)} %. Město na to zmrazilo investice a kapitálové výdaje klesly z ${kcZkraceno(kap19, true)} na ${kcZkraceno(kap20, true)}. Rok 2020 proto místo plánovaného schodku ${kcZkraceno(r2020?.saldo.schvaleny ?? null, true)} skončil přebytkem ${kcZkraceno(r2020?.saldo.skutecnost ?? null, true)}. Část výpadku dorovnal stát vyššími transfery.`
     : null;
+
+/* ── Věta s odpovědí ──────────────────────────────────────────────────── */
+
+const stavK = zOsy.data.generovano ?? null;
+const saldoPosledni = posledni ? sk(posledni.saldo) : null;
+const veta =
+  maData && posledni && sk(posledni.prijmy) !== null && sk(posledni.vydaje) !== null
+    ? `Město v roce ${posledni.rok} vybralo ${kcZkraceno(sk(posledni.prijmy), true)} a utratilo ${kcZkraceno(sk(posledni.vydaje), true)}` +
+      (saldoPosledni !== null
+        ? saldoPosledni >= 0
+          ? `, takže mu zůstal přebytek ${kcZkraceno(saldoPosledni, true)}.`
+          : `, takže vyšel schodek ${kcZkraceno(Math.abs(saldoPosledni), true)}.`
+        : '.')
+    : '';
+const popis = popisZDat(
+  maData
+    ? `Mariánské Lázně: ${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`
+    : 'Hospodaření města Mariánské Lázně: příjmy, výdaje, majetek a dluhy podle Monitoru státní pokladny.',
+);
+
+/* Čísla do věty o konsolidaci v metodice: z dat posledního uzavřeného roku. */
+const predKonsolidaci = posledni?.vydaje_struktura.soucet_pred_konsolidaci.skutecnost ?? null;
+const konsolidace = posledni?.vydaje_struktura.minus_konsolidace.skutecnost ?? null;
 
 /* ── Dlaždice ─────────────────────────────────────────────────────────── */
 
@@ -770,7 +795,20 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
   titulek="Hospodaření města"
   aktivni="hospodareni"
   nadpis="Hospodaření města"
-  uvod="Kolik Mariánské Lázně od roku 2010 vyberou a utratí, kam peníze jdou a co město vlastní a dluží. Vycházíme z výkazů, které město posílá Ministerstvu financí."
+  popis={popis}
+  drobecky={[{ nazev: 'Hospodaření města' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Rozpočet a hospodaření města Mariánské Lázně',
+    popis,
+    url: '/hospodareni',
+    zdroj: [
+      { nazev: 'Monitor státní pokladny', url: 'https://monitor.statnipokladna.gov.cz/ucetni-jednotka/00254061' },
+      { nazev: 'Hlídač státu' },
+      { nazev: 'Český statistický úřad' },
+    ],
+    stavK,
+    klicovaSlova: ['rozpočet', 'příjmy a výdaje', 'dluhy', 'majetek', 'Mariánské Lázně'],
+  })}
 >
   <StavDat
     stav={zOsy.stav}
@@ -789,6 +827,8 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
   {
     maData && posledni && (
       <>
+        <Odpoved veta={veta} stavK={stavK} zdroj="Monitor státní pokladny" />
+
         <Dlazdice polozky={dlazdice} />
 
         {bezici && (
@@ -1157,7 +1197,7 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           </ul>
         </section>
 
-        <JakPocitame>
+        <JakPocitame zdroje={['Monitor státní pokladny', 'Hlídač státu', 'Český statistický úřad']} stavK={stavK}>
           <p>
             Vycházíme z otevřených dat Monitoru státní pokladny: z výkazu FIN 2-12 M (plnění rozpočtu),
             rozvahy a výkazu zisku a ztráty. Jsou to stejná čísla, jaká město povinně vykazuje státu.
@@ -1169,8 +1209,14 @@ const overeniUsneseni = zOsy.data.overeni_proti_usnesenim ?? overeni?.schvaleny_
           <ul>
             <li>
               <strong>Příjmy a výdaje jsou po konsolidaci</strong>, tedy bez převodů mezi vlastními fondy
-              města. Před konsolidací by v roce 2025 vyšlo přes 1,7 miliardy „výdajů“. Přes miliardu
-              z toho jsou jen přesuny mezi vlastními účty.
+              města.
+              {posledni && predKonsolidaci !== null && konsolidace !== null && (
+                <>
+                  {' '}Před konsolidací by v roce {posledni.rok} vyšlo {kcZkraceno(predKonsolidaci, true)}
+                  {' '}„výdajů“. {kcZkraceno(Math.abs(konsolidace), true)} z toho jsou jen přesuny mezi
+                  vlastními účty.
+                </>
+              )}
             </li>
             <li>
               <strong>Členění výdajů je bez paragrafu 6330</strong> (převody vlastním fondům). Jinak by

@@ -17,6 +17,7 @@ import GrafKarta from '../components/GrafKarta.astro';
 import MapaKarta from '../components/MapaKarta.astro';
 import CasovaOsa from '../components/CasovaOsa.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiLidi, spojStavy } from '../lib/data';
@@ -41,6 +42,7 @@ import { grafVodorovny, type BodVodorovny } from '../lib/grafy';
 import { grafRadaPoLetech, grafSpojnice, type SerieRady } from '../lib/grafy_rady';
 import { nactiOsuMesta, slucUdalosti, udalost, type UdalostOsy } from '../lib/osa';
 import { cislo, datumVolne, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 const zVoleb = nactiVolby();
 const zPrehledu = nactiPrehledVoleb();
@@ -459,13 +461,43 @@ const popisMapyUcasti =
   'Čím sytější barva, tím vyšší účast. Okrsek, u kterého účast neznáme, má jinou výplň a přerušovaný obrys.';
 const popisMapyViteze =
   'Každá kandidátka má svou barvu, stejnou ve všech grafech. Nejvíc hlasů ještě neznamená většinu. Při deseti kandidátkách stačí na první místo i pětina hlasů.';
+
+/* ── Odpověď nahoře a popis stránky ────────────────────────────────────── */
+
+const stavK = ((zPrehledu.data as { generovano?: string } | null)?.generovano ?? '').slice(0, 10) || null;
+const nejvicMandatu = (() => {
+  const strany = posledniVolba?.strany ?? [];
+  const max = Math.max(0, ...strany.map((x) => x.mandaty ?? 0));
+  if (max === 0) return null;
+  return { max, nazvy: strany.filter((x) => x.mandaty === max).map((x) => x.zkratka ?? x.nazev) };
+})();
+const vetaVolby =
+  posledniKomunalni && posledniVolba
+    ? `V komunálních volbách ${posledniKomunalni.rok} přišlo ${pct(posledniVolba.celkem.ucast)} voličů${
+        nejvicMandatu
+          ? ` a nejvíc mandátů, ${cislo(nejvicMandatu.max)}${posledniVolba.mandatu ? ` z ${cislo(posledniVolba.mandatu)}` : ''}, ${nejvicMandatu.nazvy.length > 1 ? 'získaly' : 'získal'} ${nejvicMandatu.nazvy.join(' a ')}`
+          : ''
+      }.`
+    : null;
+const uvod =
+  'Archiv výsledků voleb ve městě po okrscích: účast, vítězové okrsků a vývoj podpory stran. Čísla jsou z otevřených dat ČSÚ.';
+const popis = popisZDat(vetaVolby ? `${vetaVolby} Výsledky po okrscích, účast a vývoj podpory stran podle dat ČSÚ.` : uvod);
 ---
 
 <Zaklad
   titulek="Volby"
   aktivni="volby"
   nadpis="Jak se ve městě volilo"
-  uvod="Jak volily jednotlivé okrsky, kolik lidí přišlo a jak se měnila podpora stran. Vycházíme z otevřených dat ČSÚ."
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Pro pokročilé' }, { nazev: 'Volby' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Výsledky voleb v Mariánských Lázních po okrscích',
+    popis,
+    url: '/volby',
+    zdroj: [{ nazev: 'otevřená data ČSÚ (volby.gov.cz)', url: 'https://volby.gov.cz/opendata/opendata.htm' }],
+    stavK,
+  })}
 >
   <StavDat
     stav={zVoleb.stav}
@@ -479,6 +511,12 @@ const popisMapyViteze =
   {
     maData && (
       <>
+        {vetaVolby && <Odpoved veta={vetaVolby} stavK={stavK} zdroj="otevřená data ČSÚ" />}
+        <p class="archiv-pozn">
+          <strong>Archiv.</strong> Výsledky se doplňují po každých volbách a jinak se nemění.
+          Kdo ve městě rozhoduje teď, najdete mezi <a href="/lide">lidmi</a>.
+        </p>
+
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
@@ -790,3 +828,14 @@ const popisMapyViteze =
     )
   }
 </Zaklad>
+
+<style>
+  .archiv-pozn {
+    max-width: 46rem;
+    margin: 0 0 1.25rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px dashed var(--rule, currentColor);
+    font-size: 0.92rem;
+    color: var(--ink-soft, inherit);
+  }
+</style>

@@ -1,0 +1,128 @@
+---
+/**
+ * Hlasování jednoho roku. V HTML jsou všechna sporná hlasování roku
+ * (nejvýš asi dvě stě), jednomyslná se načtou na kliknutí. Tahle stránka
+ * je pro sporná hlasování to hlavní místo: nadpis každého má kotvu, takže
+ * hledání vrací přímo konkrétní hlasování.
+ */
+import Zaklad from '../../layouts/Zaklad.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
+import SeznamHlasovani from '../../components/SeznamHlasovani.astro';
+import { podkladyHlasovani } from './_data';
+import { jeSporne } from '../../lib/polozka_hlasovani';
+import { cislo, datum, nazevOrganu } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+
+export function getStaticPaths() {
+  const { roky } = podkladyHlasovani();
+  return roky.map((rok) => ({ params: { rok: String(rok) }, props: { rok } }));
+}
+
+interface Props {
+  rok: number;
+}
+
+const { rok } = Astro.props as Props;
+const { zTagu, vazby, zname, polozky: vsechny, ciselnik, roky, stavK } = podkladyHlasovani();
+
+const polozky = vsechny.filter((p) => p.rok === rok);
+const sporna = polozky.filter(jeSporne);
+const sVazbou = polozky.filter((p) => (vazby.get(p.id)?.length ?? 0) > 0).length;
+const organy = [...new Set(polozky.map((p) => p.organ))];
+const posledni = polozky.find((p) => p.datum)?.datum ?? null;
+const podleOrganu = organy
+  .map((o) => ({ o, n: sporna.filter((p) => p.organ === o).length }))
+  .filter((x) => x.n > 0);
+
+const veta =
+  sporna.length > 0
+    ? `V roce ${rok} bylo ${cislo(sporna.length)} sporných hlasování z ${cislo(polozky.length)}` +
+      ` (${podleOrganu.map((x) => `${x.o === 'rada' ? 'rada' : x.o === 'zastupitelstvo' ? 'zastupitelstvo' : nazevOrganu(x.o)} ${cislo(x.n)}`).join(', ')}).` +
+      ` U ostatních nikdo nehlasoval proti ani se nezdržel.`
+    : `V roce ${rok} máme ${cislo(polozky.length)} hlasování a žádné nebylo sporné.`;
+
+const popis = popisZDat(
+  `Sporná hlasování rady a zastupitelstva Mariánských Lázní v roce ${rok}: ${cislo(sporna.length)} ` +
+    `z ${cislo(polozky.length)}, s rozpisem, kdo hlasoval proti a kdo se zdržel.`,
+);
+---
+
+<Zaklad
+  titulek={`Hlasování rady a zastupitelstva ${rok}`}
+  aktivni="hlasovani"
+  nadpis={`Hlasování ${rok}`}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje' }, { nazev: 'Hlasování', cesta: '/hlasovani' }, { nazev: String(rok) }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Hlasování rady a zastupitelstva města Mariánské Lázně v roce ${rok}`,
+    popis,
+    url: `/hlasovani/${rok}`,
+    zdroj: [{ nazev: 'Portál usnesení města Mariánské Lázně', url: 'https://usneseni.muml.cz' }],
+    stavK,
+  })}
+>
+  <Odpoved veta={veta} stavK={stavK} zdroj="portál usnesení města" zdrojUrl="https://usneseni.muml.cz" />
+
+  <nav class="roky-hlasovani" aria-label="Roky">
+    <span class="filtr__popisek">Rok</span>
+    <ul class="znacky">
+      <li><a class="znacka" href="/hlasovani">všechny</a></li>
+      {
+        roky.map((r) => (
+          <li>
+            <a class="znacka" href={`/hlasovani/${r}`} aria-current={r === rok ? 'page' : undefined}>
+              {r}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  <SeznamHlasovani
+    polozky={sporna.length > 0 ? sporna : polozky.slice(0, 60)}
+    celkem={sporna.length > 0 ? sporna.length : polozky.length}
+    popisVychozi={sporna.length > 0 ? 'sporných hlasování' : 'hlasování'}
+    vychoziVse={sporna.length === 0}
+    ciselnik={ciselnik}
+    ciselnikSurovy={zTagu.data}
+    vazby={vazby}
+    zname={zname}
+    organy={organy}
+    roky={roky}
+    pevnyRok={rok}
+    sVazbou={sVazbou}
+    naStranku={Math.max(60, sporna.length)}
+  />
+
+  <JakPocitame zdroje={['portál usnesení města Mariánské Lázně']} stavK={stavK}>
+    <p>
+      Sporné hlasování je takové, při kterém aspoň jeden přítomný člen hlasoval proti nebo se
+      zdržel. Na stránce jsou všechna sporná hlasování roku {rok}. Jednomyslná zobrazíte
+      zaškrtnutím „I jednomyslná hlasování“, načtou se až potom.
+    </p>
+    <p>
+      Jména u hlasů ukazujeme tam, kde je město zveřejnilo. Rozpis se otevře kliknutím na
+      „Jmenovité hlasování“.
+    </p>
+    {posledni && <p>Poslední jednání roku {rok} v datech je z {datum(posledni)}.</p>}
+  </JakPocitame>
+
+  <p><a href="/hlasovani">← Všechna sporná hlasování</a> · <a href={`/usneseni/${rok}`}>Usnesení {rok}</a></p>
+</Zaklad>
+
+<style>
+  .roky-hlasovani {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+    margin: 0 0 1.25rem;
+  }
+  .roky-hlasovani ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+</style>
