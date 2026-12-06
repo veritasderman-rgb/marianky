@@ -158,7 +158,7 @@ Proto: sloupec vlastnictví v tabulkách, přepínač „všechny / jen mimo mě
 
 ### 3.6 Mapy
 
-Kreslit jako **SVG generované při buildu z GeoJSON**, stejně jako ostatní grafy. Žádná mapová knihovna ani dlaždice z cizího serveru — data jsou známá při buildu a runtime knihovna by jen zpomalovala a přidala závislost na cizí službě.
+Kreslit jako **SVG generované při buildu z GeoJSON**, stejně jako ostatní grafy. Žádná mapová knihovna: data jsou známá při buildu a runtime knihovna by jen zpomalovala. Jediná výjimka z pravidla „nic z cizího serveru“ je podkladová mapa na `/mapa`: dlaždice OpenStreetMap, které prohlížeč stáhne, až když se čtenář k mapě posune. U mapy musí být uvedení autorů („přispěvatelé OpenStreetMap“) a věta, že podklad jde z cizího serveru. Vrstvy samotné zůstávají SVG z buildu a fungují i bez podkladu.
 
 Souřadnice převádět do jednotné projekce při buildu. Vždy uvést **zdroj a licenci** dat (OpenStreetMap to vyžaduje).
 
@@ -259,6 +259,16 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
 
 ## 4. Struktura webu
 
+**Nabídka** (`lib/sekce.ts`, `NABIDKA`) má tři skupiny podle otázky, kterou si čtenář klade, pak „Hledat“ a nakonec tlumenou skupinu pro pokročilé:
+
+- **Co se děje**: týdenní přehled (úvod), zprávy (jen když nějaká vyšla), zpravodaj, témata
+- **Kdo rozhoduje**: usnesení, hlasování, lidé, komise, vysvědčení koalice, slibník, žádosti o informace
+- **Kam jdou peníze**: peníze města, tisícovka, hospodaření, firmy, kdo sedí v jakých firmách
+- **Hledat**
+- **Pro pokročilé**: od usnesení k penězům, schémata, mapa, čísla o městě, historie, volby, účet období, zdroje, o přehledu
+
+`SKUPINY` a `VSECHNY_SEKCE` jsou z nabídky odvozené a obsahují jen sekce s vlastními daty (rozcestník, tabulka stavu sběru). Novou sekci přidejte do `NABIDKA`, nikam jinam.
+
 | Cesta | Obsah |
 |---|---|
 | `/` | Úvod (§3.11): fotka a hledání, pruh „Tento týden", hlavní zpráva, tři čísla, „Jak město funguje" (kdo rozhoduje, co městu patří, sportovní kluby), rozcestník se znaky sekcí, sledovaná témata |
@@ -297,7 +307,8 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
 - **Co veřejnost mění v obsahu.** Dvě věci se kvůli ní drží jinak:
   - **Jméno hosta komise se nezobrazuje.** V datech zůstává, na stránce ne. Stopa je o organizaci; jméno konkrétní osoby vedle částky ze smluv jejího zaměstnavatele by bylo narážkou, ne zjištěním.
   - **Spojení s nízkou jistotou se nerozbaluje samo.** Měřením vyšlo, že zhruba každé druhé je vedle. Vedle jistějších by se četlo jako rovnocenné zjištění a dá se vyfotit bez štítku „odhad" — proto je pod `<details>` a v jeho popisku stojí naměřená úspěšnost.
-- `robots.txt` s `Disallow: /` a `<meta name="robots" content="noindex, nofollow">` na každé stránce, aby se adresa nedostala do vyhledávačů sama od sebe.
+- Adresa webu je **https://zpravy.lepsiml.cz** a je zapsaná na jednom místě: `config/zpravy.json`, pole `web`. Čte ji `astro.config.mjs` (`site`), pipeline (odkazy v e-mailech) i funkce v `api/`. Natvrdo ji nikam nepište; ve webu použijte `absolutniUrl()` z `lib/seo.ts`.
+- Sitemapa (`@astrojs/sitemap`) má adresy bez lomítka na konci a `lastmod` = den buildu. `robots.txt` na ni odkazuje.
 - Respektovat `prefers-reduced-motion`, viditelný stav focusu, tabulky ve vlastním `overflow-x: auto` kontejneru.
 
 ## 6. Jak píšeme
@@ -329,3 +340,149 @@ Texty na webu čte soused z Úšovic, ne úředník a ne datový analytik. Píš
 **Příklad.**
 Dřív: „Kdo od města a jeho organizací dostává peníze, kolik a v jakých letech. Podklad je registr smluv přes Hlídače státu — čísla jsou z něj, nic se nedopočítává ani neodhaduje.“
 Teď: „Komu město a jeho organizace platí a kolik. Vycházíme ze smluv, které musí zveřejnit v registru.“
+
+## 7. SEO a struktura stránky
+
+Tenhle oddíl je zadání pro každou stránku. Vyhledávače i AI vyhledávače (ChatGPT, Perplexity, Google AI) mají ze stránky hned poznat, co na ní je a k jakému datu to platí.
+
+### 7.1 Kostra stránky
+
+Shora dolů:
+
+1. **Nadpis** (`titulek` / `nadpis` v `<Zaklad>`).
+2. **Věta s odpovědí a datem** (`<Odpoved>`): jedna věta s hlavním číslem z dat a pod ní „Stav k …“.
+3. **Data**: tabulky, grafy, seznamy.
+4. **Metodika dole** (`<JakPocitame>`): odkud čísla jsou, co se nepočítá, výhrady.
+
+Nahoru nepatří vysvětlování, jak data vznikla. Výhrada, bez které by se věta četla špatně, se řekne krátce přímo ve větě nebo hned pod ní; zbytek patří do `<JakPocitame>`.
+
+### 7.2 Props layoutu `Zaklad.astro`
+
+Stávající props (`titulek`, `uvod`, `aktivni`, `nadpis`, `bezNadpisu`, `bezZnaku`, `ogTyp`, `publikovano`, `rss`, `ogObrazek`) fungují dál beze změny. Nové:
+
+| Prop | Typ | Co dělá |
+|---|---|---|
+| `popis` | `string` | `<meta name="description">` a og/twitter popis. Ořízne se na 155 znaků na celé slovo. Když chybí, vezme se `uvod`, pak obecný popis webu. |
+| `noindex` | `boolean` | Přidá `<meta name="robots" content="noindex,follow">`. Pro 404, prázdné výsledky, stránky bez dat. |
+| `jsonLd` | `object \| object[]` | Strukturovaná data stránky (hotové objekty z `lib/seo.ts`). Organization a WebSite přidává layout sám, neposílejte je. |
+| `drobecky` | `{ nazev: string; cesta?: string }[]` | Drobečková navigace **bez úvodu** (ten layout přidá). Poslední položka je aktuální stránka, `cesta` u ní může chybět. Vykreslí se nad nadpisem a jde do JSON-LD jako `BreadcrumbList`. |
+| `kanonicka` | `string` | Jen když se kanonická adresa liší od adresy stránky (cesta nebo absolutní URL). Jinak ji layout spočítá sám. |
+| `zmeneno` | `string` (ISO) | `article:modified_time`, jen u `ogTyp="article"`. |
+
+Layout sám dává na každou stránku: `<link rel="canonical">` (absolutní, bez query, **bez lomítka na konci**, protože Vercel má `trailingSlash: false`), `og:title`, `og:description`, `og:url`, `og:type`, `og:site_name`, `og:locale`, `og:image`, twitter karty a JSON-LD `Organization` + `WebSite` se `SearchAction` na `/hledat?q=…`.
+
+**Popis skládejte z dat**, ze stejných čísel, která stránka ukazuje. Žádné číslo nepište natvrdo:
+
+```astro
+---
+import Zaklad from '../layouts/Zaklad.astro';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
+import { cislo, datum, kc } from '../lib/format';
+
+const smlouvy = nactiSmlouvy();            // data stránky
+const stavK = smlouvy.stavK;               // ISO datum, ke kterému data jsou
+const popis = popisZDat(
+  `Komu město Mariánské Lázně platí: ${cislo(smlouvy.pocet)} smluv za ${kc(smlouvy.soucet)} ` +
+  `podle registru smluv, stav k ${datum(stavK)}.`,
+);
+---
+<Zaklad
+  titulek="Peníze města"
+  aktivni="penize"
+  popis={popis}
+  drobecky={[{ nazev: 'Kam jdou peníze' }, { nazev: 'Peníze města' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Smlouvy a platby města Mariánské Lázně',
+    popis,
+    url: '/penize',
+    zdroj: [{ nazev: 'Registr smluv', url: 'https://smlouvy.gov.cz' }],
+    stavK,
+  })}
+>
+  …
+</Zaklad>
+```
+
+Detail (osoba, firma, usnesení) má drobečky s odkazem na rozcestník sekce:
+
+```astro
+drobecky={[{ nazev: 'Lidé', cesta: '/lide' }, { nazev: clovek.jmeno }]}
+```
+
+Popis detailu má říkat to, co je na stránce jen o něm, ne obecnou větu sekce. Šablona, ve které se mění jen jméno, je pro vyhledávač duplicita.
+
+### 7.3 `lib/seo.ts`
+
+| Export | Co vrací |
+|---|---|
+| `popisZDat(text, max = 155)` | Text bez HTML a entit, jedna mezera mezi slovy, oříznutý na celé slovo s „…“. |
+| `absolutniUrl(cesta)` | Absolutní kanonická adresa (`/penize/` → `https://zpravy.lepsiml.cz/penize`). Cizí `https://…` vrátí beze změny. |
+| `jsonLdClanek({ titulek, popis, url, vydano, zmeneno?, obrazek? })` | `NewsArticle` pro zprávy. |
+| `jsonLdDataset({ nazev, popis, url, zdroj?, stavK?, klicovaSlova? })` | `Dataset` pro datové stránky. `zdroj` je řetězec, `{ nazev, url? }` nebo jejich pole. |
+| `jsonLdDrobecky(drobecky, aktualniCesta)` | `BreadcrumbList` (layout volá sám). |
+| `jsonLdOrganizace()`, `jsonLdWeb()` | Organization a WebSite (layout volá sám). |
+| `jsonLdText(data)` | JSON bezpečný do `<script>` (layout volá sám). |
+| `NAZEV_WEBU`, `POPIS_WEBU`, `ADRESA_WEBU` | Jméno, obecný popis a kořen webu. |
+| `JAK_VZNIKA_OBSAH` | Jediná věta o tom, jak obsah vzniká (program, jazykový model u zpráv, kontrola čísel). Kde o tom stránka mluví, použije tuhle konstantu, nepíše vlastní verzi. |
+
+Zpráva (`/zpravy/[id]`):
+
+```astro
+<Zaklad
+  titulek={z.titulek}
+  ogTyp="article"
+  publikovano={z.vydano}
+  popis={popisZDat(z.perex)}
+  drobecky={[{ nazev: 'Zprávy', cesta: '/zpravy' }, { nazev: z.titulek }]}
+  jsonLd={jsonLdClanek({ titulek: z.titulek, popis: z.perex, url: `/zpravy/${z.id}`, vydano: z.vydano })}
+>
+```
+
+### 7.4 `<Odpoved>`: věta s odpovědí nahoře
+
+```astro
+---
+import Odpoved from '../components/Odpoved.astro';
+---
+<Odpoved
+  veta={`Od voleb 2022 zastupitelstvo hlasovalo ${cislo(n)}krát, nejtěsněji ${datum(nejtesnejsi.den)}.`}
+  stavK={stavK}
+  zdroj="portál usnesení města"
+/>
+```
+
+Props: `veta?: string` (nebo obsah jako slot, třeba s odkazem), `stavK?: string | null` (ISO datum, vypíše „Stav k 6. prosince 2026“), `zdroj?: string`, `zdrojUrl?: string`. Vykreslí `<p class="odpoved">`, aby šla věta ocitovat celá.
+
+Pravidla věty: odpovídá na otázku, kvůli které člověk na stránku přišel („Komu město platí nejvíc?“), obsahuje číslo nebo jméno z dat a dá se pochopit bez zbytku stránky. Píše se podle oddílu 6. Když data chybí, věta to řekne („Za rok 2026 zatím nemáme data z registru smluv.“) a nevymýšlí náhradu. Na stránce je `<Odpoved>` jednou.
+
+### 7.5 `<JakPocitame>`: metodika dole
+
+```astro
+<JakPocitame zdroje={['registr smluv', 'Hlídač státu']} stavK={stavK}>
+  <p>Částku uvádíme jen tam, kde je ve smlouvě napsaná.</p>
+</JakPocitame>
+```
+
+Props: `nadpis?` (výchozí „Jak to počítáme“), `id?` (kotva, výchozí `jak-pocitame`), `otevreno?`, `zdroje?: string[]`, `stavK?`. Je to `<details>`, takže je zavřený a nezdržuje. Odkaz `<a href="#jak-pocitame">` blok rozbalí. Patří **pod data**, na konec stránky.
+
+### 7.6 `bezVerzalek` (`lib/text.ts`)
+
+Názvy usnesení a firem z portálu bývají CELÉ VERZÁLKAMI. Před vytištěním je proženete přes `bezVerzalek`:
+
+```ts
+import { bezVerzalek } from '../lib/text';
+bezVerzalek('TECHNICKÝ A DOPRAVNÍ SERVIS, s.r.o. (TDS)');
+// → 'Technický a dopravní servis, s.r.o. (TDS)'
+bezVerzalek('PRODEJ POZEMKU P.Č. 1234 V K.Ú. MARIÁNSKÉ LÁZNĚ');
+// → 'Prodej pozemku p.č. 1234 v k.ú. Mariánské Lázně'
+```
+
+Mění jen text, který je celý verzálkami; smíšený text (jména osob, „ZŠ a MŠ …“) vrátí beze změny. Zkratky (RM, ZM, ZŠ, DPH, IČO, s.r.o., č.p., k.ú., římské číslice) a místní jména ze slovníku (Mariánské Lázně, Karlovarský kraj, Úšovice, Hamrníky, ulice) zachová. `jeVerzalkami(text)` řekne, jestli by se text měnil. Volejte ji při vypisování, data na disku se nemění. Chybí-li ve slovníku místní jméno, doplňte ho do `JMENA` v `lib/text.ts`.
+
+### 7.7 Velikost stránky
+
+**HTML jedné stránky má mít nejvýš asi 500 kB.** Delší seznamy stránkujte (`/sekce/strana/2`, s `kanonicka` na sebe sama) nebo načítejte až na kliknutí (JSON ostrůvek a skládání v prohlížeči, jako rozpisy hlasů v `JmenoviteData.astro`). Stránka, kterou telefon nestihne vykreslit, nepomůže čtenáři ani vyhledávači. Velikost ověřte po buildu: `ls -l dist/<sekce>/index.html`.
+
+### 7.8 Styly
+
+**Styly dávejte do `<style>` ve své stránce nebo komponentě. `styles/global.css` neměňte.** Astro je scopuje na danou stránku, takže se sekce navzájem nerozbijí. Používejte proměnné z `global.css` (`--ink`, `--ink-soft`, `--accent`, `--surface-2`, `--rule`, `--font-mono` …), ne vlastní barvy.

@@ -4,13 +4,17 @@ import GrafKarta from '../../components/GrafKarta.astro';
 import StavDat from '../../components/StavDat.astro';
 import Dlazdice from '../../components/Dlazdice.astro';
 import CasovaOsa from '../../components/CasovaOsa.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
+import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
 import { nactiProtistrany, nactiSmlouvy, nactiSubjekty, type Smlouva } from '../../lib/data';
 import { grafObjemPoLetech } from '../../lib/grafy';
 import { rokyZProtistran, smluvProtistranyZaRok, indexujSmlouvy, vRoce } from '../../lib/penize';
 import { jednou } from '../../lib/cache';
 import { nactiOsuFirmy, popisModulu, slucUdalosti, udalost, type UdalostOsy } from '../../lib/osa';
-import { cislo, datumKratke, kc, kcZkraceno, orez, sklonuj } from '../../lib/format';
+import { cislo, datum, datumKratke, kc, kcZkraceno, orez, sklonuj } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+import { bezVerzalek } from '../../lib/text';
 
 export async function getStaticPaths() {
   const { data } = nactiProtistrany();
@@ -21,6 +25,7 @@ export async function getStaticPaths() {
 }
 
 const { protistrana } = Astro.props;
+const nazevHezky = bezVerzalek(protistrana.nazev).replace(/\s+,/g, ',');
 const zSmluv = jednou('smlouvy', nactiSmlouvy);
 const index = jednou('index-smluv', () => indexujSmlouvy(zSmluv.data ?? []));
 const zSubjektu = jednou('subjekty', nactiSubjekty);
@@ -47,6 +52,22 @@ const obdobiLet =
     : protistrana.prvni_rok === protistrana.posledni_rok
       ? String(protistrana.prvni_rok)
       : `${protistrana.prvni_rok}–${protistrana.posledni_rok}`;
+
+/* Věta se shrnutím. Skládá se jen z agregace: hodnota smluv, počet a roky.
+   Smlouvy bez ceny se do hodnoty nepočítají, a tak se to řekne hned za větou. */
+const smluvPocet = protistrana.smluv ?? 0;
+const bezCeny = Number((protistrana as { bez_ceny?: number }).bez_ceny ?? 0);
+const stavK = jednou('protistrany-stav', () => nactiProtistrany().data.generovano ?? null);
+const obdobiVeta = obdobiLet === '—' ? '' : ` (${obdobiLet})`;
+const smerSlovo =
+  protistrana.smer === 'prijem' ? 'odběratelem ' : (protistrana.smer as string) === 'neurcen' ? '' : 'dodavatelem ';
+const veta =
+  smluvPocet === 0
+    ? `V registru smluv nemáme žádnou smlouvu města nebo jeho organizací s ${nazevHezky}.`
+    : (protistrana.celkem_czk ?? 0) <= 0 && bezCeny > 0
+      ? `Město a jeho organizace uzavřely s ${smerSlovo}${nazevHezky} ${cislo(smluvPocet)} ${sklonuj(smluvPocet, 'smlouvu', 'smlouvy', 'smluv')}${obdobiVeta}, v registru u nich není uvedená cena.`
+      : `Město a jeho organizace uzavřely s ${smerSlovo}${nazevHezky} ${cislo(smluvPocet)} ${sklonuj(smluvPocet, 'smlouvu', 'smlouvy', 'smluv')} v hodnotě ${kcZkraceno(protistrana.celkem_czk, true)}${obdobiVeta}.`;
+const popis = popisZDat(`${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`);
 
 /* Konkrétní smlouvy s touhle protistranou napříč subjekty města. */
 const smlouvy: (Smlouva & { odKoho: string })[] = [];
@@ -101,14 +122,40 @@ const moduly = popisModulu(zOsy?.data.moduly ?? []);
 const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
 ---
 
-<Zaklad titulek={protistrana.nazev} aktivni="penize" nadpis={protistrana.nazev}>
+<Zaklad
+  titulek={`${nazevHezky}, smlouvy s městem`}
+  aktivni="penize"
+  nadpis={nazevHezky}
+  popis={popis}
+  drobecky={[{ nazev: 'Peníze města', cesta: '/penize' }, { nazev: nazevHezky }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Smlouvy města Mariánské Lázně s ${nazevHezky}`,
+    popis: veta,
+    url: `/penize/${protistrana.klic}`,
+    zdroj: [{ nazev: 'Registr smluv přes Hlídač státu', url: 'https://www.hlidacstatu.cz/smlouvy' }],
+    stavK,
+    klicovaSlova: ['smlouvy', 'registr smluv', nazevHezky],
+  })}
+>
+  <Odpoved veta={veta} stavK={stavK} zdroj="registr smluv" />
+  {bezCeny > 0 && (
+    <p class="graf-poznamka">
+      U {cislo(bezCeny)} {sklonuj(bezCeny, 'smlouvy', 'smluv', 'smluv')} není v registru uvedená cena.
+      Do hodnoty je nepočítáme, chybějící cena není nula.
+    </p>
+  )}
+
   <p class="uvod">
     {protistrana.ico ? (
       <>IČO <span class="mono">{protistrana.ico}</span></>
     ) : (
       <>bez IČO, registr smluv ho tady neuvádí a záznamy spojujeme podle názvu</>
     )} ·
-    {smer === 'vydaj' ? ' dodavatel, město mu platí' : ' odběratel, platí městu'}
+    {protistrana.smer === 'prijem'
+      ? ' odběratel, platí městu'
+      : (protistrana.smer as string) === 'neurcen'
+        ? ' směr peněz z dat nepoznáme, jde o nájem, pacht nebo prodej majetku'
+        : ' dodavatel, město mu platí'}
     {protistrana.ico && (
       <>
         {' · '}
@@ -232,6 +279,14 @@ const zdrojeOsy = moduly.length > 0 ? moduly : ['registr smluv'];
       )
     }
   </section>
+
+  <JakPocitame zdroje={['registr smluv', 'Hlídač státu']} stavK={stavK}>
+    <p>
+      Částka je hodnota smluv podle registru smluv, ne zaplacené peníze. Smlouvu bez uvedené
+      ceny do hodnoty nepočítáme. Smlouvy sčítáme podle IČO, kde chybí, podle názvu.
+      Ostatní pravidla jsou na stránce <a href="/penize#jak-pocitame">Peníze města</a>.
+    </p>
+  </JakPocitame>
 
   <p><a href="/penize">← Zpět na přehled peněz</a></p>
 </Zaklad>

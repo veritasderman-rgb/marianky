@@ -94,11 +94,16 @@ export function nactiCsu(): Nacteno<DataCsu> {
         body.set(obdobi, { obdobi, hodnota, duverne: b.duverne === true });
       }
 
+      // „Podíl nezaměstnaných osob - ženy“ je členění téhož ukazatele, ne jiný
+      // ukazatel. Patří do jednoho grafu s celkem (stejná jednotka), jinak by
+      // stránka nesla dva skoro stejné grafy po 50 kB.
+      const pohlavi = /^(.*\S)\s+-\s+(ženy|muži)$/.exec(nazev);
+      const cleneni = cleneniZ(z);
       return {
         kod,
-        nazev,
+        nazev: pohlavi ? pohlavi[1] : nazev,
         jednotka: txt(z, 'jednotka'),
-        cleneni: cleneniZ(z),
+        cleneni: pohlavi && cleneni.length === 0 ? [{ klic: 'pohlavi', hodnota: pohlavi[2] }] : cleneni,
         perioda: periodaZ(txt(z, 'perioda')),
         sada: txt(z, 'sada') ?? 'ostatni',
         od: txt(z, 'od'),

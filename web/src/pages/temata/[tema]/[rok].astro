@@ -1,0 +1,43 @@
+---
+import Zaklad from '../../../layouts/Zaklad.astro';
+import { nactiDataTemat, polozkaHtml, rokyTematu, type Udalost } from '../../../lib/temata';
+import type { Tag } from '../../../lib/data';
+import { popisZDat } from '../../../lib/seo';
+import { cislo, sklonuj } from '../../../lib/format';
+
+export async function getStaticPaths() {
+  const { tagy, udalosti } = nactiDataTemat();
+  return tagy.flatMap((t) => {
+    const vse = udalosti.get(t.id) ?? [];
+    return rokyTematu(vse).map((r) => ({
+      params: { tema: t.id, rok: r.rok },
+      props: { tag: t, rok: r.rok, udalosti: vse.filter((u) => u.datum.startsWith(r.rok)) },
+    }));
+  });
+}
+
+interface Props {
+  tag: Tag;
+  rok: string;
+  udalosti: Udalost[];
+}
+
+const { tag, rok, udalosti } = Astro.props as Props;
+const n = udalosti.length;
+const popis = popisZDat(
+  `${tag.nazev} v Mariánských Lázních v roce ${rok}: ${cislo(n)} ${sklonuj(n, 'záznam', 'záznamy', 'záznamů')} z usnesení, hlasování a zpravodaje. ${tag.popis ?? ''}`,
+);
+const polozky = udalosti.map(polozkaHtml).join('');
+---
+
+<Zaklad
+  titulek={`${tag.nazev} v roce ${rok}`}
+  aktivni="usneseni"
+  nadpis={`${tag.nazev} v roce ${rok}`}
+  uvod={`${cislo(n)} ${sklonuj(n, 'záznam', 'záznamy', 'záznamů')} k tématu za rok ${rok}, nejnovější nahoře.`}
+  popis={popis}
+  drobecky={[{ nazev: tag.nazev, cesta: `/temata/${tag.id}` }, { nazev: rok }]}
+>
+  <ul class="seznam" set:html={polozky} />
+  <p><a href={`/temata/${tag.id}`}>Zpět na téma {tag.nazev}</a></p>
+</Zaklad>

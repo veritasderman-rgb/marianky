@@ -1,6 +1,21 @@
 ---
 import '../styles/global.css';
-import { SEKCE_HLEDAT, SEKCE_UVOD, SEKCE_ZPRAVY, SKUPINY, skupinaSekce } from '../lib/sekce';
+import { SEKCE_HLEDAT, nabidka, skupinaSekce, type SkupinaSekci } from '../lib/sekce';
+import {
+  JAK_VZNIKA_OBSAH,
+  NAZEV_WEBU,
+  POPIS_WEBU,
+  absolutniUrl,
+  jsonLdDrobecky,
+  jsonLdOrganizace,
+  jsonLdText,
+  jsonLdWeb,
+  popisZDat,
+  type Drobek,
+  type JsonLd,
+} from '../lib/seo';
+import { nactiZpravy } from '../lib/zpravy';
+import { jednou } from '../lib/cache';
 import { kresliZnak, nactiZnaky } from '../lib/znaky';
 import Znacka from '../components/Znacka.astro';
 import Analytics from '@vercel/analytics/astro';
@@ -28,6 +43,26 @@ export interface Props {
   rss?: { titulek: string; cesta: string }[];
   /** Obrázek pro náhled při sdílení (cesta v `public/`). Výchozí je společný. */
   ogObrazek?: string;
+  /**
+   * Popis pro vyhledávače a náhledy (`<meta name="description">`, og, twitter).
+   * Skládejte ho z dat stránky, ořízne se na 155 znaků (`popisZDat`).
+   * Když chybí, vezme se `uvod`, a když chybí i ten, obecný popis webu.
+   */
+  popis?: string;
+  /** Stránka se nemá dostat do vyhledávačů (`noindex,follow`). Např. 404, prázdné filtry. */
+  noindex?: boolean;
+  /** Strukturovaná data stránky (objekt nebo pole), viz `lib/seo.ts`. Organization a WebSite přidává layout sám. */
+  jsonLd?: JsonLd | JsonLd[];
+  /**
+   * Drobečková navigace BEZ úvodní stránky (tu layout přidá sám). Poslední
+   * položka je aktuální stránka a `cesta` u ní může chybět.
+   * Vykreslí se nad nadpisem a jde do JSON-LD jako BreadcrumbList.
+   */
+  drobecky?: Drobek[];
+  /** Kanonická adresa, když se liší od adresy stránky (cesta nebo absolutní URL). */
+  kanonicka?: string;
+  /** Kdy se článek naposledy změnil (ISO) — `article:modified_time`. Jen u `article`. */
+  zmeneno?: string;
 }
 
 const {
@@ -41,29 +76,45 @@ const {
   publikovano,
   rss = [],
   ogObrazek = '/og-obrazek.png',
+  popis,
+  noindex = false,
+  jsonLd,
+  drobecky = [],
+  kanonicka,
+  zmeneno,
 } = Astro.props;
 
-/* Popis pro vyhledávače a náhledy při sdílení. Bere se úvodní odstavec
-   stránky — je psaný pro čtenáře, takže funguje i tady. Když stránka úvod
-   nemá, použije se popis celého přehledu; prázdný description je horší než
-   obecný. */
-const POPIS_WEBU =
-  'Usnesení, hlasování, smlouvy, rozpočet i zápisy z komisí Mariánských Lázní ' +
-  'na jednom místě — prohledávatelné, propojené a s odkazem na zdroj u každého čísla.';
-const popisStranky = (uvod ?? POPIS_WEBU).replace(/\s+/g, ' ').slice(0, 300);
+/* Popis pro vyhledávače a náhledy při sdílení. Přednost má `popis`
+   složený z dat stránky, pak úvodní odstavec (je psaný pro čtenáře, takže
+   funguje i tady), nakonec popis celého webu. Prázdný description je horší
+   než obecný. */
+const popisStranky = popisZDat(popis ?? uvod ?? POPIS_WEBU) || POPIS_WEBU;
 
 /* Na úvodní stránce je nadpis rovnou jméno webu; přilepit ho podruhé by
    dalo „Naše Mariánky v přehledech — Naše Mariánky v přehledech". */
-const NAZEV_WEBU = 'Naše Mariánky v přehledech';
 const ogNadpis = nadpis ?? titulek;
 const ogTitulek = ogNadpis === NAZEV_WEBU ? ogNadpis : `${ogNadpis} — ${NAZEV_WEBU}`;
+const titulekStranky = titulek === NAZEV_WEBU ? titulek : `${titulek} — ${NAZEV_WEBU}`;
 
-/* Absolutní adresa stránky a obrázku. Facebook ani čtečky relativní adresy
-   nevezmou; `site` v astro.config.mjs je proto potřeba. Lomítko na konci se
-   zahazuje, aby `/zpravy` a `/zpravy/` nebyly dvě různé adresy. */
-const cestaStranky = Astro.url.pathname.replace(/(.)\/+$/, '$1');
-const ogUrl = new URL(cestaStranky, Astro.site).href;
-const ogObrazekUrl = new URL(ogObrazek, Astro.site).href;
+/* Kanonická adresa: absolutní, bez query a bez lomítka na konci. Vercel
+   (vercel.json: cleanUrls, trailingSlash false) servíruje `/zpravy`
+   a `/zpravy/` přesměruje, takže kanonický tvar je bez lomítka. */
+const kanonickaUrl = absolutniUrl(kanonicka ?? Astro.url.pathname);
+const ogUrl = kanonickaUrl;
+const ogObrazekUrl = absolutniUrl(ogObrazek);
+
+/* Drobečky: úvod se přidá sám, poslední položka je aktuální stránka. */
+const drobkyCele: Drobek[] =
+  drobecky.length > 0 ? [{ nazev: 'Úvod', cesta: '/' }, ...drobecky.filter((d) => d.cesta !== '/')] : [];
+
+/* Strukturovaná data: vydavatel a web na každé stránce, k tomu drobečky
+   a co předá stránka. */
+const strukturovana: JsonLd[] = [
+  jsonLdOrganizace(),
+  jsonLdWeb(),
+  ...(drobkyCele.length > 1 ? [jsonLdDrobecky(drobkyCele, Astro.url.pathname)] : []),
+  ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []),
+];
 
 /* ── Navigace ─────────────────────────────────────────────────────────────
    Odkazy jsou seskupené podle toho, čeho se týkají — čtrnáct rovnocenných
@@ -74,10 +125,16 @@ const ogObrazekUrl = new URL(ogObrazek, Astro.site).href;
    Samotný seznam sekcí žije v `lib/sekce.ts`, protože ho kromě nabídky
    používá i grafický rozcestník. Dvě kopie by se rozešly. */
 
-const skupinyNavigace = SKUPINY;
-const odkazUvod = SEKCE_UVOD;
-const odkazZpravy = SEKCE_ZPRAVY;
+/* Zprávy jsou v nabídce, jen když nějaká vyšla. Prázdná sekce v menu by
+   slibovala obsah, který není. Čte se jednou za build. */
+const zpravyVysly = jednou('zaklad:zpravy-vysly', () => nactiZpravy().data.length > 0);
+const skupinyNavigace = nabidka({ sZpravami: zpravyVysly });
+const hlavniSkupiny = skupinyNavigace.filter((s) => !s.vedlejsi);
+const vedlejsiSkupiny = skupinyNavigace.filter((s) => s.vedlejsi);
 const odkazHledat = SEKCE_HLEDAT;
+/* Pořadí v hlavičce: tři hlavní skupiny, Hledat (`null`), tlumená skupina
+   pro pokročilé. */
+const polozkyNavigace: (SkupinaSekci | null)[] = [...hlavniSkupiny, null, ...vedlejsiSkupiny];
 
 /** Ve které skupině leží právě otevřená stránka — ta se označí. */
 const aktivniSkupina = skupinaSekce(aktivni);
@@ -102,9 +159,11 @@ const svgZnaku =
     <!-- Veřejný přehled. Vyhledávače smí dovnitř; to je celý smysl —
          kdo hledá „kdo hlasoval pro prodej", má sem dojít. -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>{titulek} — Naše Mariánky v přehledech</title>
+    <title>{titulekStranky}</title>
     <meta name="description" content={popisStranky} />
-    <meta property="og:site_name" content="Naše Mariánky v přehledech" />
+    <link rel="canonical" href={kanonickaUrl} />
+    {noindex && <meta name="robots" content="noindex,follow" />}
+    <meta property="og:site_name" content={NAZEV_WEBU} />
     <meta property="og:title" content={ogTitulek} />
     <meta property="og:description" content={popisStranky} />
     <meta property="og:type" content={ogTyp} />
@@ -115,12 +174,14 @@ const svgZnaku =
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Naše Mariánky v přehledech — veřejný přehled dění v Mariánských Lázních" />
     {ogTyp === 'article' && publikovano && <meta property="article:published_time" content={publikovano} />}
+    {ogTyp === 'article' && zmeneno && <meta property="article:modified_time" content={zmeneno} />}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={ogTitulek} />
     <meta name="twitter:description" content={popisStranky} />
     <meta name="twitter:image" content={ogObrazekUrl} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    {rss.map((r) => <link rel="alternate" type="application/rss+xml" title={r.titulek} href={new URL(r.cesta, Astro.site).href} />)}
+    {rss.map((r) => <link rel="alternate" type="application/rss+xml" title={r.titulek} href={absolutniUrl(r.cesta)} />)}
+    {strukturovana.map((d) => <script is:inline type="application/ld+json" set:html={jsonLdText(d)} />)}
 
     <!-- Google Fonts — stejný stack jako lepsiml.cz (Bebas Neue, Inter,
          JetBrains Mono), aby oba weby mluvily jednou vizuální řečí. -->
@@ -176,50 +237,40 @@ const svgZnaku =
           <span class="znacka-webu__slova">Naše Mariánky <span>v přehledech</span></span>
         </a>
         <nav class="navigace" aria-label="Hlavní navigace">
-          <a
-            class="navigace__odkaz"
-            href={odkazUvod.cesta}
-            aria-current={aktivni === odkazUvod.klic ? 'page' : undefined}
-          >
-            {odkazUvod.nazev}
-          </a>
-
-          <a
-            class="navigace__odkaz"
-            href={odkazZpravy.cesta}
-            aria-current={aktivni === odkazZpravy.klic ? 'page' : undefined}
-          >
-            {odkazZpravy.nazev}
-          </a>
-
           {
-            skupinyNavigace.map((s) => (
-              <details class="navigace__skupina" data-nav-skupina data-aktivni={aktivniSkupina === s.nazev ? '1' : undefined}>
-                <summary class="navigace__nazev">
-                  {s.nazev}
-                  <span class="navigace__sipka" aria-hidden="true" />
-                </summary>
-                <ul class="navigace__nabidka">
-                  {s.sekce.map((o) => (
-                    <li>
-                      <a href={o.cesta} aria-current={aktivni === o.klic ? 'page' : undefined}>
-                        <span class="navigace__polozka-nazev">{o.nazev}</span>
-                        {o.popis && <span class="navigace__polozka-popis">{o.popis}</span>}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ))
+            polozkyNavigace.map((s) =>
+              s === null ? (
+                <a
+                  class="navigace__odkaz"
+                  href={odkazHledat.cesta}
+                  aria-current={aktivni === odkazHledat.klic ? 'page' : undefined}
+                >
+                  {odkazHledat.nazev}
+                </a>
+              ) : (
+                <details
+                  class:list={['navigace__skupina', { 'navigace__skupina--vedlejsi': s.vedlejsi }]}
+                  data-nav-skupina
+                  data-aktivni={aktivniSkupina === s.nazev ? '1' : undefined}
+                >
+                  <summary class="navigace__nazev">
+                    {s.nazev}
+                    <span class="navigace__sipka" aria-hidden="true" />
+                  </summary>
+                  <ul class="navigace__nabidka">
+                    {s.sekce.map((o) => (
+                      <li>
+                        <a href={o.cesta} aria-current={aktivni === o.klic ? 'page' : undefined}>
+                          <span class="navigace__polozka-nazev">{o.nazev}</span>
+                          {o.popis && <span class="navigace__polozka-popis">{o.popis}</span>}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ),
+            )
           }
-
-          <a
-            class="navigace__odkaz"
-            href={odkazHledat.cesta}
-            aria-current={aktivni === odkazHledat.klic ? 'page' : undefined}
-          >
-            {odkazHledat.nazev}
-          </a>
         </nav>
         <button
           type="button"
@@ -238,6 +289,23 @@ const svgZnaku =
     <slot name="nad" />
 
     <main id="obsah" class="obal" data-pagefind-body>
+      {
+        drobkyCele.length > 1 && (
+          <nav class="drobecky" aria-label="Kde jste" data-pagefind-ignore>
+            <ol>
+              {drobkyCele.map((d, i) =>
+                i === drobkyCele.length - 1 ? (
+                  <li aria-current="page">{d.nazev}</li>
+                ) : (
+                  <li>
+                    <a href={d.cesta ?? '/'}>{d.nazev}</a>
+                  </li>
+                ),
+              )}
+            </ol>
+          </nav>
+        )
+      }
       {
         !bezNadpisu &&
           (svgZnaku ? (
@@ -267,17 +335,22 @@ const svgZnaku =
           Naše Mariánky nejsou web města. Vycházíme z toho, co je veřejné:
           z portálu usnesení města, Městského zpravodaje, registru smluv, Hlídače
           státu, rejstříku ARES, volebních výsledků a otevřených dat o městě.
-          Čísla a jména přebíráme přímo odtud, žádné nepíše umělá inteligence.
-          Úplný seznam je na stránce <a href="/zdroje">Zdroje a poděkování</a>.
+          {JAK_VZNIKA_OBSAH}
+          Úplný seznam zdrojů je na stránce <a href="/zdroje">Zdroje a poděkování</a>.
         </p>
         <nav class="paticka-webu__odkazy" aria-label="Přehled sekcí">
-          <div>
-            <strong>Týdenní přehled</strong>
-            <a href="/">Poslední vydání</a>
-            <a href={odkazZpravy.cesta}>{odkazZpravy.nazev}</a>
-          </div>
           {
-            skupinyNavigace.map((s) => (
+            hlavniSkupiny.map((s) => (
+              <div>
+                <strong>{s.nazev}</strong>
+                {s.sekce.map((o) => (
+                  <a href={o.cesta}>{o.nazev}</a>
+                ))}
+              </div>
+            ))
+          }
+          {
+            vedlejsiSkupiny.map((s) => (
               <div>
                 <strong>{s.nazev}</strong>
                 {s.sekce.map((o) => (
@@ -287,14 +360,9 @@ const svgZnaku =
             ))
           }
           <div>
-            <strong>Hledání</strong>
+            <strong>Hledání a odběr</strong>
             <a href="/hledat">Hledat v přehledech</a>
-          </div>
-          <div>
-            <strong>O přehledu</strong>
-            <a href="/o-prehledu">Kdo za webem stojí</a>
             <a href="/odber">Novinky e-mailem</a>
-            <a href="/zdroje">Zdroje a poděkování</a>
           </div>
           <div>
             <strong>Za lepší Mariánky</strong>
@@ -304,10 +372,10 @@ const svgZnaku =
         </nav>
         <p class="paticka-webu__spoluprace">
           <strong>Web dělá tým
-          <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>
-          s pomocí umělé inteligence.</strong> Chceme ukázat, jak by mohla vypadat
-          otevřená radnice. Do systémů města nevidíme, máme jen to, co zveřejní.
-          Někde proto data chybí, a kde chybí, tam to píšeme.
+          <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>,
+          program pro něj píšeme s pomocí umělé inteligence.</strong> Chceme ukázat,
+          jak by mohla vypadat otevřená radnice. Do systémů města nevidíme, máme jen
+          to, co zveřejní. Někde proto data chybí, a kde chybí, tam to píšeme.
         </p>
         <p>
           Mapy kreslíme z otevřených geodat, zdroj a licenci najdete u každé z nich.

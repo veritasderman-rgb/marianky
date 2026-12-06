@@ -18,11 +18,14 @@ import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
+import ArchivObdobi from '../components/ArchivObdobi.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiVysvedceni, zdrojJakoOdkaz, type Projekt, type Slib } from '../lib/vysvedceni';
 import { grafVodorovny, grafSkladany, type BodVodorovny, type SerieSkladana } from '../lib/grafy';
 import { cislo, datumKratke, kcZkraceno, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 const nacteno = nactiVysvedceni();
 const a = nacteno.data;
@@ -264,13 +267,27 @@ const varianty: Varianta[] = maData
         : []),
     ]
   : [];
+const obdobiText = a.volebni_obdobi ?? '2022–2026';
+const uvod = `Koalice zvolená v roce 2022 uvádí na svém portálu ${cislo(s.projektu)} projektů. U každého jsme porovnali, co o něm píše, s registrem smluv, věstníkem zakázek, registry dotací a závěrečnými účty města.`;
+const popis = popisZDat(
+  `Vysvědčení koalice za období ${obdobiText}: z ${cislo(s.projektu)} projektů je ${cislo(splneno)} splněno a ${cislo(problemove)} jen na papíře nebo nesplněno. Stav k ${datumKratke(a.hodnoceno_k)}.`,
+);
 ---
 
 <Zaklad
   titulek="Vysvědčení"
   aktivni="vysvedceni"
-  nadpis="Jak koalice plní, co slíbila"
-  uvod="Koalice na svém portálu uvádí 38 projektů. U každého jsme porovnali, co o něm píše, s registrem smluv, věstníkem zakázek, registry dotací a závěrečnými účty města."
+  nadpis="Jak koalice plnila, co slíbila"
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje', cesta: '/lide' }, { nazev: 'Vysvědčení koalice' }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Vysvědčení koalice ${a.volebni_obdobi ?? ''}`.trim(),
+    popis,
+    url: '/vysvedceni',
+    zdroj: [a.portal ? { nazev: a.portal.nazev, url: a.portal.url } : 'projektový portál koalice', 'registr smluv', 'Hlídač státu'],
+    stavK: a.hodnoceno_k,
+  })}
 >
   <StavDat
     stav={nacteno.stav}
@@ -283,31 +300,12 @@ const varianty: Varianta[] = maData
   {
     maData && (
       <>
-        <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Z čeho vycházíme.</strong>
-          {' '}
-          Vycházíme z <strong>projektového portálu koalice</strong>{a.portal ? (
-            <> (<a href={a.portal.url} rel="noopener">{a.portal.nazev}</a>)</>
-          ) : ''}.
-          {' '}
-          Město na něm u každé investice samo uvádí stav, termín, rozpočet a dotaci.
-          Nezávislý zdroj to není, <strong>koalice tu popisuje vlastní práci</strong>{`: portál provozuje ${a.portal?.provozuje ?? 'město'}.`}
-          {' '}Každý
-          z {cislo(s.projektu)} projektů jsme proto porovnali s registrem smluv, věstníkem
-          zakázek, registry dotací a závěrečnými účty města. Obojí si můžete otevřít vedle
-          sebe.
-        </p>
-
-        <p class="graf-poznamka graf-poznamka--duraz">
-          <strong>Co si můžete ověřit a co je naše hodnocení.</strong>
-          {' '}
-          Ověřit se dají fakta: jestli smlouva existuje, že je dotace v registru vedená
-          s nulou, že se z rozpočtové položky nevyčerpalo nic. U každého je zdroj, který si
-          můžete otevřít. <strong>Známka je naše hodnocení.</strong> Říká, jak moc se údaje na
-          portálu rozcházejí se skutečností. Můžete s ní nesouhlasit, čísla pod ní platí dál.
-          Audit sestavil člověk ručně. Podkladový sešit se všemi řádky a zdroji
-          je <a href={a.sesit} download>ke stažení</a>.
-        </p>
+        <Odpoved
+          veta={`Z ${cislo(s.projektu)} projektů, které koalice pro období ${obdobiText} uvádí na svém portálu, je ${cislo(splneno)} splněno a ${cislo(problemove)} je jen na papíře nebo nesplněno.`}
+          stavK={a.hodnoceno_k}
+          zdroj="projektový portál koalice, registr smluv, věstník zakázek"
+        />
+        <ArchivObdobi obdobi={obdobiText} />
 
         <Dlazdice polozky={dlazdice} />
 
@@ -662,7 +660,33 @@ const varianty: Varianta[] = maData
           </div>
         </section>
 
-        <JakPocitame>
+        <JakPocitame zdroje={['projektový portál koalice', 'registr smluv', 'věstník veřejných zakázek', 'registry dotací', 'závěrečné účty města']} stavK={a.hodnoceno_k}>
+          <p>
+            <strong>Z čeho vycházíme.</strong>
+            {' '}
+            Vycházíme z <strong>projektového portálu koalice</strong>{a.portal ? (
+              <> (<a href={a.portal.url} rel="noopener">{a.portal.nazev}</a>)</>
+            ) : ''}.
+            {' '}
+            Město na něm u každé investice samo uvádí stav, termín, rozpočet a dotaci.
+            Nezávislý zdroj to není, <strong>koalice tu popisuje vlastní práci</strong>{`: portál provozuje ${a.portal?.provozuje ?? 'město'}.`}
+            {' '}Každý
+            z {cislo(s.projektu)} projektů jsme proto porovnali s registrem smluv, věstníkem
+            zakázek, registry dotací a závěrečnými účty města. Obojí si můžete otevřít vedle
+            sebe.
+          </p>
+
+          <p>
+            <strong>Co si můžete ověřit a co je naše hodnocení.</strong>
+            {' '}
+            Ověřit se dají fakta: jestli smlouva existuje, že je dotace v registru vedená
+            s nulou, že se z rozpočtové položky nevyčerpalo nic. U každého je zdroj, který si
+            můžete otevřít. <strong>Známka je naše hodnocení.</strong> Říká, jak moc se údaje na
+            portálu rozcházejí se skutečností. Můžete s ní nesouhlasit, čísla pod ní platí dál.
+            Audit sestavil člověk ručně. Podkladový sešit se všemi řádky a zdroji
+            je <a href={a.sesit} download>ke stažení</a>.
+          </p>
+
           <p>
             Hodnotíme {cislo(s.projektu)} projektů zveřejněných na projektovém portálu koalice
             {a.portal ? (

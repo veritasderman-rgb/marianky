@@ -7,21 +7,39 @@
  * PR/PZ = rezervace a zóny, KP/NKP = jednotlivé památky), body z OpenStreetMap
  * podle tématu. UNESCO se z názvu NEHÁDÁ — bere se z kódu ochrany.
  *
- * Mapa je SVG složené při buildu z geometrie ve WGS-84. Žádná mapová knihovna
- * a žádné dlaždice z cizího serveru (web/DESIGN.md §3.6).
+ * Mapa je SVG složené při buildu z geometrie ve WGS-84, bez mapové knihovny.
+ * Pod vrstvami je podkladová mapa z dlaždic OpenStreetMap, kterou prohlížeč
+ * stáhne, až když je mapa vidět (lib/mapy.ts, components/MapaKarta.astro).
+ *
+ * Výchozí výřez je lázeňské centrum: ohraničení památek, které leží uvnitř
+ * statku UNESCO. Druhý výřez je celé město podle jeho hranice. Statek UNESCO
+ * sahá až do Karlových Varů a Františkových Lázní; kdyby se výřez počítal ze
+ * všech vrstev, byly by Mariánky v mapě malý flek.
+ *
+ * Zapnuté jsou jen tři vrstvy (VYCHOZI_VRSTVY), ostatní si čtenář zapne sám.
  */
 import Zaklad from '../layouts/Zaklad.astro';
 import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import MapaKarta from '../components/MapaKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiGeo, nactiPamatky, type GeoSoubor, type Pamatka } from '../lib/geodata';
-import { mapaSvg, type PrvekMapy, type VrstvaMapy } from '../lib/mapy';
+import {
+  mapaSvg,
+  ohraniceniPrvku,
+  rozsirOhraniceni,
+  type PohledMapy,
+  type PrvekMapy,
+  type VrstvaMapy,
+} from '../lib/mapy';
+import { nactiJson } from '../lib/data';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
+import { jeObjekt, txt } from '../lib/tolerantni';
 import { cssBarvaSlotu, MAX_KATEGORII } from '../lib/barvy';
 import { cislo, datumVolneKratke, sklonuj } from '../lib/format';
 import { spojStavy } from '../lib/data';
-import { txt } from '../lib/tolerantni';
 
 const zGeo = nactiGeo();
 const zPamatek = nactiPamatky();
@@ -33,8 +51,15 @@ const geoSoubory = [...(zGeo.data ?? [])].sort((a, b) => a.klic.localeCompare(b.
 /** Kolik řádků nejvýš do tabulky vrstvy — u 2 500 adresních míst by jinak
  *  stránka narostla o megabajty. Zkrácení se vždy napíše. */
 const MAX_RADKU_VRSTVY = 250;
-/** Vrstva s víc prvky se načte vypnutá — jinak by mapa byla jeden šedý flek. */
+/** Vrstva s víc prvky se kreslí nalehko a body dostane až po zapnutí. */
 const PRAH_VYCHOZIHO_VYPNUTI = 400;
+/**
+ * Vrstvy zapnuté při načtení: území zapsané na seznam UNESCO, památky v něm
+ * a lázeňská místa z OpenStreetMap (prameny, kolonády). Ostatní jsou vypnuté,
+ * jinak by se přes sebe kreslilo třináct vrstev. Když žádná z nich v datech
+ * není, zapnou se vrstvy do PRAH_VYCHOZIHO_VYPNUTI prvků, jako dřív.
+ */
+const VYCHOZI_VRSTVY = ['unesco', 'pamatky-v-unesco', 'osm-lazenstvi'];
 
 /* ── Vrstvy památek ──────────────────────────────────────────────────── */
 
@@ -274,10 +299,49 @@ for (const g of geoSoubory) {
   vrstvyGeo.push(...vrstvyZeSouboru(g, vrstvyPamatek.length + vrstvyGeo.length));
 }
 
-const vrstvy = [...vrstvyGeo, ...vrstvyPamatek];
+const vsechnyVrstvy = [...vrstvyGeo, ...vrstvyPamatek];
+/* OSM vrstva se může dělit podle tématu (`osm-lazenstvi-prameny`…), ostatní klíče musí sedět přesně
+   (`unesco-zona` není `unesco`). */
+const jeVychozi = (v: VrstvaMapy) =>
+  VYCHOZI_VRSTVY.includes(v.klic) || (v.klic.startsWith('osm-lazenstvi-') && VYCHOZI_VRSTVY.includes('osm-lazenstvi'));
+const maVychozi = vsechnyVrstvy.some(jeVychozi);
+for (const v of vsechnyVrstvy) {
+  v.zapnuta = maVychozi ? jeVychozi(v) : v.prvky.length <= PRAH_VYCHOZIHO_VYPNUTI;
+  // Tisíce bodů (adresní místa) se do HTML nevejdou, nakreslí je až prohlížeč.
+  if (v.bezTooltipu && v.druh === 'bod') v.naVyzadani = true;
+}
+/* Zapnuté vrstvy jako první, ať je čtenář vidí nahoře v přepínačích. */
+const vrstvy = [...vsechnyVrstvy.filter((v) => v.zapnuta), ...vsechnyVrstvy.filter((v) => !v.zapnuta)];
+/* Barvy se přidělí znovu v tomhle pořadí, aby tři výchozí vrstvy měly první
+   tři barvy palety a nespadly do šedé „Ostatní“. Pořadí závisí jen na tom,
+   která vrstva je výchozí, ne na tom, co čtenář zapne, takže se barvy při
+   přepínání nemění (web/DESIGN.md §2 bod 2). */
+vrstvy.forEach((v, i) => {
+  const barva = cssBarvaSlotu(i < MAX_KATEGORII ? i : null);
+  for (const p of v.prvky) p.barva = barva;
+  v.legenda = v.legenda.map((l) => ({ ...l, barva }));
+});
+
+/* ── Výřezy ──────────────────────────────────────────────────────────────
+   Centrum = ohraničení památek uvnitř statku UNESCO (s okrajem). Celé město =
+   ohraničení hranice obce. Obojí je z dat, souřadnice se nikde nepíšou. */
+const hraniceObce = vrstvyGeo.find((v) => v.klic === 'hranice-obce');
+const ohraniceniMesta = hraniceObce ? ohraniceniPrvku(hraniceObce.prvky) : null;
+const ohraniceniCentra = (() => {
+  const vUnesco = pamatky.filter((p) => p.unesco === true && !p.jeStatekUnesco && !p.jeNarazkovaZona && p.maPolohu);
+  const o = ohraniceniPrvku(vUnesco);
+  return o ? rozsirOhraniceni(o, 0.08) : null;
+})();
+const pohledy: PohledMapy[] = [
+  ...(ohraniceniCentra ? [{ klic: 'centrum', nazev: 'Lázeňské centrum', ohraniceni: ohraniceniCentra }] : []),
+  ...(ohraniceniMesta ? [{ klic: 'mesto', nazev: 'Celé město', ohraniceni: ohraniceniMesta }] : []),
+];
+
 const mapa = mapaSvg(vrstvy, {
   popis: 'Mapa města: památky, ochranná území a další vrstvy z otevřených dat',
-  maxVyska: 680,
+  maxVyska: 640,
+  pohledy,
+  podklad: true,
 });
 
 const zdrojeMapy = [
@@ -307,7 +371,7 @@ const dlazdice: Polozka[] = maData
       {
         popisek: 'Vrstev v mapě',
         hodnota: cislo(vrstvy.length),
-        doplnek: 'každou můžete vypnout a zapnout',
+        doplnek: `${cislo(vrstvy.filter((v) => v.zapnuta).length)} zapnuté, další zapnete nad mapou`,
       },
       {
         popisek: 'Položek v mapě',
@@ -335,14 +399,63 @@ const dlazdice: Polozka[] = maData
   : [];
 
 const bezPolohy = pamatky.filter((p) => !p.maPolohu);
+
+/* ── Věta nahoře, popis a strukturovaná data ─────────────────────────── */
+
+function generovano(cesta: string): string | null {
+  const z = nactiJson<unknown>(cesta, null);
+  const d = jeObjekt(z.data) ? txt(z.data, 'generovano') : null;
+  return d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : null;
+}
+/* Stav k = starší z obou dat, ať věta neslibuje víc, než platí. */
+const stavK =
+  [generovano('opendata/geo/zdroje.json'), generovano('opendata/pamatky/zdroje.json')]
+    .filter((d): d is string => d !== null)
+    .sort()[0] ?? null;
+
+const osmLazne = vrstvy.filter((v) => v.klic === 'osm-lazenstvi' || v.klic.startsWith('osm-lazenstvi-'));
+const mistOsm = osmLazne.reduce((s, v) => s + v.prvky.filter((p) => p.tvary.length > 0).length, 0);
+const pamatekSPolohou = pamatky.filter((p) => p.maPolohu && p.sada === 'body památek').length;
+
+const veta = maData
+  ? [
+      pamatekSPolohou > 0
+        ? `V mapě je ${cislo(pamatekSPolohou)} ${sklonuj(pamatekSPolohou, 'kulturní památka', 'kulturní památky', 'kulturních památek')}`
+        : `V mapě je ${cislo(sPolohou)} ${sklonuj(sPolohou, 'místo', 'místa', 'míst')}`,
+      pamatekSPolohou > 0 && vStatku.length > 0
+        ? ` a ${cislo(vStatku.length)} z nich leží na území zapsaném na seznam UNESCO`
+        : '',
+      mistOsm > 0 ? `. Přidali jsme ${cislo(mistOsm)} lázeňských míst z OpenStreetMap, třeba prameny a kolonády.` : '.',
+    ].join('')
+  : '';
+const popis = popisZDat(
+  maData
+    ? `Mapa Mariánských Lázní: ${cislo(pamatekSPolohou)} kulturních památek, ${cislo(vStatku.length)} z nich na území UNESCO, ${cislo(mistOsm)} lázeňských míst, hranice, katastry a volební okrsky.`
+    : 'Mapa Mariánských Lázní z otevřených dat. Mapové podklady zatím nemáme.',
+);
+const jsonLd = maData
+  ? jsonLdDataset({
+      nazev: 'Mapa Mariánských Lázní: památky, ochranná území a lázeňská místa',
+      popis,
+      url: '/mapa',
+      zdroj: zdrojeMapy.map((z) => z.nazev),
+      stavK,
+      klicovaSlova: ['Mariánské Lázně', 'mapa', 'kulturní památky', 'UNESCO', 'prameny'],
+    })
+  : undefined;
 ---
 
 <Zaklad
   titulek="Mapa města"
   aktivni="mapa"
   nadpis="Město v mapě"
-  uvod="Památky, ochranná území, prameny a další místa ve městě na jedné mapě. Vycházíme z otevřených dat, takže co v nich chybí, nenajdete ani tady."
+  uvod="Památky, prameny, hranice a volební okrsky Mariánských Lázní na jedné mapě. Vycházíme z otevřených dat."
+  popis={popis}
+  drobecky={[{ nazev: 'Mapa města' }]}
+  jsonLd={jsonLd}
 >
+  {veta && <Odpoved veta={veta} stavK={stavK} zdroj="Národní památkový ústav, ČÚZK a OpenStreetMap" />}
+
   <StavDat
     stav={zGeo.stav === 'ok' && vrstvy.length === 0 ? zPamatek.stav : zGeo.stav}
     zdroj="otevřená geodata města a seznam památek"
@@ -360,7 +473,7 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
         <MapaKarta
           id="mapa-mesta"
           nadpis="Mapa"
-          popis="Každou vrstvu můžete vypnout a zapnout, mapa se přitom neposune. Vrstvy s velkým počtem bodů jsou na začátku vypnuté, jinak by pod nimi nebylo nic vidět."
+          popis="Na začátku vidíte lázeňské centrum a tři vrstvy. Další vrstvy zapnete v seznamu nad mapou, tlačítkem přepnete na celé město."
           mapa={mapa}
           vrstvy={vrstvy}
           zdroje={zdrojeMapy}
@@ -373,7 +486,7 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
               : []),
             ...(nalehko.length > 0
               ? [
-                  `Vrstvy s tisíci body (${nalehko.map((v) => v.nazev).join(', ')}) kreslíme zjednodušeně. Po najetí ukážou jen popisek, bez podrobností. Stránka by se jinak načítala zbytečně dlouho.`,
+                  `Vrstvy s tisíci body (${nalehko.map((v) => v.nazev).join(', ')}) kreslíme zjednodušeně a až po zapnutí. Po najetí ukážou jen popisek, bez podrobností. Stránka by se jinak načítala zbytečně dlouho.`,
                 ]
               : []),
           ]}
@@ -467,7 +580,7 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
 
         {zPamatek.data.dolozka && <p class="graf-poznamka">{zPamatek.data.dolozka}</p>}
 
-        <JakPocitame>
+        <JakPocitame stavK={stavK}>
           <p>
             Vrstvy bereme z otevřených dat města, Národního památkového ústavu a dalších
             veřejných zdrojů. Zdroj a licenci najdete přímo u mapy. Když něco nemá souřadnice,
@@ -477,6 +590,15 @@ const bezPolohy = pamatky.filter((p) => !p.maPolohu);
             <li>
               <strong>Zápis na seznam UNESCO určujeme podle kódu ochrany</strong>, který u záznamu
               uvádí památkový úřad. Název ani to, co se o městě obecně ví, k tomu nepoužíváme.
+            </li>
+            <li>
+              <strong>Výchozí výřez</strong> ohraničují památky, které leží na území zapsaném na
+              seznam UNESCO. Statek UNESCO sahá až do Karlových Varů a Františkových Lázní, ty
+              části do mapy nekreslíme. Výřez „Celé město“ ohraničuje hranice obce.
+            </li>
+            <li>
+              <strong>Podkladovou mapu</strong> kreslí dobrovolníci z OpenStreetMap a stahuje ji
+              až váš prohlížeč. Ulice a budovy v ní nejsou úřední data.
             </li>
             <li>
               <strong>Měřítko platí pro střed mapy</strong>, na okrajích už přesně nesedí.

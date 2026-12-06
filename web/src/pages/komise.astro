@@ -12,17 +12,15 @@
  */
 import Zaklad from '../layouts/Zaklad.astro';
 import StavDat from '../components/StavDat.astro';
-import CastiPoCastech from '../components/CastiPoCastech.astro';
-import RetezKomise from '../components/RetezKomise.astro';
 import UcastKomisi from '../components/UcastKomisi.astro';
 import type { RadekUcasti, Stopa } from '../components/UcastKomisi.astro';
-import type { Projednani, Spojeni, Doporuceni, Overeni } from '../components/RetezKomise.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiJson } from '../lib/data';
-import { cislo, datumKratke, sklonuj } from '../lib/format';
-import { esc } from '../lib/polozka_hlasovani';
+import { cislo, sklonuj } from '../lib/format';
+import { popisZDat, jsonLdDataset } from '../lib/seo';
 
 interface Osoba {
   jmeno: string;
@@ -75,14 +73,6 @@ const zPrehledu = nactiJson<{
   nerozebrane?: unknown[];
 }>('komise/prehled.json', { zapisy: [] });
 
-const zRetezu = nactiJson<{
-  projednani: Projednani[];
-  retezy: Spojeni[];
-  bez_odezvy: Doporuceni[];
-  statistika?: { navrhu_pro_radu?: number };
-  overeni?: Overeni;
-}>('retez/komise_rada.json', { projednani: [], retezy: [], bez_odezvy: [] });
-
 const zUcasti = nactiJson<{
   po_komisich: Record<string, RadekUcasti[]>;
   zapisu_pouzito?: number;
@@ -94,163 +84,13 @@ const organy = zOrganu.data?.organy ?? [];
 const zapisy = zPrehledu.data?.zapisy ?? [];
 const souhrn = (zPrehledu.data?.souhrn ?? {}) as Record<string, unknown> &
   Record<string, number>;
-const projednani = zRetezu.data?.projednani ?? [];
-const odhady = zRetezu.data?.retezy ?? [];
-const bezOdezvy = zRetezu.data?.bez_odezvy ?? [];
 const ucast = zUcasti.data?.po_komisich ?? {};
 const stopy = zHostu.data?.stopy ?? [];
 
 /* Orgány, které v rejstříku nemají ani jeden zápis. Není to mezera
    v datech — je to údaj o tom, jak která komise zveřejňuje. */
 const typy = (souhrn.rejstrik_dle_typu ?? {}) as unknown as Record<string, number>;
-const duvody = Object.entries(
-  (souhrn.duvody_nerozebrani ?? {}) as unknown as Record<string, number>,
-).sort(([, a], [, b]) => b - a);
-
-/* Stejná slova jako v pipeline/komise_prehled.py. */
-const POPIS_DUVODU: Record<string, string> = {
-  'navrh-jen-ve-vypraveni': 'zápis o návrzích mluví, ale ne větou, kterou by šlo vzít celou',
-  'body-nejsou-cislovane': 'body programu nejsou číslované a chybí blok „Usnesení“',
-  'souvisly-text-bez-struktury': 'souvislé vyprávění bez bodů i bez usnesení',
-  'bez-textove-vrstvy': 'dokument nemá text, je to sken',
-};
-
 const bezZapisu = organy.filter((o) => !((souhrn.po_organech ?? {}) as Record<string, number>)[o.nazev]);
-
-/* Nejlepší nalezená odezva ke každému doporučení — pro štítek u položky
-   v seznamu návrhů. Klíč „id zápisu + pořadí usnesení v zápisu“ skládá
-   pipeline/retez_komise.py stejně, takže se obojí potká. */
-const PORADI_JISTOT: Record<string, number> = { vysoka: 0, stredni: 1, nizka: 2 };
-const odezvaNavrhu = new Map<string, Spojeni>();
-for (const s of odhady) {
-  const stav = odezvaNavrhu.get(s.doporuceni.id);
-  if (!stav || PORADI_JISTOT[s.jistota] < PORADI_JISTOT[stav.jistota]) {
-    odezvaNavrhu.set(s.doporuceni.id, s);
-  }
-}
-
-/* Návrhy napříč komisemi, od nejnovějšího. Tohle je to, kvůli čemu
-   stránka vznikla — „co navrhují“. */
-interface Navrh {
-  id: string;
-  datum: string | null;
-  komise: string | null;
-  cislo_jednani: number | null;
-  url: string;
-  u: Usneseni;
-}
-
-const navrhy: Navrh[] = zapisy
-  .flatMap((z) =>
-    z.usneseni.map((u, i) => ({
-      /* Stejný klíč skládá pipeline/retez_komise.py — proto se návrh
-         a nalezená odezva potkají bez dalšího párování. */
-      id: `${z.id}-${i}`,
-      datum: z.datum,
-      komise: z.komise,
-      cislo_jednani: z.cislo_jednani,
-      url: z.url,
-      u,
-    })),
-  )
-  .sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? ''));
-
-/* Stejná slova jako v RetezKomise.astro. Odhad se musí jmenovat odhadem
-   všude, kde se ukáže. */
-const POPIS_JISTOTY: Record<string, string> = {
-  vysoka: 'odhad, vysoká jistota',
-  stredni: 'odhad, střední jistota',
-  nizka: 'odhad, nízká jistota',
-};
-
-const POPIS_SMERU: Record<string, string> = {
-  doporucuje: 'doporučuje',
-  nedoporucuje: 'nedoporučuje',
-  navrhuje: 'navrhuje',
-  zada: 'žádá',
-  uklada: 'ukládá',
-  souhlasi: 'souhlasí',
-  nesouhlasi: 'nesouhlasí',
-  bere_na_vedomi: 'bere na vědomí',
-};
-
-const dlazdice: Polozka[] = [
-  { popisek: 'Komisí a výborů', hodnota: cislo(organy.length), doplnek: 'rady a zastupitelstva' },
-  { popisek: 'Zápisů s textem', hodnota: cislo(zapisy.length), doplnek: 'z jednání komisí' },
-  {
-    popisek: 'Návrhů a usnesení',
-    hodnota: cislo(navrhy.length),
-    doplnek: `z toho ${cislo(souhrn.doporuceni_rade ?? 0)} doporučení radě`,
-  },
-  {
-    popisek: 'Zápisů na jednání rady',
-    hodnota: cislo(new Set(projednani.map((p) => p.zapis.id)).size),
-    doplnek: 'doloženo textem usnesení',
-  },
-];
-
-/* Návrhy se vypisují po dávkách — 442 položek najednou by na telefonu
-   udělalo z jedné stránky tisíce DOM uzlů. */
-function navrhHtml(n: Navrh): string {
-  const smer = n.u.smer ? POPIS_SMERU[n.u.smer] ?? n.u.smer : null;
-  const hl = n.u.hlasovani;
-  const hlas = hl
-    ? `<span class="rozdeleni-hlasu"><span>pro ${hl.pro}</span><span>proti ${hl.proti}</span>` +
-      `<span>zdrželo se ${hl.zdrzel}</span></span>`
-    : `<span class="stav-dat__zdroj">hlasování v zápisu není</span>`;
-  /* Věta z textu není totéž co formální usnesení, o kterém se hlasovalo.
-     Rozdíl musí být vidět, ne schovaný v datech. */
-  const zdroj =
-    n.u.zdroj === 'veta'
-      ? `<span class="znacka">věta ze zápisu</span>`
-      : `<span class="znacka">usnesení komise</span>`;
-  /* Návrh, který komise sama neschválila, se nesmí číst jako její
-     doporučení — bez tohohle štítku by tvrdil pravý opak. */
-  const neprijato =
-    n.u.prijato === false
-      ? `<span class="znacka znacka--vazba">komise návrh nepřijala</span>`
-      : '';
-  /* Co s tím rada udělala. Odhad, proto přerušovaný štítek a slovo
-     „odhad“ přímo v textu, ne jen v barvě. */
-  const o = odezvaNavrhu.get(n.id);
-  const odezva = o
-    ? `<p class="polozka__meta">` +
-      `<span class="znacka znacka--odhad">${esc(POPIS_JISTOTY[o.jistota] ?? o.jistota)}</span>` +
-      (o.usneseni.url
-        ? `<a href="${esc(o.usneseni.url)}" rel="noreferrer noopener">${esc(o.usneseni.nazev)}</a>`
-        : `<span>${esc(o.usneseni.nazev)}</span>`) +
-      `<span>${esc(o.usneseni.datum ? datumKratke(o.usneseni.datum) : '')}</span>` +
-      `</p>`
-    : '';
-  return (
-    `<li class="polozka">` +
-    `<div class="polozka__hlava"><span>${esc(n.komise ?? 'komise neurčena')}</span>` +
-    `<span>${esc(n.datum ? datumKratke(n.datum) : 'datum neuvedeno')}</span>` +
-    (n.cislo_jednani ? `<span class="mono">jednání č. ${n.cislo_jednani}</span>` : '') +
-    `</div>` +
-    `<p class="polozka__nazev">${esc(n.u.text)}</p>` +
-    /* Zkrácený text se musí poznat, aby se necitoval jako celý. */
-    (n.u.zkraceno
-      ? `<p class="stav-dat__zdroj">Text je zkrácený, celé znění najdete v zápisu.</p>`
-      : '') +
-    `<div class="polozka__meta">` +
-    (smer ? `<span class="znacka znacka--vazba">${esc(smer)}</span>` : '') +
-    `${neprijato}${zdroj}${hlas}` +
-    `<a href="${esc(n.url)}" rel="noreferrer noopener">zápis (PDF)</a>` +
-    `</div>` +
-    odezva +
-    `</li>`
-  );
-}
-
-const davkyNavrhu = (() => {
-  const NA_DAVKU = 40;
-  const kusy: string[] = [];
-  for (let i = 0; i < navrhy.length; i += NA_DAVKU) {
-    kusy.push(`<ul class="seznam">${navrhy.slice(i, i + NA_DAVKU).map(navrhHtml).join('')}</ul>`);
-  }
-  return kusy;
-})();
 
 /* Kolik zápisů má který orgán. Klíčem je název z rozcestníku samosprávy,
    ne z rejstříku zápisů — ty se u jedné komise liší („Komise lázeňství,
@@ -263,13 +103,42 @@ const zapisuKomise = new Map<string, number>(
 
 const komiseRady = organy.filter((o) => o.druh === 'komise-rady');
 const vybory = organy.filter((o) => o.druh !== 'komise-rady');
+
+const osobCelkem = organy.reduce((n, o) => n + o.osoby.length, 0);
+const sZapisy = komiseRady.filter((o) => (zapisuKomise.get(o.nazev) ?? 0) > 0);
+const stavK =
+  zapisy
+    .map((z) => z.datum ?? '')
+    .filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d))
+    .sort()
+    .pop() ?? null;
+
+const dlazdice: Polozka[] = [
+  { popisek: 'Komisí rady', hodnota: cislo(komiseRady.length), doplnek: `${cislo(sZapisy.length)} z nich zveřejňuje zápisy` },
+  { popisek: 'Výborů zastupitelstva', hodnota: cislo(vybory.length), doplnek: 'kontrolní a finanční' },
+  { popisek: 'Členů', hodnota: cislo(osobCelkem), doplnek: 'podle webu města' },
+  { popisek: 'Zápisů s textem', hodnota: cislo(zapisy.length), doplnek: 'z jednání komisí' },
+];
+
+const vetaKomise = `Město má ${cislo(komiseRady.length)} ${sklonuj(komiseRady.length, 'komisi', 'komise', 'komisí')} rady a ${cislo(vybory.length)} ${sklonuj(vybory.length, 'výbor', 'výbory', 'výborů')} zastupitelstva, zápisy zveřejňuje ${cislo(sZapisy.length)} z komisí.`;
+const uvod = 'Kdo sedí v komisích rady a ve výborech zastupitelstva, jak chodí na jednání a které komise zveřejňují zápisy.';
+const popis = popisZDat(`${vetaKomise} Najdete tu složení, docházku a zápisy z jednání.`);
 ---
 
 <Zaklad
   titulek="Komise a výbory"
   aktivni="komise"
   nadpis="Komise a výbory"
-  uvod="Komise rady a výbory zastupitelstva připravují návrhy dřív, než o nich hlasuje rada. Ze zápisů je vidět, co doporučily a kdo na jednání přišel."
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje', cesta: '/lide' }, { nazev: 'Komise a výbory' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Komise rady a výbory zastupitelstva Mariánských Lázní',
+    popis,
+    url: '/komise',
+    zdroj: [{ nazev: 'web města Mariánské Lázně', url: 'https://www.muml.cz' }],
+    stavK,
+  })}
 >
   <StavDat
     stav={zOrganu.stav}
@@ -292,46 +161,9 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
     prazdno={zUcasti.stav === 'ok' && Object.keys(ucast).length === 0}
     modul="pipeline/komise_prehled.py"
   />
-  <StavDat
-    stav={zRetezu.stav}
-    zdroj={zRetezu.zdroj}
-    co="Návaznost komise → rada"
-    prazdno={zRetezu.stav === 'ok' && projednani.length === 0 && odhady.length === 0}
-    modul="pipeline/retez_komise.py"
-  />
+  {organy.length > 0 && <Odpoved veta={vetaKomise} stavK={stavK} zdroj="web města, zápisy z jednání" />}
 
   {organy.length > 0 && <Dlazdice polozky={dlazdice} />}
-
-  {
-    navrhy.length > 0 && (
-      <section>
-        <h2>Co komise navrhují</h2>
-        <p class="uvod">
-          Věty, kterými se komise obracejí na radu, od nejnovější. Opisujeme je tak, jak stojí
-          v zápisu. Jestli se jimi rada řídila, z nich nepoznáte. Co rada schválila,
-          najdete v <a href="/usneseni">usneseních</a>.
-        </p>
-        <CastiPoCastech
-          casti={davkyNavrhu}
-          id="navrhy-komisi"
-          poCastech={1}
-          jednotka="dávek po 40"
-        />
-      </section>
-    )
-  }
-
-  {
-    (projednani.length > 0 || odhady.length > 0) && (
-      <RetezKomise
-        projednani={projednani}
-        retezy={odhady}
-        bezOdezvy={bezOdezvy}
-        navrhuCelkem={zRetezu.data?.statistika?.navrhu_pro_radu ?? bezOdezvy.length}
-        overeni={zRetezu.data?.overeni ?? null}
-      />
-    )
-  }
 
   {
     Object.keys(ucast).length > 0 && (
@@ -362,8 +194,10 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
           <strong> co projednaly, co doporučily radě a kdo tam byl.</strong>
         </p>
         <p>
-          Ostatní komise zápisy zveřejňují, i když v různém počtu. Komise
-          lázeňství jich zveřejnila 87, Komise školství 16.
+          Ostatní komise zápisy zveřejňují, i když v různém počtu.
+          {[...zapisuKomise.entries()].sort(([, x], [, y]) => y - x).map(([n, c], i, arr) => (
+            <>{i === 0 ? ' ' : ''}{n}: {cislo(c)}{i < arr.length - 1 ? ', ' : '.'}</>
+          ))}
         </p>
       </section>
     )
@@ -473,74 +307,29 @@ const vybory = organy.filter((o) => o.druh !== 'komise-rady');
     )
   }
 
-  <JakPocitame>
+  <JakPocitame zdroje={['web města Mariánské Lázně', 'zápisy z jednání komisí (PDF)']} stavK={stavK}>
     <p>
-      Zápisy z jednání zveřejňuje město mezi dokumenty úřadu. Stáhneme je, PDF převedeme
-      na text a z něj vybereme, kdo byl přítomen, body programu
-      a věty, kterými se komise obrací na radu.
+      Složení komisí a výborů bereme z webu města. Zápisy z jednání zveřejňuje město mezi
+      dokumenty úřadu. Stáhneme je, PDF převedeme na text a z něj vybereme, kdo byl přítomen.
+      Z toho spočítáme docházku.
     </p>
     <p>
-      <strong>Usnesení komise a věta ze zápisu jsou dvě různé věci.</strong> O usnesení se
-      hlasovalo a zápis u něj uvádí počty hlasů. Starší zápisy část „Usnesení“ nemají a návrh
-      je v nich obyčejnou větou („Komise sportu jednohlasně odsouhlasila…“). Vypisujeme obojí
-      a u každého píšeme, odkud je. Jinak by starší jednání vypadala,
-      jako by na nich komise nic nenavrhla.
+      <strong>Co komise doporučily radě, tu nevypisujeme.</strong> Zápisy jsou psané různě,
+      od číslovaných usnesení po souvislé vyprávění, a věty z nich se nedaly spolehlivě vybrat
+      celé. Vybrané věty často nebyly celé a bez okolního textu se nedaly pochopit, proto je neukazujeme. Každý zápis je u komise v PDF na webu města.
     </p>
     <p>
-      <strong>Všechno se nám přečíst nepodařilo, a to ze tří důvodů.</strong>{' '}
-      Rejstřík města má {cislo(souhrn.v_rejstriku ?? 0)} dokumentů:{' '}
+      <strong>Všechno se přečíst nepodařilo.</strong> Rejstřík města má {cislo(souhrn.v_rejstriku ?? 0)} dokumentů:{' '}
       {cislo(typy.pdf ?? 0)} PDF, {cislo(typy.zip ?? 0)} archivů ZIP a{' '}
-      {cislo(typy.docx ?? 0)} dokument Wordu. Text jsme získali z{' '}
-      {cislo(souhrn.s_textem ?? 0)} z nich, z toho {cislo(souhrn.z_archivu ?? 0)}{' '}
-      <strong>z archivů</strong>. V těch město zveřejňuje zápis spolu s podklady
-      jednání. Vedle zápisů v nich bylo {cislo(souhrn.priloh_v_archivech ?? 0)}{' '}
-      {sklonuj(souhrn.priloh_v_archivech ?? 0, 'příloha', 'přílohy', 'příloh')}: rozpočty,
-      žádosti o dotace, prezenční listiny. Ty nečteme, jsou to podklady k jednání.
+      {cislo(typy.docx ?? 0)} dokument Wordu. Text jsme získali z {cislo(souhrn.s_textem ?? 0)} z nich.
+      V archivech jsou kromě zápisů i přílohy (rozpočty, žádosti o dotace, prezenční listiny), ty
+      nečteme. Zápis od přílohy poznáme podle názvu souboru. Zbytek jsou skeny bez textu, na ty
+      by byl potřeba OCR, který zatím nemáme.
     </p>
     <p>
-      <strong>Zápis v archivu poznáme podle názvu souboru.</strong>{' '}
-      Podle velikosti to nejde, příloha bývá naskenovaná a několikrát větší než zápis. Soubor,
-      který má v názvu „příloha“, „prezenční listina“, „žádost“ nebo „rozpočet“, za zápis
-      nikdy nebereme. Raději archiv vynecháme, než abychom uložili žádost o dotaci jako
-      jednání komise.
-    </p>
-    <p>
-      <strong>Zbytek jsou skeny.</strong> Z těchhle PDF žádný text nedostaneme, ať jsou
-      v rejstříku samostatně, nebo uvnitř archivu. Pomohlo by rozpoznání textu (OCR),
-      to zatím nemáme.
-    </p>
-    <p>
-      <strong>Některé zápisy text mají, a stejně jsme si s nimi neporadili.</strong> U{' '}
-      {cislo(souhrn.nerozebranych ?? 0)} zápisů jsme nenašli bod programu ani
-      usnesení. Jednání je v nich zapsané jako souvislé
-      vyprávění bez číslovaných bodů a bez části „Usnesení“.{' '}
-      {duvody.length > 0 && (
-        <>
-          Konkrétně:{' '}
-          {duvody.map(([duvod, pocet], i) => (
-            <>
-              {i > 0 ? ', ' : ''}
-              {cislo(pocet)}× {POPIS_DUVODU[duvod] ?? duvod}
-            </>
-          ))}.
-        </>
-      )}{' '}
-      Důvod máme v datech u každého z nich.
-    </p>
-    <p>
-      <strong>Návrh, který komise nepřijala, za doporučení nepočítáme.</strong> Zápisy to píšou
-      až za hlasováním („PRO: 4 PROTI: 2 … Navržené usnesení nebylo přijato“). Takový bod
-      označujeme, jinak by říkal opak toho, co komise rozhodla. Kde zápis o přijetí
-      nic nepíše, necháváme to prázdné. Kolik hlasů komise k přijetí potřebuje, nevíme,
-      a z počtu hlasů to odhadovat nechceme.
-    </p>
-    <p>
-      <strong>Spojení s radou je dvojí.</strong> Když usnesení rady samo jmenuje komisi
-      i datum jejího jednání, je spojení doložené. Když se shoduje
-      jen téma, je to náš odhad a píšeme u něj, jak je jistý a z čeho vychází. Ani
-      jedno neříká, <em>proč</em> rada rozhodla. Že měla zápis na stole, ještě neznamená,
-      že se jím řídila. Postup je popsaný v{' '}
-      <code>pipeline/retez_komise.py</code>.
+      <strong>Docházka je jen ze zápisů, které se daly přečíst.</strong> Přítomné, omluvené
+      a neomluvené členy bereme z hlavičky zápisu. Chybí-li hlavička, zápis do docházky
+      nepočítáme.
     </p>
   </JakPocitame>
 </Zaklad>

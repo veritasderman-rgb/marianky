@@ -10,10 +10,14 @@ import { klicProtistrany as klicZ, type Protistrana, type SmlouvySubjektu } from
 import { souvisleRoky, type RadekHeatmapy, type SerieSkladana } from './grafy';
 import { sestavRegistr, type RegistrBarev } from './barvy';
 import { rokZData } from './format';
+import { bezVerzalek } from './text';
 
 export type Smer = 'vydaj' | 'prijem';
 
 export const MAX_RADKU_HEATMAPY = 40;
+
+/** Kolik řádků má jedna stránka úplného seznamu protistran (`/penize/seznam`). */
+export const RADKU_NA_STRANU = 300;
 
 /**
  * Index počtů smluv.
@@ -112,7 +116,7 @@ export function serieTop(
 
   const serie: SerieSkladana[] = top.map((p) => ({
     klic: p.klic,
-    nazev: p.nazev,
+    nazev: bezVerzalek(p.nazev),
     barva: registr.barva(p.klic),
     hodnoty: roky.map((r) => vRoce(p, r)),
     smluv: p.smluv ?? null,
@@ -161,7 +165,7 @@ export function radkyHeatmapy(
   return {
     radky: vybrane.map((p) => ({
       klic: p.klic,
-      nazev: p.nazev,
+      nazev: bezVerzalek(p.nazev),
       hodnoty: roky.map((r) => vRoce(p, r)),
       pocty: pocetSmluv ? roky.map((r) => pocetSmluv(p, r)) : undefined,
       celkem: p.celkem_czk ?? 0,

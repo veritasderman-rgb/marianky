@@ -224,3 +224,71 @@ export function grafSpojnice(
     poznamky: [],
   };
 }
+
+/* ─────────────────────────  Malý graf k číslu  ─────────────────────── */
+
+/**
+ * Malý graf (sparkline) vedle velkého čísla. Nemá osy ani popisky, jen ukáže
+ * směr vývoje; přesné hodnoty jsou ve velkém grafu a jeho tabulce. Mezera
+ * (`null`) přeruší čáru, nedopočítává se. `sloupce` se hodí pro řady, které
+ * rok od roku skáčou (dokončené byty): čára by z výkyvů dělala trend.
+ * Poslední hodnota má tečku, ať je vidět, ke kterému bodu patří velké číslo.
+ */
+export function malyGraf(
+  hodnoty: (number | null)[],
+  popis: string,
+  druh: 'cara' | 'sloupce' = 'cara',
+): string {
+  const W = 160;
+  const H = 40;
+  const o = 3;
+  const cisla = hodnoty.filter((v): v is number => v !== null);
+  if (cisla.length < 2) return '';
+  const max = Math.max(...cisla);
+  const min = druh === 'sloupce' ? Math.min(0, ...cisla) : Math.min(...cisla);
+  const rozsah = max - min || 1;
+  const y = (v: number) => o + (H - 2 * o) * (1 - (v - min) / rozsah);
+  const n = hodnoty.length;
+  const f = (v: number) => v.toFixed(1);
+  const casti: string[] = [];
+
+  if (druh === 'sloupce') {
+    const krok = (W - 2 * o) / n;
+    const sirka = Math.max(1, krok * 0.7);
+    const nula = y(Math.max(0, min));
+    hodnoty.forEach((v, i) => {
+      if (v === null) return;
+      const vy = y(v);
+      const posledni = i === n - 1;
+      casti.push(
+        `<rect x="${f(o + i * krok + (krok - sirka) / 2)}" y="${f(Math.min(vy, nula))}" width="${f(sirka)}" ` +
+          `height="${f(Math.max(0.8, Math.abs(nula - vy)))}" fill="var(--g1)"${posledni ? '' : ' opacity="0.55"'}/>`,
+      );
+    });
+  } else {
+    const x = (i: number) => o + (n > 1 ? (i / (n - 1)) * (W - 2 * o) : (W - 2 * o) / 2);
+    let d = '';
+    let tah = false;
+    hodnoty.forEach((v, i) => {
+      if (v === null) {
+        tah = false;
+        return;
+      }
+      d += `${tah ? 'L' : 'M'}${f(x(i))} ${f(y(v))}`;
+      tah = true;
+    });
+    casti.push(
+      `<path d="${d}" fill="none" stroke="var(--g1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
+    );
+    const iPosl = hodnoty.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0).pop();
+    if (iPosl !== undefined) {
+      casti.push(`<circle cx="${f(x(iPosl))}" cy="${f(y(hodnoty[iPosl] as number))}" r="3" fill="var(--g1)"/>`);
+    }
+  }
+
+  return (
+    `<svg class="maly-graf" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escSvg(popis)}">` +
+    casti.join('') +
+    '</svg>'
+  );
+}

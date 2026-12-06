@@ -1,0 +1,147 @@
+---
+/**
+ * Kdy firmy začaly a přestaly dostávat peníze: mřížka firem a let.
+ *
+ * Je to samostatná stránka, protože heatmapa se 40 řádky a 33 roky vážila
+ * přes megabajt. Tady je jen posledních několik let a nejvýš
+ * `MAX_RADKU` firem na pohled. Starší roky a úplná řada jsou na detailu firmy.
+ */
+import Zaklad from '../../layouts/Zaklad.astro';
+import StavDat from '../../components/StavDat.astro';
+import GrafKarta from '../../components/GrafKarta.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import type { Varianta } from '../../components/GrafKarta.astro';
+import { nactiLidi, nactiProtistrany, nactiSmlouvy, spojStavy } from '../../lib/data';
+import { popisObdobi, volebniObdobi } from '../../lib/obdobi';
+import { grafHeatmapa } from '../../lib/grafy';
+import {
+  indexujSmlouvy,
+  podleSmeru,
+  radkyHeatmapy,
+  rokyZProtistran,
+  smluvProtistranyZaRok,
+  type Smer,
+} from '../../lib/penize';
+import { cislo, datum } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+
+/** Kolik posledních let se ukazuje. Starší roky jsou jen v detailu firmy. */
+const POCET_LET = 11;
+/** Kolik firem na pohled. Víc by stránku zbytečně nafouklo. */
+const MAX_RADKU = 25;
+
+const zProtistran = nactiProtistrany();
+const zSmluv = nactiSmlouvy();
+const { poznamky } = spojStavy(zProtistran, zSmluv);
+
+const protistrany = zProtistran.data.protistrany ?? [];
+const indexSmluv = indexujSmlouvy(zSmluv.data ?? []);
+const stavK = zProtistran.data.generovano ?? null;
+
+const vsechnyRoky = protistrany.length > 0 ? rokyZProtistran(protistrany) : [];
+const roky = vsechnyRoky.slice(-POCET_LET);
+const odRoku = roky[0] ?? null;
+const doRoku = roky[roky.length - 1] ?? null;
+const maData = roky.length > 0;
+
+/* Aktuální rok vlevo: na telefonu je vidět levý kraj a čtenáře zajímá dnešek. */
+const rokyOsy = [...roky].reverse();
+
+const pasmaObdobi = volebniObdobi(roky, nactiLidi().data);
+const vetaObdobi = popisObdobi(pasmaObdobi);
+
+function varianta(smer: Smer, popisek: string): Varianta | null {
+  // Jen firmy, které měly v zobrazených letech aspoň jednu smlouvu.
+  const mnozina = podleSmeru(protistrany, smer).filter((p) => odRoku !== null && p.posledni_rok >= odRoku);
+  if (mnozina.length === 0) return null;
+  const { radky, vynechano } = radkyHeatmapy(
+    mnozina,
+    rokyOsy,
+    (p, rok) => smluvProtistranyZaRok(indexSmluv, smer, p, rok),
+    MAX_RADKU,
+  );
+  const graf = grafHeatmapa(rokyOsy, radky, pasmaObdobi);
+
+  if (pasmaObdobi.length > 0) {
+    graf.poznamky.push(
+      'Pásma nad osou jsou volební období. Rok voleb počítáme do končícího období. Komunální volby jsou na podzim, takže většinu toho roku úřadovalo ještě staré vedení a smlouvy z něj jdou převážně za ním.',
+    );
+    if (vetaObdobi) graf.poznamky.push(vetaObdobi);
+  }
+  if (!indexSmluv.dostupny || !indexSmluv.smery.has(smer)) {
+    graf.poznamky.push('Počet smluv za jednotlivé roky tady v datech nemáme. Po najetí na buňku se ukáže jen částka.');
+  }
+  graf.poznamky.push(
+    `Ukazujeme ${cislo(radky.length)} největších z ${cislo(mnozina.length)} firem se smlouvou v letech ${odRoku}–${doRoku}.` +
+      (vynechano > 0 ? ` Ostatní jsou v úplném seznamu.` : ''),
+  );
+  graf.poznamky.push(
+    'Prázdná buňka s rámečkem znamená rok bez jediné platby. Nejsvětlejší odstín znamená malou, ale skutečnou částku.',
+  );
+  return { klic: smer, popisek, graf, rampa: { od: graf.rampaOd, doo: graf.rampaDo } };
+}
+
+const varianty = maData
+  ? ([varianta('vydaj', 'Dodavatelé'), varianta('prijem', 'Odběratelé')].filter(Boolean) as Varianta[])
+  : [];
+
+const veta = maData
+  ? `Mřížka ukazuje ${cislo(MAX_RADKU)} největších dodavatelů města a roky z období ${odRoku}–${doRoku}, ve kterých podle registru smluv dostávali peníze.`
+  : '';
+const popis = popisZDat(
+  maData
+    ? `Kdy firmy začaly a přestaly dostávat peníze od města Mariánské Lázně. ${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`
+    : 'Kdy firmy začaly a přestaly dostávat peníze od města Mariánské Lázně.',
+);
+---
+
+<Zaklad
+  titulek="Kdy firmy začaly a přestaly dostávat peníze"
+  aktivni="penize"
+  nadpis="Kdy firmy začaly a přestaly dostávat peníze"
+  popis={popis}
+  drobecky={[{ nazev: 'Peníze města', cesta: '/penize' }, { nazev: 'Firmy podle let' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Dodavatelé města Mariánské Lázně podle let',
+    popis,
+    url: '/penize/heatmapa',
+    zdroj: [{ nazev: 'Registr smluv přes Hlídač státu', url: 'https://www.hlidacstatu.cz/smlouvy' }],
+    stavK,
+    klicovaSlova: ['dodavatelé města', 'smlouvy po letech', 'Mariánské Lázně'],
+  })}
+>
+  <StavDat
+    stav={zProtistran.stav}
+    zdroj={zProtistran.zdroj}
+    co="Přehled plateb města"
+    prazdno={zProtistran.stav === 'ok' && protistrany.length === 0}
+    modul="A3 Peníze"
+    poznamky={poznamky.filter((p) => p !== zProtistran.poznamka)}
+  />
+
+  {
+    maData && (
+      <>
+        <Odpoved veta={veta} stavK={stavK} zdroj="registr smluv" />
+
+        <GrafKarta
+          id="heatmapa"
+          nadpis="Firmy podle let"
+          popis="Řádek je firma, sloupec rok. Čím sytější buňka, tím víc peněz. Aktuální rok je vlevo a čas běží doprava do minulosti. Řádky jsou seřazené od firem s nejnovější smlouvou. Kliknutím na buňku otevřete detail firmy."
+          varianty={varianty}
+        />
+
+        <p><a href="/penize">← Zpět na Peníze města</a></p>
+
+        <JakPocitame zdroje={['registr smluv', 'Hlídač státu']} stavK={stavK}>
+          <p>
+            Částky jsou hodnoty smluv podle roku podpisu, ne zaplacené peníze. Rok bez smlouvy je
+            prázdná buňka, ne nejsvětlejší odstín. Starší roky najdete v detailu firmy.
+            Ostatní pravidla výpočtu jsou na stránce <a href="/penize#jak-pocitame">Peníze města</a>.
+          </p>
+        </JakPocitame>
+      </>
+    )
+  }
+</Zaklad>

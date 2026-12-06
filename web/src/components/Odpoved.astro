@@ -1,0 +1,87 @@
+---
+/**
+ * Odpověď jednou větou nahoře stránky.
+ *
+ * Čtenář i AI vyhledávač mají hned pod nadpisem dostat to hlavní: jednu
+ * větu s číslem z dat a pod ní datum, ke kterému věta platí. Metodika
+ * patří dolů do `<JakPocitame>`.
+ *
+ * Věta je obyčejný `<p class="odpoved">`, aby se dala ocitovat celá.
+ * Číslo ve větě musí vzniknout z dat při buildu, nikdy ho nepište natvrdo.
+ *
+ *   <Odpoved
+ *     veta={`Od voleb 2022 rada přijala ${cislo(n)} usnesení.`}
+ *     stavK={stavK}
+ *     zdroj="portál usnesení města"
+ *   />
+ *
+ * Místo `veta` jde předat obsah jako slot (třeba s odkazem nebo <strong>).
+ */
+import { datum as datumCesky } from '../lib/format';
+
+export interface Props {
+  /** Věta s odpovědí. Když chybí, použije se slot. */
+  veta?: string;
+  /** K jakému dni věta platí (ISO `YYYY-MM-DD` nebo celé datum s časem). */
+  stavK?: string | null;
+  /** Odkud čísla jsou, krátce: „registr smluv“. Volitelné. */
+  zdroj?: string;
+  /** Odkaz na zdroj (volitelný). */
+  zdrojUrl?: string;
+}
+
+const { veta, stavK, zdroj, zdrojUrl } = Astro.props;
+
+function datum(iso: string | null | undefined): { text: string; iso: string } | null {
+  if (!iso) return null;
+  const den = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(den)) return null;
+  return { text: datumCesky(den), iso: den };
+}
+
+const k = datum(stavK);
+const maSlot = Astro.slots.has('default');
+---
+
+{
+  (veta || maSlot) && (
+    <div class="odpoved-blok">
+      {veta ? <p class="odpoved">{veta}</p> : <p class="odpoved"><slot /></p>}
+      {(k || zdroj) && (
+        <p class="odpoved__stav">
+          {k && (
+            <>
+              Stav k <time datetime={k.iso}>{k.text}</time>
+            </>
+          )}
+          {k && zdroj && ' · '}
+          {zdroj && (zdrojUrl ? <a href={zdrojUrl} rel="noopener">{zdroj}</a> : <span>{zdroj}</span>)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+<style>
+  .odpoved-blok {
+    max-width: 46rem;
+    margin: 0 0 1.5rem;
+    padding: 0.85rem 1rem;
+    border-inline-start: 4px solid var(--accent, #00b2a8);
+    background: var(--surface-2, transparent);
+  }
+  .odpoved {
+    margin: 0;
+    font-size: 1.15rem;
+    line-height: 1.45;
+    font-weight: 500;
+    color: var(--ink, inherit);
+  }
+  .odpoved__stav {
+    margin: 0.35rem 0 0;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft, inherit);
+  }
+</style>

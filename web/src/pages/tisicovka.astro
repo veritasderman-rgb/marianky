@@ -19,6 +19,7 @@ import StavDat from '../components/StavDat.astro';
 import Dlazdice from '../components/Dlazdice.astro';
 import GrafKarta from '../components/GrafKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import type { Varianta } from '../components/GrafKarta.astro';
 import type { Polozka } from '../components/Dlazdice.astro';
 import { spojStavy } from '../lib/data';
@@ -30,7 +31,8 @@ import {
 } from '../lib/rozpocet';
 import { grafVodorovny } from '../lib/grafy';
 import { grafRadaPoLetech, type BodRady } from '../lib/grafy_rady';
-import { cislo, kc, kcZkraceno } from '../lib/format';
+import { cislo, datum, kc, kcZkraceno } from '../lib/format';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
 
 const zOsy = nactiRozpocetPoLetech();
 const zStruktury = nactiVydajeStrukturu();
@@ -118,6 +120,21 @@ const prijmyTisicovky =
         { nazev: 'Kapitálové příjmy (prodeje majetku)', hodnota: ((sk(ps.kapitalove_prijmy) ?? 0) / prijmyZakladna) * 1000 },
       ].filter((x) => x.hodnota > 0)
     : [];
+
+/* ── Věta s odpovědí ──────────────────────────────────────────────────── */
+
+const stavK = zOsy.data.generovano ?? null;
+const nejvetsiOblast = [...skupinyTisicovky].sort((a, b) => b.hodnota - a.hodnota)[0] ?? null;
+const veta =
+  maData && nejvetsiOblast
+    ? `Z každé tisícovky, kterou město v roce ${rok} utratilo, šlo nejvíc na oblast „${nejvetsiOblast.nazev}“: ${kcCele(nejvetsiOblast.hodnota)}.` +
+      (naObyvatele !== null ? ` Výdaje města vycházejí na ${cislo(Math.round(naObyvatele))} Kč na obyvatele za rok.` : '')
+    : '';
+const popis = popisZDat(
+  maData
+    ? `Mariánské Lázně: ${veta}${stavK ? ` Stav k ${datum(stavK)}.` : ''}`
+    : 'Rozpočet města Mariánské Lázně přepočtený na jednoho obyvatele.',
+);
 
 /* ── Dlaždice ─────────────────────────────────────────────────────────── */
 
@@ -212,7 +229,19 @@ const variantyVyvoje: Varianta[] = maData
   titulek="Kam šla moje tisícovka"
   aktivni="tisicovka"
   nadpis="Kam šla moje tisícovka"
-  uvod={`Kolik z každé tisícovky, kterou město utratí, jde na školy, dopravu, kulturu nebo úřad. Město hospodaří s ${naObyvatele !== null ? `${cislo(Math.round(naObyvatele))} Kč na obyvatele ročně` : 'stovkami milionů'}.`}
+  popis={popis}
+  drobecky={[{ nazev: 'Kam šla moje tisícovka' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Výdaje města Mariánské Lázně na jednoho obyvatele',
+    popis,
+    url: '/tisicovka',
+    zdroj: [
+      { nazev: 'Monitor státní pokladny', url: 'https://monitor.statnipokladna.gov.cz/ucetni-jednotka/00254061' },
+      { nazev: 'Český statistický úřad' },
+    ],
+    stavK,
+    klicovaSlova: ['rozpočet', 'výdaje na obyvatele', 'Mariánské Lázně'],
+  })}
 >
   <StavDat
     stav={stav}
@@ -226,6 +255,8 @@ const variantyVyvoje: Varianta[] = maData
   {
     maData && (
       <>
+        <Odpoved veta={veta} stavK={stavK} zdroj="Monitor státní pokladny a ČSÚ" />
+
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka graf-poznamka--duraz">
@@ -257,7 +288,7 @@ const variantyVyvoje: Varianta[] = maData
           </ul>
         </section>
 
-        <JakPocitame>
+        <JakPocitame zdroje={['Monitor státní pokladny', 'Český statistický úřad']} stavK={stavK}>
           <p>
             Čísla jsou stejná jako v sekci Hospodaření, jen přepočtená na jednoho člověka. Výdaje
             po konsolidaci a členění bez převodů vlastním fondům přebíráme odtud (Monitor státní

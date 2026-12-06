@@ -1,0 +1,156 @@
+---
+/**
+ * Hlasovací historie osoby: nejnovější a sporná hlasování rovnou v HTML,
+ * celý seznam až na kliknutí.
+ *
+ * PROČ: celá historie dlouho sloužícího zastupitele je přes deset tisíc řádků
+ * a dělala z profilu několik megabajtů HTML. Čtenář si stejně přečte nejnovější
+ * hlasování a ta, kde šel proti většině, ostatní hledá výjimečně. Zbytek leží
+ * v `/lide/{id}.json` a skládá se do tabulky po částech. Bez JavaScriptu zůstává
+ * výběr a odkaz na JSON.
+ */
+import { radekHtml, type RadekHistorie } from '../lib/historie_radek';
+
+export interface Props {
+  id: string;
+  /** Adresa JSONu s celou historií. */
+  adresaVse: string;
+  celkem: number;
+  posledni: RadekHistorie[];
+  protiNeboZdrzel: RadekHistorie[];
+  protiNeboZdrzelCelkem: number;
+  sVazbou: boolean;
+  temata: Record<string, string>;
+}
+
+const { id, adresaVse, celkem, posledni, protiNeboZdrzel, protiNeboZdrzelCelkem, sVazbou, temata } = Astro.props;
+const cs = (n: number) => n.toLocaleString('cs-CZ');
+const maVic = celkem > posledni.length;
+---
+
+{
+  [
+    { klic: 'posledni', nadpis: 'Nejnovější hlasování', radky: posledni },
+    { klic: 'sporna', nadpis: 'Kdy hlasoval proti nebo se zdržel', radky: protiNeboZdrzel },
+  ]
+    .filter((c) => c.radky.length > 0)
+    .map((c) => (
+      <section data-historie-cast>
+        <h3>{c.nadpis}</h3>
+        {c.klic === 'sporna' && (
+          <p class="stav-dat__zdroj">
+            Nejnovějších {cs(c.radky.length)} z {cs(protiNeboZdrzelCelkem)} takových hlasování. Další
+            jsou v celé historii.
+          </p>
+        )}
+        <div class="tabulka-obal">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Datum</th>
+                <th scope="col">Orgán</th>
+                <th scope="col">Bod</th>
+                <th scope="col">Hlas</th>
+                <th scope="col">Výsledek</th>
+                <th scope="col">Téma</th>
+                {sVazbou && <th scope="col">Vazba</th>}
+              </tr>
+            </thead>
+            <tbody set:html={c.radky.map((r) => radekHtml(r, sVazbou, temata)).join('')} />
+          </table>
+        </div>
+      </section>
+    ))
+}
+
+{
+  maVic && (
+    <div class="historie-vse" data-historie-vse data-adresa={adresaVse} data-vazba={sVazbou ? '1' : '0'} id={id}>
+      <p class="radek-akci">
+        <button type="button" class="tlacitko" data-historie-tlacitko>
+          Zobrazit všech {cs(celkem)} hlasování
+        </button>
+        <span class="stav-dat__zdroj" data-historie-stav>
+          Načte se zvlášť, až na kliknutí.
+        </span>
+      </p>
+      <noscript>
+        <p class="stav-dat__zdroj">
+          Celou historii najdete v souboru <a href={adresaVse}>{adresaVse}</a>.
+        </p>
+      </noscript>
+      <div class="tabulka-obal" data-historie-tabulka hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Datum</th>
+              <th scope="col">Orgán</th>
+              <th scope="col">Bod</th>
+              <th scope="col">Hlas</th>
+              <th scope="col">Výsledek</th>
+              <th scope="col">Téma</th>
+              {sVazbou && <th scope="col">Vazba</th>}
+            </tr>
+          </thead>
+          <tbody data-historie-telo></tbody>
+        </table>
+      </div>
+      <p class="radek-akci" data-historie-vic hidden>
+        <button type="button" class="tlacitko" data-historie-dalsi>Načíst dalších 200</button>
+      </p>
+    </div>
+  )
+}
+
+<script>
+  import { radekHtml, type RadekHistorie } from '../lib/historie_radek';
+
+  const CAST = 200;
+
+  for (const blok of Array.from(document.querySelectorAll<HTMLElement>('[data-historie-vse]'))) {
+    const tlacitko = blok.querySelector<HTMLButtonElement>('[data-historie-tlacitko]');
+    const stav = blok.querySelector<HTMLElement>('[data-historie-stav]');
+    const tabulka = blok.querySelector<HTMLElement>('[data-historie-tabulka]');
+    const telo = blok.querySelector<HTMLElement>('[data-historie-telo]');
+    const vic = blok.querySelector<HTMLElement>('[data-historie-vic]');
+    const dalsi = blok.querySelector<HTMLButtonElement>('[data-historie-dalsi]');
+    if (!tlacitko || !tabulka || !telo || !vic || !dalsi) continue;
+
+    let radky: RadekHistorie[] = [];
+    let temata: Record<string, string> = {};
+    let vazba = blok.dataset.vazba === '1';
+    let zobrazeno = 0;
+
+    const pridej = () => {
+      const cast = radky.slice(zobrazeno, zobrazeno + CAST);
+      telo.insertAdjacentHTML('beforeend', cast.map((r) => radekHtml(r, vazba, temata)).join(''));
+      zobrazeno += cast.length;
+      if (stav) stav.textContent = `Zobrazeno ${zobrazeno.toLocaleString('cs-CZ')} z ${radky.length.toLocaleString('cs-CZ')}.`;
+      vic.hidden = zobrazeno >= radky.length;
+      if (!vic.hidden) dalsi.textContent = `Načíst dalších ${Math.min(CAST, radky.length - zobrazeno).toLocaleString('cs-CZ')}`;
+    };
+
+    tlacitko.addEventListener('click', async () => {
+      tlacitko.disabled = true;
+      if (stav) stav.textContent = 'Načítám…';
+      try {
+        const odpoved = await fetch(blok.dataset.adresa as string);
+        if (!odpoved.ok) throw new Error(String(odpoved.status));
+        const data = (await odpoved.json()) as { temata: Record<string, string>; sVazbou: boolean; radky: RadekHistorie[] };
+        radky = data.radky;
+        temata = data.temata;
+        vazba = data.sVazbou;
+        telo.innerHTML = '';
+        zobrazeno = 0;
+        document.querySelectorAll<HTMLElement>('[data-historie-cast]').forEach((c) => (c.hidden = true));
+        tabulka.hidden = false;
+        tlacitko.hidden = true;
+        pridej();
+      } catch {
+        tlacitko.disabled = false;
+        if (stav) stav.textContent = 'Historii se nepodařilo načíst. Zkuste to prosím znovu.';
+      }
+    });
+    dalsi.addEventListener('click', pridej);
+  }
+</script>

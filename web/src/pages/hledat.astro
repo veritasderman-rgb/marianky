@@ -1,4 +1,25 @@
 ---
+/* Hledání na webu. Index staví Pagefind po buildu (`npm run build`:
+   `astro build && pagefind --site dist`), jazyk bere z `<html lang="cs">`.
+   Pagefind pro češtinu nemá stemming: hledá slova jako předpony
+   („bazén“ najde i „bazénu“, ale „kolonáda“ ne „kolonády“).
+
+   Výchozí rozhraní Pagefindu tu nepoužíváme, protože:
+   - víceslovný dotaz splní každá dlouhá stránka, kde jsou slova kdekoli
+     (Usnesení 2025 má přes 20 000 slov), takže „parkování Hlavní třída“
+     vracelo pronájmy na Hlavní třídě,
+   - titulek výsledku byl jen název stránky.
+
+   Vlastní postup:
+   1. Slova dotazu zkrátíme o českou koncovku a Pagefind je hledá jako
+      předpony („kolonáda oprava“ → kolonád, oprav). Pagefind vrací stránky,
+      kde jsou všechna slova.
+   2. V textu každé stránky najdeme místa, kde jsou všechna slova blízko sebe
+      (do OKNO slov). Přesná fráze v pořadí jde nahoru.
+   3. Titulkem výsledku je nadpis pododdílu (h2–h6 s `id`), ve kterém místo leží,
+      odkaz vede na jeho kotvu.
+   4. Stránky, kde slova jsou, ale daleko od sebe, a stránky jen s částí slov
+      jsou až pod oddělovačem. */
 import Zaklad from '../layouts/Zaklad.astro';
 ---
 
@@ -6,11 +27,30 @@ import Zaklad from '../layouts/Zaklad.astro';
   titulek="Hledat"
   aktivni="hledat"
   nadpis="Hledat"
-  uvod="Hledejte v usneseních, hlasováních, firmách, lidech i ve zpravodaji. Hledá se ve vašem prohlížeči, dotaz nikam neposíláme. Háčky a čárky psát nemusíte."
+  uvod="Hledejte v usneseních, hlasováních, smlouvách, lidech i ve zpravodaji. Hledá se ve vašem prohlížeči, dotaz nikam neposíláme."
+  popis="Hledání v usneseních rady a zastupitelstva, hlasováních, smlouvách, firmách a zpravodaji města Mariánské Lázně."
 >
-  <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <form class="hledani" id="hledani-formular" action="/hledat" method="get" role="search" data-pagefind-ignore>
+    <label class="hledani__popisek" for="hledani-pole">Co hledáte</label>
+    <div class="hledani__radek">
+      <input
+        class="hledani__pole"
+        id="hledani-pole"
+        name="q"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Například kolonáda oprava"
+      />
+      <button class="tlacitko tlacitko--hlavni" type="submit">Hledat</button>
+    </div>
+    <p class="hledani__napoveda">
+      Háčky a čárky psát nemusíte. Když napíšete víc slov, ukážeme místa, kde jsou všechna u sebe.
+      Přesné spojení dejte do uvozovek, třeba „Hlavní třída“.
+    </p>
+  </form>
 
-  <div id="hledani" data-pagefind-ignore></div>
+  <div class="hledani-vysledky" id="hledani-vysledky" data-pagefind-ignore aria-live="polite"></div>
 
   <div class="stav-dat stav-dat--chybi" id="hledani-chyba" hidden data-pagefind-ignore>
     <strong class="stav-dat__nadpis">Hledání se nepodařilo spustit</strong>
@@ -24,41 +64,432 @@ import Zaklad from '../layouts/Zaklad.astro';
     <p class="stav-dat">Hledání potřebuje JavaScript. Bez něj můžete procházet sekce v horní navigaci.</p>
   </noscript>
 
-  <script is:inline src="/pagefind/pagefind-ui.js"></script>
-  <script is:inline>
-    window.addEventListener('DOMContentLoaded', function () {
-      if (typeof window.PagefindUI === 'undefined') {
-        var chyba = document.getElementById('hledani-chyba');
-        if (chyba) chyba.hidden = false;
+  <script is:inline type="module">
+    const OKNO = 12; // nejvýš tolik slov smí být mezi prvním a posledním slovem dotazu
+    const DAVKA = 30; // kolik stránek z Pagefindu projdeme naráz
+    const NA_STRANKU = 3; // nejvýš tolik míst z jedné stránky
+    const AUTOMATICKY = 150; // tolik stránek projdeme bez klikání, když se nic nenajde
+    const VYNECHAT = new Set(['a', 'i', 'k', 'o', 's', 'u', 'v', 'z', 'na', 'do', 'od', 'za', 've', 'se', 'si', 'ze', 'ke', 'po', 'pro', 'pri', 'nad', 'pod', 'pred', 'mezi', 'the']);
+    const KONCOVKY = ['ami', 'emi', 'ymi', 'imi', 'ech', 'ich', 'ach', 'ych', 'ove', 'ovi', 'em', 'ou', 'um', 'ym', 'im', 'ho', 'mu'];
+
+    const formular = document.getElementById('hledani-formular');
+    const pole = document.getElementById('hledani-pole');
+    const vystup = document.getElementById('hledani-vysledky');
+    const chyba = document.getElementById('hledani-chyba');
+
+    const bezDiakritiky = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const cisty = (s) => bezDiakritiky(s).replace(/[^\p{L}\p{N}]+/gu, '');
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+    /* Zkrácení o koncovku, aby předpona chytla i jiné pády. Kmen má aspoň 4 znaky,
+       zkratky a čísla zůstávají celé. */
+    function kmen(slovo) {
+      if (slovo.length < 5 || /\d/.test(slovo)) return slovo;
+      let s = slovo;
+      for (const k of KONCOVKY) {
+        if (s.endsWith(k) && s.length - k.length >= 4) { s = s.slice(0, -k.length); break; }
+      }
+      const bezSamohlasek = s.replace(/[aeiouy]+$/, '');
+      if (bezSamohlasek.length >= 4) s = bezSamohlasek;
+      return s;
+    }
+
+    /* Části slova: štítky bez mezery („ParkováníDoprava“) a slova se spojovníkem
+       se dělí, každá část se porovnává od začátku. */
+    function castiSlova(slovo) {
+      return slovo
+        .split(/(?<=\p{Ll})(?=\p{Lu})|[^\p{L}\p{N}]+/u)
+        .map(cisty)
+        .filter(Boolean);
+    }
+    function shodaSlova(slovo, terminy) {
+      const casti = castiSlova(slovo);
+      const nalez = [];
+      for (let t = 0; t < terminy.length; t++) {
+        if (casti.some((c) => c.startsWith(terminy[t]))) nalez.push(t);
+      }
+      return nalez;
+    }
+
+    function rozeberDotaz(dotaz) {
+      const text = dotaz.trim();
+      const fraze = /^["„“”].+["“”]$/.test(text);
+      const slova = text
+        .replace(/["„“”]/g, ' ')
+        .split(/\s+/)
+        .map(cisty)
+        .filter(Boolean);
+      const vyznamna = slova.filter((s) => !VYNECHAT.has(s));
+      /* U fráze v uvozovkách se nic nevynechává: spojky a předložky mají
+         v textu svou pozici a přesná shoda je potřebuje („Zdroje a poděkování“). */
+      const pouzita = fraze ? slova : vyznamna.length ? vyznamna : slova;
+      const terminy = pouzita.map(kmen);
+      return { text, fraze, slova, terminy: fraze ? terminy : [...new Set(terminy)] };
+    }
+
+    /* Slova obsahu ve stejném dělení, v jakém Pagefind počítá pozice
+       (`location` u kotev). */
+    function pripravStranku(data, terminy) {
+      const slova = data.content.split(/\s+/);
+      const shody = []; // [pozice, index termínu]
+      for (let i = 0; i < slova.length; i++) {
+        const t = shodaSlova(slova[i], terminy);
+        for (const k of t) shody.push([i, k]);
+      }
+      const nadpisy = (data.anchors || [])
+        .filter((a) => /^h[2-6]$/i.test(a.element) && a.id && a.text)
+        .sort((a, b) => a.location - b.location);
+      return { slova, shody, nadpisy };
+    }
+
+    /* Nejkratší úseky, ve kterých jsou všechny termíny. */
+    function najdiMista(shody, pocetTerminu, fraze, nadpisy) {
+      const mista = [];
+      if (pocetTerminu === 1) {
+        for (const [i] of shody) mista.push({ od: i, do: i, presne: true });
+        return mista;
+      }
+      const pocty = new Array(pocetTerminu).fill(0);
+      let chybi = pocetTerminu;
+      let l = 0;
+      for (let r = 0; r < shody.length; r++) {
+        if (pocty[shody[r][1]]++ === 0) chybi--;
+        while (chybi === 0) {
+          const od = shody[l][0];
+          const kon = shody[r][0];
+          if (kon - od <= OKNO && !nadpisMezi(nadpisy, od, kon)) {
+            /* Přesná fráze: termíny jdou po sobě ve stejném pořadí jako v dotazu. */
+            let presne = kon - od === pocetTerminu - 1;
+            if (presne) {
+              for (let k = 0; k < pocetTerminu; k++) {
+                if (!shody.some(([p, t]) => p === od + k && t === k)) { presne = false; break; }
+              }
+            }
+            const posledni = mista[mista.length - 1];
+            if (posledni && od <= posledni.do) {
+              if (kon - od < posledni.do - posledni.od || (presne && !posledni.presne)) mista[mista.length - 1] = { od, do: kon, presne };
+            } else mista.push({ od, do: kon, presne });
+          }
+          if (--pocty[shody[l][1]] === 0) chybi++;
+          l++;
+        }
+      }
+      return fraze ? mista.filter((m) => m.presne) : mista;
+    }
+
+    /* Úsek nesmí přes hranici pododdílu: jinak by se spojil štítek jednoho
+       bodu usnesení s názvem dalšího. */
+    function nadpisMezi(nadpisy, od, kon) {
+      return nadpisy.some((n) => n.location > od && n.location <= kon);
+    }
+
+    function nadpisPro(nadpisy, pozice) {
+      let nalezeny = null;
+      for (const n of nadpisy) {
+        if (n.location <= pozice) nalezeny = n;
+        else break;
+      }
+      return nalezeny;
+    }
+
+    function ukazka(slova, od, kon, terminy) {
+      const zacatek = Math.max(0, od - 10);
+      const konec = Math.min(slova.length, Math.max(kon + 14, zacatek + 30));
+      const casti = [];
+      for (let i = zacatek; i < konec; i++) {
+        const shoda = shodaSlova(slova[i], terminy).length > 0;
+        casti.push(shoda ? `<mark>${esc(slova[i])}</mark>` : esc(slova[i]));
+      }
+      return (zacatek > 0 ? '… ' : '') + casti.join(' ') + (konec < slova.length ? ' …' : '');
+    }
+
+    /* Jedna stránka z Pagefindu → místa k zobrazení a úroveň:
+       0 přesná fráze, 1 všechna slova u sebe, 2 slova daleko od sebe. */
+    function vyhodnot(data, dotaz) {
+      const { terminy, fraze } = dotaz;
+      const { slova, shody, nadpisy } = pripravStranku(data, terminy);
+      const mista = najdiMista(shody, terminy.length, fraze, nadpisy);
+      const titulekStranky = data.meta?.title || data.url;
+      if (!mista.length) {
+        const prvni = shody.length ? shody[0][0] : 0;
+        return {
+          uroven: 2,
+          titulekStranky,
+          polozky: [{ titulek: titulekStranky, url: data.url, ukazka: shody.length ? ukazka(slova, prvni, prvni, terminy) : esc(data.excerpt || '') }],
+        };
+      }
+      /* Jedno místo na pododdíl; přesná fráze a kratší úsek mají přednost. */
+      const podleOddilu = new Map();
+      for (const m of mista) {
+        const n = nadpisPro(nadpisy, m.od);
+        const klic = n ? n.id : '';
+        const drivejsi = podleOddilu.get(klic);
+        if (!drivejsi || (m.presne && !drivejsi.m.presne)) podleOddilu.set(klic, { m, n });
+      }
+      const vybrane = [...podleOddilu.values()]
+        .sort((a, b) => Number(b.m.presne) - Number(a.m.presne) || a.m.od - b.m.od)
+        .slice(0, NA_STRANKU);
+      const polozky = vybrane.map(({ m, n }) => ({
+        titulek: n ? n.text : titulekStranky,
+        url: n ? `${data.url}#${n.id}` : data.url,
+        ukazka: ukazka(slova, m.od, m.do, terminy),
+      }));
+      const presne = vybrane.some((v) => v.m.presne) && terminy.length > 1;
+      return { uroven: presne ? 0 : 1, titulekStranky, polozky, dalsich: podleOddilu.size - vybrane.length };
+    }
+
+    let pagefind = null;
+    async function nactiPagefind() {
+      if (pagefind) return pagefind;
+      pagefind = await import('/pagefind/pagefind.js');
+      await pagefind.options({ excerptLength: 30 });
+      pagefind.init();
+      return pagefind;
+    }
+
+    let poradi = 0; // novější dotaz ruší starší
+    let stav = null;
+
+    async function hledej(dotazText) {
+      const moje = ++poradi;
+      const dotaz = rozeberDotaz(dotazText);
+      if (!dotaz.terminy.length) {
+        vystup.innerHTML = '';
+        stav = null;
         return;
       }
-      var ui = new window.PagefindUI({
-        element: '#hledani',
-        showSubResults: true,
-        showImages: false,
-        excerptLength: 24,
-        translations: {
-          placeholder: 'Hledat v přehledech',
-          clear_search: 'Vymazat',
-          load_more: 'Načíst další výsledky',
-          search_label: 'Hledat na tomto webu',
-          filters_label: 'Filtry',
-          zero_results: 'Pro výraz [SEARCH_TERM] se nic nenašlo',
-          many_results: 'Nalezeno [COUNT] výsledků pro [SEARCH_TERM]',
-          one_result: 'Nalezen [COUNT] výsledek pro [SEARCH_TERM]',
-          alt_search: 'Pro [SEARCH_TERM] se nic nenašlo. Zobrazeny výsledky pro [DIFFERENT_TERM]',
-          search_suggestion: 'Pro [SEARCH_TERM] se nic nenašlo. Zkuste některý z těchto dotazů:',
-          searching: 'Hledám [SEARCH_TERM]…',
-        },
-      });
-      /* Dotaz z adresy (`/hledat?q=…`) — posílá ho hledání na úvodní stránce
-         a dá se tak poslat i odkazem. */
+      vystup.innerHTML = `<p class="hledani-vysledky__stav">Hledám ${esc(dotaz.text)}…</p>`;
+      let pf;
       try {
-        var q = new URLSearchParams(window.location.search).get('q');
-        if (q) ui.triggerSearch(q);
+        pf = await nactiPagefind();
       } catch (e) {
-        /* starý prohlížeč — pole zůstane prázdné */
+        vystup.innerHTML = '';
+        chyba.hidden = false;
+        return;
       }
+      const dotazPagefind = dotaz.fraze ? `"${dotaz.slova.join(' ')}"` : dotaz.terminy.join(' ');
+      const nalez = await pf.search(dotazPagefind);
+      if (moje !== poradi) return;
+      stav = { dotaz, vysledky: nalez?.results ?? [], hotovo: 0, stranky: [], cast: null, moje };
+      await zpracujDalsi();
+    }
+
+    async function zpracujDalsi() {
+      const s = stav;
+      const cil = s.hotovo + DAVKA;
+      let dobre = 0;
+      /* Když v dávce skoro nic není, projdeme rovnou další (nejvýš AUTOMATICKY stránek),
+         ať člověk nekliká naprázdno. */
+      do {
+        const davka = s.vysledky.slice(s.hotovo, s.hotovo + DAVKA);
+        const data = await Promise.all(davka.map((r) => r.data()));
+        if (s.moje !== poradi) return;
+        data.forEach((d, i) => s.stranky.push({ ...vyhodnot(d, s.dotaz), rank: s.hotovo + i }));
+        s.hotovo += davka.length;
+        dobre = s.stranky.filter((p) => p.uroven < 2).length;
+      } while (s.hotovo < s.vysledky.length && dobre < 10 && (s.hotovo < cil || s.hotovo < AUTOMATICKY));
+      if (s.dotaz.terminy.length > 1 && !s.dotaz.fraze && s.hotovo >= s.vysledky.length && dobre < 5 && !s.cast) {
+        s.cast = await castDotazu(s);
+        if (s.moje !== poradi) return;
+      }
+      vykresli();
+    }
+
+    /* Když všechna slova u sebe skoro nic nenajdou, ukážeme stránky aspoň s částí slov. */
+    async function castDotazu(s) {
+      const pf = await nactiPagefind();
+      const uz = new Set(s.vysledky.map((r) => r.id));
+      const nalezene = new Map();
+      for (let t = 0; t < s.dotaz.terminy.length; t++) {
+        const r = await pf.search(s.dotaz.terminy[t]);
+        for (const x of (r?.results ?? []).slice(0, 8)) {
+          if (uz.has(x.id)) continue;
+          const z = nalezene.get(x.id) || { x, ma: new Set(), score: 0 };
+          z.ma.add(t);
+          z.score += x.score;
+          nalezene.set(x.id, z);
+        }
+      }
+      const vybrane = [...nalezene.values()].sort((a, b) => b.ma.size - a.ma.size || b.score - a.score).slice(0, 8);
+      const data = await Promise.all(vybrane.map((z) => z.x.data()));
+      return data.map((d, i) => {
+        const chybi = s.dotaz.slova.filter((w, j) => !VYNECHAT.has(w) && ![...vybrane[i].ma].some((t) => kmen(w) === s.dotaz.terminy[t]));
+        return { titulek: d.meta?.title || d.url, url: d.url, ukazka: d.excerpt, chybi };
+      });
+    }
+
+    function polozkaHtml(p, strana) {
+      const kontext = p.titulek !== strana ? `<span class="nalez__stranka">${esc(strana)}</span>` : '';
+      return (
+        `<li class="nalez"><a class="nalez__titulek" href="${esc(p.url)}">${esc(p.titulek)}</a>` +
+        kontext +
+        `<p class="nalez__ukazka">${p.ukazka}</p></li>`
+      );
+    }
+
+    function seznam(stranky) {
+      return stranky.flatMap((s) => s.polozky.map((p) => polozkaHtml(p, s.titulekStranky))).join('');
+    }
+
+    function cislo(n, jedna, dve, pet) {
+      return `${n} ${n === 1 ? jedna : n >= 2 && n <= 4 ? dve : pet}`;
+    }
+
+    function vykresli() {
+      const s = stav;
+      const { dotaz } = s;
+      const dobre = s.stranky.filter((p) => p.uroven < 2).sort((a, b) => a.uroven - b.uroven || a.rank - b.rank);
+      const daleko = s.stranky.filter((p) => p.uroven === 2);
+      const mist = dobre.reduce((n, p) => n + p.polozky.length, 0);
+      let html = '';
+      if (mist) {
+        const kde = dotaz.terminy.length > 1 && !dotaz.fraze ? ', kde jsou všechna slova u sebe' : '';
+        const zatim = s.hotovo < s.vysledky.length ? 'Zatím ' : '';
+        html += `<p class="hledani-vysledky__stav">${zatim}${cislo(mist, 'místo', 'místa', 'míst')} na ${cislo(dobre.length, 'stránce', 'stránkách', 'stránkách')}${kde}.</p>`;
+        html += `<ol class="nalezy">${seznam(dobre)}</ol>`;
+      } else {
+        html += `<p class="hledani-vysledky__stav">Pro „${esc(dotaz.text)}“ jsme nic nenašli${dotaz.terminy.length > 1 ? ' tam, kde by byla všechna slova u sebe' : ''}.</p>`;
+      }
+      if (s.hotovo < s.vysledky.length) {
+        html += `<p><button class="tlacitko" type="button" id="hledani-dalsi">Projít další stránky (zbývá ${s.vysledky.length - s.hotovo})</button></p>`;
+      }
+      if (daleko.length) {
+        html +=
+          `<details class="hledani-oddel"><summary>Jen část dotazu: slova jsou na stránce daleko od sebe (${cislo(daleko.length, 'stránka', 'stránky', 'stránek')})</summary>` +
+          `<ol class="nalezy">${seznam(daleko)}</ol></details>`;
+      }
+      if (s.cast && s.cast.length) {
+        html +=
+          `<h2 class="hledani-oddel__nadpis">Jen část dotazu</h2><ol class="nalezy">` +
+          s.cast
+            .map(
+              (p) =>
+                `<li class="nalez"><a class="nalez__titulek" href="${esc(p.url)}">${esc(p.titulek)}</a>` +
+                (p.chybi.length ? `<span class="nalez__stranka">Chybí: ${p.chybi.map(esc).join(', ')}</span>` : '') +
+                `<p class="nalez__ukazka">${p.ukazka}</p></li>`,
+            )
+            .join('') +
+          `</ol>`;
+      }
+      vystup.innerHTML = html;
+      const dalsi = document.getElementById('hledani-dalsi');
+      if (dalsi) dalsi.addEventListener('click', () => { dalsi.disabled = true; zpracujDalsi(); });
+    }
+
+    function zapisDoAdresy(q) {
+      const u = new URL(window.location.href);
+      if (q) u.searchParams.set('q', q);
+      else u.searchParams.delete('q');
+      history.replaceState(null, '', u.pathname + u.search);
+    }
+
+    let casovac = null;
+    pole.addEventListener('input', () => {
+      clearTimeout(casovac);
+      casovac = setTimeout(() => {
+        zapisDoAdresy(pole.value.trim());
+        hledej(pole.value);
+      }, 300);
     });
+    pole.addEventListener('focus', () => { nactiPagefind().catch(() => {}); }, { once: true });
+    formular.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearTimeout(casovac);
+      zapisDoAdresy(pole.value.trim());
+      hledej(pole.value);
+    });
+
+    /* Dotaz z adresy (`/hledat?q=…`): posílá ho hledání na úvodní stránce
+       a odkazuje na něj SearchAction ve strukturovaných datech. */
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) {
+      pole.value = q;
+      hledej(q);
+    }
   </script>
 </Zaklad>
+
+<style>
+  .hledani {
+    margin: 0 0 1.5rem;
+    max-width: 44rem;
+  }
+  .hledani__popisek {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .hledani__radek {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .hledani__pole {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 1.1rem;
+    padding: 0.55rem 0.7rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .hledani__pole:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .hledani__napoveda {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    margin: 0.5rem 0 0;
+  }
+  .hledani-vysledky {
+    max-width: 44rem;
+  }
+  .hledani-vysledky :global(.hledani-vysledky__stav) {
+    color: var(--ink-soft);
+  }
+  .hledani-vysledky :global(.nalezy) {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+  }
+  .hledani-vysledky :global(.nalez) {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .hledani-vysledky :global(.nalez__titulek) {
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  .hledani-vysledky :global(.nalez__stranka) {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+    margin-top: 0.15rem;
+  }
+  .hledani-vysledky :global(.nalez__ukazka) {
+    margin: 0.35rem 0 0;
+    font-size: 0.95rem;
+  }
+  .hledani-vysledky :global(mark) {
+    background: var(--zlata-svetla);
+    color: inherit;
+    padding: 0 0.1em;
+  }
+  .hledani-vysledky :global(.hledani-oddel) {
+    margin: 1.5rem 0;
+    border-top: 2px solid var(--rule);
+    padding-top: 0.8rem;
+  }
+  .hledani-vysledky :global(.hledani-oddel summary) {
+    cursor: pointer;
+    color: var(--ink-soft);
+  }
+  .hledani-vysledky :global(.hledani-oddel__nadpis) {
+    margin-top: 2rem;
+    border-top: 2px solid var(--rule);
+    padding-top: 0.8rem;
+    font-size: 1.1rem;
+  }
+</style>

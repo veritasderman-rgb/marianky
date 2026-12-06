@@ -15,6 +15,7 @@
  * smluv — tedy jen smlouvy nad zákonný limit, ne všechny dotace.
  */
 import { nactiJson, type Stav } from './data';
+import { bezVerzalek } from './text';
 
 type Zaznam = Record<string, unknown>;
 const pole = (v: unknown): Zaznam[] =>
@@ -127,26 +128,6 @@ export interface MestskeOrganizace {
   stranou: { nazev: string; poznamka: string | null }[];
 }
 
-/** „TECHNICKÝ A DOPRAVNÍ SERVIS, s.r.o. (TDS)“ → čitelný zápis bez křiku. */
-function uhladNazev(n: string): string {
-  let prvni = true;
-  return n
-    .split(' ')
-    .map((slovo) => {
-      const pismena = slovo.replace(/[^\p{L}]/gu, '');
-      // Jen slova psaná celá verzálkami; „s.r.o.“ a běžná slova zůstávají.
-      if (!pismena || pismena !== pismena.toUpperCase() || pismena === pismena.toLowerCase()) return slovo;
-      if (slovo.startsWith('(')) return slovo; // zkratka v závorce: (TDS)
-      const bylPrvni = prvni;
-      prvni = false;
-      if (bylPrvni) return slovo[0] + slovo.slice(1).toLowerCase();
-      if (pismena.length >= 2 && pismena.length <= 3) return slovo; // ZŠ, MŠ
-      return slovo.toLowerCase();
-    })
-    .join(' ')
-    .replace(/mariánské lázně/g, 'Mariánské Lázně');
-}
-
 export function nactiOrganizace(): MestskeOrganizace {
   const h = nactiJson<Zaznam>('diagramy/holding.json', {});
   const skupiny: SkupinaOrganizaci[] = pole(h.data.skupiny)
@@ -157,7 +138,7 @@ export function nactiOrganizace(): MestskeOrganizace {
       organizace: pole(s.deti)
         .map((d) => ({
           ico: text(d.id),
-          nazev: uhladNazev(text(d.nazev) ?? ''),
+          nazev: bezVerzalek(text(d.nazev)),
           smluv: cislo(d.hodnota),
         }))
         .filter((o) => o.nazev),

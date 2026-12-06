@@ -2,7 +2,10 @@
 import Zaklad from '../../layouts/Zaklad.astro';
 import StavDat from '../../components/StavDat.astro';
 import { nactiCisla, nactiClanky } from '../../lib/data';
+import Odpoved from '../../components/Odpoved.astro';
 import { cislo, sklonuj } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+import { hlavniTitulky, oznaceniCisla } from '../../lib/zpravodaj';
 
 const zCisel = nactiCisla();
 const zClanku = nactiClanky();
@@ -15,6 +18,26 @@ for (const c of clanky) clankuVCisle.set(c.cislo, (clankuVCisle.get(c.cislo) ?? 
 
 const roky = [...new Set(cisla.map((c) => c.rok))].sort((a, b) => b - a);
 const sOcr = cisla.filter((c) => c.ocr).length;
+
+const clankyPoCislech = new Map<string, typeof clanky>();
+for (const a of clanky) {
+  const v = clankyPoCislech.get(a.cislo) ?? [];
+  v.push(a);
+  clankyPoCislech.set(a.cislo, v);
+}
+const hlavni = new Map(cisla.map((c) => [c.id, hlavniTitulky(clankyPoCislech.get(c.id) ?? [])]));
+
+const rozsahLet = roky.length > 0 ? (roky.length === 1 ? String(roky[0]) : `${roky[roky.length - 1]} až ${roky[0]}`) : '';
+const najnovejsi = cisla[0];
+const veta =
+  cisla.length > 0
+    ? `V archivu je ${cislo(cisla.length)} ${sklonuj(cisla.length, 'číslo', 'čísla', 'čísel')} Městského zpravodaje z let ${rozsahLet} a ${cislo(clanky.length)} ${sklonuj(clanky.length, 'rozebraný článek', 'rozebrané články', 'rozebraných článků')}. Nejnovější je číslo ${oznaceniCisla(najnovejsi)}.`
+    : '';
+const popis = popisZDat(
+  cisla.length > 0
+    ? `Archiv Městského zpravodaje Mariánské Lázně: ${cislo(cisla.length)} čísel z let ${rozsahLet}, ${cislo(clanky.length)} rozebraných článků. U každého čísla tři hlavní titulky a odkaz na originální PDF.`
+    : 'Archiv Městského zpravodaje Mariánské Lázně.',
+);
 ---
 
 <Zaklad
@@ -22,7 +45,18 @@ const sOcr = cisla.filter((c) => c.ocr).length;
   aktivni="zpravodaj"
   nadpis="Městský zpravodaj"
   uvod="Archiv čísel Městského zpravodaje rozebraný na články. Originální PDF najdete na webu města. Inzerci nezpracováváme."
+  popis={popis}
+  drobecky={[{ nazev: 'Zpravodaj' }]}
+  jsonLd={jsonLdDataset({
+    nazev: 'Archiv Městského zpravodaje Mariánské Lázně',
+    popis,
+    url: '/zpravodaj',
+    zdroj: [{ nazev: 'Městský zpravodaj, PDF na webu města', url: 'https://www.muml.cz' }],
+    klicovaSlova: ['Městský zpravodaj', 'Mariánské Lázně'],
+  })}
 >
+  {veta && <Odpoved veta={veta} />}
+
   <StavDat
     stav={zCisel.stav}
     zdroj={zCisel.zdroj}
@@ -69,6 +103,13 @@ const sOcr = cisla.filter((c) => c.ocr).length;
                       )}
                       {c.ocr && <span>text ze skenu (OCR)</span>}
                     </div>
+                    {(hlavni.get(c.id) ?? []).length > 0 && (
+                      <ul class="hlavni-titulky" aria-label={`Hlavní titulky čísla ${oznaceniCisla(c)}`}>
+                        {(hlavni.get(c.id) ?? []).map((t) => (
+                          <li>{t}</li>
+                        ))}
+                      </ul>
+                    )}
                     {c.url && (
                       <div class="polozka__meta">
                         <a href={c.url} rel="noreferrer noopener">Originál PDF na webu města</a>
@@ -83,3 +124,13 @@ const sOcr = cisla.filter((c) => c.ocr).length;
     )
   }
 </Zaklad>
+
+<style>
+  .hlavni-titulky {
+    margin: 0.4rem 0 0.2rem;
+    padding-left: 1.2rem;
+  }
+  .hlavni-titulky li {
+    margin: 0.15rem 0;
+  }
+</style>

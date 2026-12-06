@@ -13,6 +13,7 @@ import Dlazdice from '../../components/Dlazdice.astro';
 import GrafKarta from '../../components/GrafKarta.astro';
 import CasovaOsa from '../../components/CasovaOsa.astro';
 import JakPocitame from '../../components/JakPocitame.astro';
+import Odpoved from '../../components/Odpoved.astro';
 import type { Varianta } from '../../components/GrafKarta.astro';
 import type { Polozka } from '../../components/Dlazdice.astro';
 import { jednou } from '../../lib/cache';
@@ -30,7 +31,9 @@ import { grafVodorovny } from '../../lib/grafy';
 import { grafSpojnice } from '../../lib/grafy_rady';
 import { udalost, type UdalostOsy } from '../../lib/osa';
 import { cislo, datumVolneKratke, kc, kcZkraceno, polidstiData, sklonuj } from '../../lib/format';
-import { spojStavy } from '../../lib/data';
+import { nactiProtistrany, spojStavy } from '../../lib/data';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+import { bezVerzalek } from '../../lib/text';
 
 const zSubjektu = jednou('firmy-subjekty', nactiSubjektyFirem);
 const zDulezitych = jednou('firmy-dulezite', () => nactiDulezite(kc, cislo));
@@ -140,7 +143,7 @@ const udalostiFirem: UdalostOsy[] = naOse.map((f) =>
     datum_do: f.zanik,
     presnost: 'den',
     druh: 'firma',
-    nadpis: f.nazev,
+    nadpis: bezVerzalek(f.nazev),
     odkaz: `/firmy/${f.klic}`,
     zdroj: 'rejstřík ARES',
     jistota: 'fakt',
@@ -149,18 +152,65 @@ const udalostiFirem: UdalostOsy[] = naOse.map((f) =>
   }),
 );
 
+/* ── Komu město platí ──────────────────────────────────────────────────
+   Firmy se sídlem ve městě a částka od města z registru smluv. Bere se jen
+   směr „město platí“. Platby z firem městu a smlouvy bez určeného směru se
+   do pořadí nepočítají. */
+
+const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
+const NEJVYSE_PLATEB = 15;
+const klicProtistran = jednou(
+  'protistrany-klice',
+  () => new Set((jednou('protistrany', nactiProtistrany).data.protistrany ?? []).map((p) => p.klic)),
+);
+const platby = zMesta.data.firmy
+  .filter((f) => f.smer === 'vydaj' && (f.celkem ?? 0) > 0)
+  .sort((a, b) => (b.celkem ?? 0) - (a.celkem ?? 0));
+const nejvetsiPlatby = platby.slice(0, NEJVYSE_PLATEB);
+const nejvetsiMimoHolding = platby.find((f) => !f.mestskyHolding) ?? null;
+const celkemPlatby = platby.reduce((s, f) => s + (f.celkem ?? 0), 0);
+const celkemHolding = platby.filter((f) => f.mestskyHolding).reduce((s, f) => s + (f.celkem ?? 0), 0);
+const odkazFirmy = (ico: string): string | null =>
+  klicoveDulezitych.has(ico) ? `/firmy/${ico}` : klicProtistran.has(ico) ? `/penize/${ico}` : null;
+
+const stavK = zMesta.data.generovano;
+const vetaOdpovedi =
+  platby.length > 0
+    ? `Z firem se sídlem ve městě má s městem smlouvy v nejvyšší hodnotě firma ${bezVerzalek(platby[0].nazev)}, ${kcZkraceno(platby[0].celkem, true)}.${
+        nejvetsiMimoHolding && nejvetsiMimoHolding !== platby[0]
+          ? ` Z firem mimo městský holding je první ${bezVerzalek(nejvetsiMimoHolding.nazev)}, ${kcZkraceno(nejvetsiMimoHolding.celkem, true)}.`
+          : ''
+      } Smlouvy města s firmami se sídlem ve městě mají hodnotu ${kcZkraceno(celkemPlatby, true)} (${cislo(platby.length)} ${sklonuj(platby.length, 'firma', 'firmy', 'firem')}).`
+    : `Firem se sídlem ve městě je ${cislo(souhrn.celkem ?? vsechny.length)}. Platby města jim zatím v datech nemáme.`;
+const popisStranky = popisZDat(
+  platby.length > 0
+    ? `Komu město Mariánské Lázně platí z firem, které tu sídlí: ${bezVerzalek(platby[0].nazev)} ${kcZkraceno(platby[0].celkem, true)}, ${cislo(platby.length)} firem celkem. Podle registru smluv a ARES.`
+    : `Firmy se sídlem v Mariánských Lázních: ${cislo(souhrn.celkem ?? vsechny.length)} podle rejstříku ARES.`,
+);
+
 /* ── Výpis firem ───────────────────────────────────────────────────────── */
 
-const MAX_VYPIS = 400;
+const MAX_VYPIS = 200;
 const vypis = vsechny.slice(0, MAX_VYPIS);
-const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
 ---
 
 <Zaklad
   titulek="Firmy ve městě"
   aktivni="firmy"
-  nadpis="Firmy se sídlem ve městě"
-  uvod="Firmy a podnikatelé se sídlem ve městě podle rejstříku ARES, jejich obory a kdy vznikali a zanikali. Zvlášť uvádíme firmy s doloženým vztahem k městu a u každé píšeme, podle čeho jsme ji vybrali."
+  nadpis="Komu město platí z firem ve městě"
+  uvod="Firmy se sídlem ve městě, od města nejlépe placené první. Níž jsou obory, vznik a zánik firem a seznam všech."
+  popis={popisStranky}
+  jsonLd={jsonLdDataset({
+    nazev: 'Firmy se sídlem v Mariánských Lázních a platby města',
+    popis: popisStranky,
+    url: '/firmy',
+    zdroj: [
+      { nazev: 'Registr smluv', url: 'https://smlouvy.gov.cz' },
+      { nazev: 'Rejstřík ekonomických subjektů ARES', url: 'https://ares.gov.cz' },
+    ],
+    stavK,
+    klicovaSlova: ['firmy', 'registr smluv', 'ARES', 'Mariánské Lázně'],
+  })}
 >
   <StavDat
     stav={zSubjektu.stav}
@@ -174,11 +224,176 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
   {
     maData && (
       <>
+        <Odpoved veta={vetaOdpovedi} stavK={stavK} zdroj="registr smluv a rejstřík ARES" />
+
+        {nejvetsiPlatby.length > 0 && (
+          <section class="karta">
+            <h2 class="karta__nadpis">Komu město platí</h2>
+            <p class="karta__podnadpis">
+              {cislo(nejvetsiPlatby.length)} nejlépe placených z {cislo(platby.length)}{' '}
+              {sklonuj(platby.length, 'firmy', 'firem', 'firem')} se sídlem ve městě. Částka je součet smluv
+              v registru smluv, kde město nebo jeho organizace firmě platí. Smlouvy bez uvedené ceny se
+              nepočítají.
+            </p>
+            <div class="tabulka-obal">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Firma</th>
+                    <th scope="col">Komu patří</th>
+                    <th scope="col" class="cislo">Od města</th>
+                    <th scope="col" class="cislo">Smluv</th>
+                    <th scope="col" class="cislo">Roky</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {nejvetsiPlatby.map((f) => {
+                    const odkaz = odkazFirmy(f.ico);
+                    const nazev = bezVerzalek(f.nazev);
+                    return (
+                      <tr>
+                        <td>
+                          {odkaz ? <a href={odkaz}>{nazev}</a> : nazev}
+                          <br />
+                          <span class="mono">{f.ico}</span>
+                        </td>
+                        <td>{f.mestskyHolding ? 'organizace města' : 'mimo město'}</td>
+                        <td class="cislo">{kc(f.celkem)}</td>
+                        <td class="cislo">{f.smluv === null ? '—' : cislo(f.smluv)}</td>
+                        <td class="cislo">
+                          {f.prvniRok !== null && f.posledniRok !== null ? `${f.prvniRok}–${f.posledniRok}` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p class="graf-poznamka">
+              Roky jsou první a poslední rok, ze kterého je v registru smlouva s firmou. Z{' '}
+              {kcZkraceno(celkemPlatby, true)}, na které znějí smlouvy města s firmami se sídlem ve městě, připadá{' '}
+              {kcZkraceno(celkemHolding, true)} na organizace města. Jde o hodnotu smluv, ne o doklad o zaplacení. Platba vlastní organizaci je něco jiného
+              než platba cizí firmě, proto je u každé firmy napsáno, komu patří.
+            </p>
+          </section>
+        )}
+
+        {zMesta.data.firmy.length > 0 && (
+          <section class="karta">
+            <h2 class="karta__nadpis">Kolik z peněz města zůstává ve městě</h2>
+            <p class="karta__podnadpis">
+              Z {cislo(zMesta.data.souhrn.protistranSIcem ?? 0)} firem s IČO, se kterými má město smlouvy, sídlí{' '}
+              {cislo(zMesta.data.souhrn.veMeste ?? 0)} ve městě a{' '}
+              {cislo(zMesta.data.souhrn.mimoMesto ?? 0)} mimo něj. Na místní firmy připadá{' '}
+              {kcZkraceno(zMesta.data.souhrn.objemVeMeste, true)} z celkových{' '}
+              {kcZkraceno(zMesta.data.souhrn.objemVsech, true)}.
+            </p>
+            <p class="graf-poznamka">
+              Organizace města poznáte podle sloupce „Vlastnictví“ v tabulce níž a podle sloupce „Komu
+              patří“ v tabulce výš.
+            </p>
+            {zMesta.data.metodika.length > 0 && (
+              <details class="tabulkovy-pohled">
+                <summary>Jak jsme firmy hledali v registru smluv</summary>
+                <dl class="metodika">
+                  {zMesta.data.metodika.map((m) => (
+                    <>
+                      <dt>{m.klic.replace(/_/g, ' ')}</dt>
+                      <dd>{m.text}</dd>
+                    </>
+                  ))}
+                </dl>
+              </details>
+            )}
+          </section>
+        )}
+
+        <section class="karta">
+          <h2 class="karta__nadpis">Firmy s doloženým vztahem k městu</h2>
+          <p class="karta__podnadpis">
+            {cislo(dulezite.length)} {sklonuj(dulezite.length, 'firma', 'firmy', 'firem')} z{' '}
+            {cislo(souhrn.celkem ?? vsechny.length)}. U každé píšeme, podle čeho jsme ji
+            vybrali.
+          </p>
+
+          {zDulezitych.data.poctyPodleKriteria.length > 0 && (
+            <p class="graf-poznamka">
+              Podle kritérií:{' '}
+              {zDulezitych.data.poctyPodleKriteria
+                .map((k) => `${k.nazev} ${cislo(k.pocet)}`)
+                .join(' · ')}
+              . Jedna firma může splnit víc kritérií najednou, součet je proto vyšší než počet firem.
+            </p>
+          )}
+
+          {dulezite.length === 0 ? (
+            <p>Zatím tu žádnou firmu nemáme.</p>
+          ) : (
+            <div class="tabulka-obal">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Firma</th>
+                    <th scope="col">IČO</th>
+                    <th scope="col">Podle čeho je vybraná</th>
+                    <th scope="col" class="cislo">Od města</th>
+                    <th scope="col">Vlastnictví</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dulezite.map((f) => (
+                    <tr>
+                      <td>
+                        <a href={`/firmy/${f.klic}`}>{bezVerzalek(f.nazev)}</a>
+                      </td>
+                      <td class="mono">{f.ico ?? 'bez IČO'}</td>
+                      <td>
+                        <ul class="duvody">
+                          {f.kriteria.map((k) => (
+                            <li>
+                              <span class="duvod__nazev">{k.nazev}</span>
+                              {k.detail && <span class="duvod__detail">: {k.detail}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td class="cislo">{f.odMesta === null ? '—' : kc(f.odMesta)}</td>
+                      <td>
+                        {f.mestskyHolding
+                          ? 'organizace města'
+                          : f.odMesta !== null
+                            ? 'mimo město'
+                            : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {zDulezitych.data.metodika.length > 0 && (
+            <details class="tabulkovy-pohled">
+              <summary>Podle čeho firmy vybíráme</summary>
+              <dl class="metodika">
+                {zDulezitych.data.metodika.map((m) => (
+                  <>
+                    <dt>{m.klic.replace(/_/g, ' ')}</dt>
+                    <dd>{polidstiData(m.text)}</dd>
+                  </>
+                ))}
+              </dl>
+            </details>
+          )}
+        </section>
+
+        <h2 id="ares">Firmy ve městě podle ARES</h2>
+
         <Dlazdice polozky={dlazdice} />
 
         <p class="graf-poznamka">
-          Že firma sídlí ve městě, samo o sobě nic neznamená. Není to zásluha ani důvod k podezření.
-          Odlišujeme jen firmy, které mají k městu doložený vztah, od těch, které tu mají jen adresu.
+          Samotné sídlo ve městě o firmě nic neříká. Zvlášť uvádíme firmy, které mají k městu doložený
+          vztah, a ostatní, které tu mají jen adresu.
           {souhrn.sidloMimoObec.pocet !== null && souhrn.sidloMimoObec.pocet > 0 && (
             <>
               {' '}U {cislo(souhrn.sidloMimoObec.pocet)} firem navíc platí, že{' '}
@@ -247,121 +462,11 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
           />
         )}
 
-        <section class="karta">
-          <h2 class="karta__nadpis">Firmy s doloženým vztahem k městu</h2>
-          <p class="karta__podnadpis">
-            {cislo(dulezite.length)} {sklonuj(dulezite.length, 'firma', 'firmy', 'firem')} z{' '}
-            {cislo(souhrn.celkem ?? vsechny.length)}. U každé píšeme, podle čeho jsme ji
-            vybrali.
-          </p>
-
-          {zDulezitych.data.poctyPodleKriteria.length > 0 && (
-            <p class="graf-poznamka">
-              Podle kritérií:{' '}
-              {zDulezitych.data.poctyPodleKriteria
-                .map((k) => `${k.nazev} ${cislo(k.pocet)}`)
-                .join(' · ')}
-              . Jedna firma může splnit víc kritérií najednou, součet je proto vyšší než počet firem.
-            </p>
-          )}
-
-          {dulezite.length === 0 ? (
-            <p>Zatím tu žádnou firmu nemáme.</p>
-          ) : (
-            <div class="tabulka-obal">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Firma</th>
-                    <th scope="col">IČO</th>
-                    <th scope="col">Podle čeho je vybraná</th>
-                    <th scope="col" class="cislo">Od města</th>
-                    <th scope="col">Vlastnictví</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dulezite.map((f) => (
-                    <tr>
-                      <td>
-                        <a href={`/firmy/${f.klic}`}>{f.nazev}</a>
-                      </td>
-                      <td class="mono">{f.ico ?? 'bez IČO'}</td>
-                      <td>
-                        <ul class="duvody">
-                          {f.kriteria.map((k) => (
-                            <li>
-                              <span class="duvod__nazev">{k.nazev}</span>
-                              {k.detail && <span class="duvod__detail">: {k.detail}</span>}
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                      <td class="cislo">{f.odMesta === null ? '—' : kc(f.odMesta)}</td>
-                      <td>
-                        {f.mestskyHolding
-                          ? 'organizace města'
-                          : f.odMesta !== null
-                            ? 'mimo město'
-                            : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {zDulezitych.data.metodika.length > 0 && (
-            <details class="tabulkovy-pohled">
-              <summary>Podle čeho firmy vybíráme</summary>
-              <dl class="metodika">
-                {zDulezitych.data.metodika.map((m) => (
-                  <>
-                    <dt>{m.klic.replace(/_/g, ' ')}</dt>
-                    <dd>{polidstiData(m.text)}</dd>
-                  </>
-                ))}
-              </dl>
-            </details>
-          )}
-        </section>
-
-        {zMesta.data.firmy.length > 0 && (
-          <section class="karta">
-            <h2 class="karta__nadpis">Kolik z peněz města zůstává ve městě</h2>
-            <p class="karta__podnadpis">
-              Z {cislo(zMesta.data.souhrn.protistranSIcem ?? 0)} firem s IČO, se kterými má město smlouvy, sídlí{' '}
-              {cislo(zMesta.data.souhrn.veMeste ?? 0)} ve městě a{' '}
-              {cislo(zMesta.data.souhrn.mimoMesto ?? 0)} mimo něj. Na místní firmy připadá{' '}
-              {kcZkraceno(zMesta.data.souhrn.objemVeMeste, true)} z celkových{' '}
-              {kcZkraceno(zMesta.data.souhrn.objemVsech, true)}.
-            </p>
-            <p class="graf-poznamka">
-              Velkou část peněz u místních firem dostávají vlastní organizace města, třeba technické
-              služby, kultura a sportoviště. Poznáte je podle sloupce „Vlastnictví“ v tabulce výš.
-              Příspěvek vlastní organizaci je něco jiného než platba cizí firmě.
-            </p>
-            {zMesta.data.metodika.length > 0 && (
-              <details class="tabulkovy-pohled">
-                <summary>Jak jsme firmy hledali v registru smluv</summary>
-                <dl class="metodika">
-                  {zMesta.data.metodika.map((m) => (
-                    <>
-                      <dt>{m.klic.replace(/_/g, ' ')}</dt>
-                      <dd>{m.text}</dd>
-                    </>
-                  ))}
-                </dl>
-              </details>
-            )}
-          </section>
-        )}
-
         {zDulezitych.data.zebricky.map((z) => (
           <section class="karta">
             <h2 class="karta__nadpis">{z.nazev}</h2>
             <p class="karta__podnadpis">
-              Žebříček přebíráme hotový. Je to řazení podle jednoho údaje a firmy tím nehodnotíme.
+              Řazeno podle jednoho údaje, přebíráme ho hotové ze zdroje.
             </p>
             <div class="tabulka-obal">
               <table>
@@ -377,9 +482,9 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
                     <tr>
                       <td>
                         {p.ico && klicoveDulezitych.has(p.ico) ? (
-                          <a href={`/firmy/${p.ico}`}>{p.nazev}</a>
+                          <a href={`/firmy/${p.ico}`}>{bezVerzalek(p.nazev)}</a>
                         ) : (
-                          p.nazev
+                          bezVerzalek(p.nazev)
                         )}
                       </td>
                       <td class="mono">{p.ico ?? '—'}</td>
@@ -417,7 +522,7 @@ const klicoveDulezitych = new Set(dulezite.map((f) => f.klic));
                   {vypis.map((f) => (
                     <tr>
                       <td>
-                        {klicoveDulezitych.has(f.klic) ? <a href={`/firmy/${f.klic}`}>{f.nazev}</a> : f.nazev}
+                        {klicoveDulezitych.has(f.klic) ? <a href={`/firmy/${f.klic}`}>{bezVerzalek(f.nazev)}</a> : bezVerzalek(f.nazev)}
                       </td>
                       <td class="mono">{f.ico ?? '—'}</td>
                       <td>{f.obor ?? 'v datech není'}</td>

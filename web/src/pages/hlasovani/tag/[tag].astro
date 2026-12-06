@@ -1,57 +1,75 @@
 ---
 import Zaklad from '../../../layouts/Zaklad.astro';
 import StavDat from '../../../components/StavDat.astro';
+import Odpoved from '../../../components/Odpoved.astro';
+import JakPocitame from '../../../components/JakPocitame.astro';
 import SeznamHlasovani from '../../../components/SeznamHlasovani.astro';
 import Sledovat from '../../../components/Sledovat.astro';
-import { nactiCiselnikTagu, nactiHlasovani, nactiProtistrany, type Tag } from '../../../lib/data';
-import { mapaTagu, spocitejTagy, zplostiHlasovani, type PolozkaHlasovani } from '../../../lib/prehledy';
-import { nactiVazbyHlasovani, vazbyPodleHlasovani } from '../../../lib/vazby';
-import { cislo, nazevOrganu, orderCs } from '../../../lib/format';
+import { nactiCiselnikTagu, type Tag } from '../../../lib/data';
+import { podkladyHlasovani } from '../_data';
+import { jeSporne } from '../../../lib/polozka_hlasovani';
+import { cislo, nazevOrganu } from '../../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../../lib/seo';
 
 export async function getStaticPaths() {
   const { data: ciselnik } = nactiCiselnikTagu();
-  const { data: soubory } = nactiHlasovani();
-  const polozky = zplostiHlasovani(soubory ?? []);
-  const pocty = spocitejTagy(polozky);
-
   // Stránka vzniká pro každý tag z číselníku, i pro ten bez záznamů — aby
   // odkaz nikdy nevedl na 404 a čtenář se dozvěděl, že k tématu zatím nic není.
-  return (ciselnik?.tagy ?? []).map((t) => ({
-    params: { tag: t.id },
-    props: {
-      tag: t,
-      polozky: polozky.filter((p) => p.tagy.includes(t.id)),
-      pocet: pocty.get(t.id) ?? 0,
-    },
-  }));
+  return (ciselnik?.tagy ?? []).map((t) => ({ params: { tag: t.id }, props: { tag: t } }));
 }
 
 interface Props {
   tag: Tag;
-  polozky: PolozkaHlasovani[];
-  pocet: number;
 }
 
-const { tag, polozky } = Astro.props as Props;
-const zHlasovani = nactiHlasovani();
-const zTagu = nactiCiselnikTagu();
-const ciselnikMapa = mapaTagu(zTagu.data?.tagy ?? []);
-const vazby = vazbyPodleHlasovani(nactiVazbyHlasovani().data.vazby);
-const zname = new Set((nactiProtistrany().data.protistrany ?? []).map((p) => p.klic));
-const organy = [...new Set(polozky.map((p) => p.organ))].sort(orderCs);
+const NA_STRANKU = 60;
+const { tag } = Astro.props as Props;
+const { zHlasovani, zTagu, vazby, zname, polozky: vsechny, ciselnik, stavK } = podkladyHlasovani();
+const polozky = vsechny.filter((p) => p.tagy.includes(tag.id));
+const sporna = polozky.filter(jeSporne);
+const organy = [...new Set(polozky.map((p) => p.organ))];
 const roky = [...new Set(polozky.map((p) => p.rok).filter((r): r is number => r !== null))].sort((a, b) => b - a);
+const sVazbou = polozky.filter((p) => (vazby.get(p.id)?.length ?? 0) > 0).length;
+const jenSporna = sporna.length > 0;
+
+const veta =
+  polozky.length === 0
+    ? `K tématu ${tag.nazev} zatím v datech žádné hlasování nemáme.`
+    : `K tématu ${tag.nazev} máme ${cislo(polozky.length)} hlasování ` +
+      `(${organy.map((o) => (o === 'rada' || o === 'zastupitelstvo' ? o : nazevOrganu(o))).join(' a ')}, ${roky[roky.length - 1]}–${roky[0]}), ` +
+      (jenSporna
+        ? `sporných z nich bylo ${cislo(sporna.length)}.`
+        : 'žádné z nich nebylo sporné.');
+
+const popis = popisZDat(
+  `Hlasování rady a zastupitelstva Mariánských Lázní k tématu ${tag.nazev}: ` +
+    `${cislo(polozky.length)} hlasování, z toho ${cislo(sporna.length)} sporných. ${tag.popis ?? ''}`,
+);
 ---
 
-<Zaklad titulek={`Hlasování — ${tag.nazev}`} aktivni="hlasovani" nadpis={`Hlasování: ${tag.nazev}`} uvod={tag.popis}>
+<Zaklad
+  titulek={`Hlasování: ${tag.nazev}`}
+  aktivni="hlasovani"
+  nadpis={`Hlasování: ${tag.nazev}`}
+  popis={popis}
+  noindex={polozky.length === 0}
+  drobecky={[{ nazev: 'Kdo rozhoduje' }, { nazev: 'Hlasování', cesta: '/hlasovani' }, { nazev: tag.nazev }]}
+  jsonLd={polozky.length > 0
+    ? jsonLdDataset({
+        nazev: `Hlasování rady a zastupitelstva Mariánských Lázní: ${tag.nazev}`,
+        popis,
+        url: `/hlasovani/tag/${tag.id}`,
+        zdroj: [{ nazev: 'Portál usnesení města Mariánské Lázně', url: 'https://usneseni.muml.cz' }],
+        stavK,
+        klicovaSlova: [tag.nazev, 'hlasování', 'Mariánské Lázně'],
+      })
+    : undefined}
+>
+  <Odpoved veta={veta} stavK={stavK} zdroj="portál usnesení města" zdrojUrl="https://usneseni.muml.cz" />
+
+  {tag.popis && <p class="uvod-tematu">{tag.popis}</p>}
+
   <div class="radek-akci">
-    <p class="pocet-vysledku">
-      {
-        polozky.length > 0
-          ? `${cislo(polozky.length)} hlasování · ${organy.map(nazevOrganu).join(' a ')} · roky ${roky[roky.length - 1]}–${roky[0]} · `
-          : ''
-      }
-      <a href={`/hlasovani?tema=${tag.id}`}>Otevřít se všemi filtry</a>
-    </p>
     <Sledovat tag={tag.id} nazev={tag.nazev} />
   </div>
 
@@ -71,14 +89,40 @@ const roky = [...new Set(polozky.map((p) => p.rok).filter((r): r is number => r 
   {
     polozky.length > 0 && (
       <SeznamHlasovani
-        polozky={polozky}
-        ciselnik={ciselnikMapa}
+        polozky={(jenSporna ? sporna : polozky).slice(0, NA_STRANKU)}
+        celkem={jenSporna ? sporna.length : polozky.length}
+        popisVychozi={jenSporna ? 'sporných hlasování' : 'hlasování'}
+        vychoziVse={!jenSporna}
+        ciselnik={ciselnik}
+        ciselnikSurovy={zTagu.data}
         vazby={vazby}
         zname={zname}
+        organy={organy}
+        roky={roky}
+        pevneTema={tag.id}
+        sVazbou={sVazbou}
         id={`seznam-${tag.id}`}
+        naStranku={NA_STRANKU}
+        mimoHledani
       />
     )
   }
 
+  <JakPocitame zdroje={['portál usnesení města Mariánské Lázně']} stavK={stavK}>
+    <p>
+      Jedno hlasování může patřit k víc tématům.
+      Sporné hlasování je takové, při kterém aspoň jeden přítomný člen hlasoval proti nebo se
+      zdržel. Ve výchozím výpisu ukazujeme jen sporná, pokud k tématu nějaká jsou. Jednomyslná
+      zobrazíte zaškrtnutím „I jednomyslná hlasování“.
+    </p>
+  </JakPocitame>
+
   <p><a href="/hlasovani">← Všechna hlasování</a> · <a href={`/temata/${tag.id}`}>Časová osa tématu</a></p>
 </Zaklad>
+
+<style>
+  .uvod-tematu {
+    max-width: 46rem;
+    color: var(--ink-soft);
+  }
+</style>

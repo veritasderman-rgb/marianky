@@ -3,74 +3,27 @@ import Zaklad from '../../layouts/Zaklad.astro';
 import StavDat from '../../components/StavDat.astro';
 import Sledovat from '../../components/Sledovat.astro';
 import CasovaOsa from '../../components/CasovaOsa.astro';
-import CastiPoCastech from '../../components/CastiPoCastech.astro';
-import { esc } from '../../lib/polozka_hlasovani';
-import { nactiCiselnikTagu, nactiClanky, nactiHlasovani, nactiUsneseni, type Tag } from '../../lib/data';
-import { zplostiHlasovani, zplostiUsneseni } from '../../lib/prehledy';
+import Odpoved from '../../components/Odpoved.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
+import { nactiUsneseni, type Tag } from '../../lib/data';
 import { nactiOsuTagu, popisModulu, slucUdalosti, udalost, type UdalostOsy } from '../../lib/osa';
-import { cislo, datumKratke, kc, nazevOrganu, nazevVysledku, orez } from '../../lib/format';
-
-interface Udalost {
-  datum: string;
-  druh: 'usneseni' | 'hlasovani' | 'clanek';
-  nadpis: string;
-  popis: string | null;
-  meta: string;
-  odkaz: string | null;
-}
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
+import {
+  NAZVY_DRUHU,
+  nactiDataTemat,
+  polozkaHtml,
+  rokyTematu,
+  vetaZaznamu,
+  type Udalost,
+} from '../../lib/temata';
+import { cislo, datum, datumVolne, sklonuj } from '../../lib/format';
 
 export async function getStaticPaths() {
-  const { data: ciselnik } = nactiCiselnikTagu();
-  const { data: usneseniSoubory } = nactiUsneseni();
-  const { data: hlasovaniSoubory } = nactiHlasovani();
-  const { data: clanky } = nactiClanky();
-
-  const usneseni = zplostiUsneseni(usneseniSoubory ?? []);
-  const hlasovani = zplostiHlasovani(hlasovaniSoubory ?? []);
-
-  return (ciselnik?.tagy ?? []).map((t) => {
-    const udalosti: Udalost[] = [];
-
-    for (const u of usneseni) {
-      if (!(u.tagy ?? []).includes(t.id)) continue;
-      udalosti.push({
-        datum: u.datum,
-        druh: 'usneseni',
-        nadpis: u.nazev,
-        popis: u.text ? orez(u.text, 180) : null,
-        meta: `${nazevOrganu(u.organ)} · bod ${u.cislo}${typeof u.castka_czk === 'number' ? ` · ${kc(u.castka_czk)}` : ''}`,
-        odkaz: u.url ?? null,
-      });
-    }
-
-    for (const h of hlasovani) {
-      if (!h.tagy.includes(t.id)) continue;
-      udalosti.push({
-        datum: h.datum,
-        druh: 'hlasovani',
-        nadpis: h.nazev,
-        popis: `${nazevVysledku(h.vysledek)}: pro ${h.pro}, proti ${h.proti}, zdrželo se ${h.zdrzel}`,
-        meta: `${nazevOrganu(h.organ)} · bod ${h.bod}`,
-        odkaz: `/hlasovani/tag/${t.id}`,
-      });
-    }
-
-    for (const c of clanky ?? []) {
-      if (!(c.tagy ?? []).includes(t.id)) continue;
-      const m = /^(\d{4})-(\d{2})/.exec(c.cislo ?? '');
-      udalosti.push({
-        datum: m ? `${m[1]}-${m[2]}-01` : '',
-        druh: 'clanek',
-        nadpis: c.nadpis,
-        popis: c.perex ? orez(c.perex, 180) : null,
-        meta: `Zpravodaj ${c.cislo}${c.strana ? `, strana ${c.strana}` : ''}`,
-        odkaz: `/zpravodaj/${c.cislo}`,
-      });
-    }
-
-    udalosti.sort((a, b) => b.datum.localeCompare(a.datum));
-    return { params: { tema: t.id }, props: { tag: t, udalosti } };
-  });
+  const { tagy, udalosti } = nactiDataTemat();
+  return tagy.map((t) => ({
+    params: { tema: t.id },
+    props: { tag: t, udalosti: udalosti.get(t.id) ?? [] },
+  }));
 }
 
 interface Props {
@@ -81,19 +34,50 @@ interface Props {
 const { tag, udalosti } = Astro.props as Props;
 const zUsneseni = nactiUsneseni();
 
-const nazvyDruhu: Record<Udalost['druh'], string> = {
-  usneseni: 'Usnesení',
-  hlasovani: 'Hlasování',
-  clanek: 'Zpravodaj',
+const roky = rokyTematu(udalosti);
+const pocetDruhu = (d: Udalost['druh']) => udalosti.filter((u) => u.druh === d).length;
+const nPrehled = {
+  usneseni: pocetDruhu('usneseni'),
+  hlasovani: pocetDruhu('hlasovani'),
+  clanek: pocetDruhu('clanek'),
 };
 
-const roky = [...new Set(udalosti.map((u) => u.datum.slice(0, 4)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+/* Poslední den, ke kterému něco máme. Články jsou jen po měsících, takže
+   „stav k“ bereme z usnesení a hlasování, kde je přesné datum. */
+const presnaData = udalosti.filter((u) => u.druh !== 'clanek' && /^\d{4}-\d{2}-\d{2}/.test(u.datum)).map((u) => u.datum.slice(0, 10));
+const stavK = presnaData.length > 0 ? presnaData.reduce((a, b) => (a > b ? a : b)) : null;
+
+const rokOd = roky.length > 0 ? roky[roky.length - 1].rok : null;
+const rokDo = roky.length > 0 ? roky[0].rok : null;
+const rozsah = rokOd && rokDo ? (rokOd === rokDo ? rokOd : `${rokOd} až ${rokDo}`) : '';
+
+const veta =
+  udalosti.length > 0
+    ? `K tématu „${tag.nazev}“ máme ${cislo(udalosti.length)} ${sklonuj(udalosti.length, 'záznam', 'záznamy', 'záznamů')} z let ${rozsah}. ` +
+      `Poslední záznam je z ${udalosti[0].druh === 'clanek' ? datumVolne(udalosti[0].datum.slice(0, 7)) : datum(udalosti[0].datum)}.`
+    : `K tématu „${tag.nazev}“ zatím nemáme žádný záznam.`;
+
+const popis = popisZDat(
+  udalosti.length > 0
+    ? `${tag.nazev} v Mariánských Lázních: ${cislo(udalosti.length)} ${sklonuj(udalosti.length, 'záznam', 'záznamy', 'záznamů')} z usnesení, hlasování a zpravodaje, ${rozsah}. ${tag.popis ?? ''}`
+    : `${tag.nazev} v Mariánských Lázních. ${tag.popis ?? ''}`,
+);
+
+/* Usnesení a hlasování o témže bodu se jmenují stejně, v bloku je stačí jednou. */
+const videno = new Set<string>();
+const nejnovejsi = udalosti
+  .filter((u) => {
+    const k = `${u.datum}|${u.nadpis.toLowerCase()}`;
+    if (videno.has(k)) return false;
+    videno.add(k);
+    return true;
+  })
+  .slice(0, 5);
+const nejnovejsiRok = roky[0]?.rok ?? null;
 
 /* ── Časová osa tématu ──────────────────────────────────────────────────
-   Přednost má jednotná časová osa (`casova_osa/tagy/{tag}.json`), která už
-   spojuje usnesení, hlasování, smlouvy, zpravodaj i média. Když pro téma
-   soubor není, sestaví se osa z týchž záznamů, které jsou vypsané níže —
-   stránka tak není bez osy jen proto, že jiný modul ještě nedoběhl. */
+   Přednost má jednotná osa (`casova_osa/tagy/{tag}.json`). Když pro téma
+   soubor není, sestaví se osa z týchž záznamů, které jsou vypsané níže. */
 
 const DRUHY_NA_OSE: Record<Udalost['druh'], string> = {
   usneseni: 'usneseni',
@@ -135,54 +119,75 @@ const zdrojeOsy =
     ? moduly
     : [...new Set(zeZaznamu.map((u) => u.zdroj).filter((x): x is string => Boolean(x)))];
 
-/* ── Ročníky se skládají jako HTML řetězce ──────────────────────────────
-   Stránka tématu vypisovala všechny záznamy najednou; u „Pronájmů a pachtů"
-   to bylo 54 170 DOM uzlů. Ročníky se proto vysázejí do řetězců a stránka
-   ukáže tři nejnovější, zbytek na vyžádání.
-
-   Cizí data (nadpisy, popisy, odkazy) jdou do HTML přes `esc()`. */
-const rocniky = roky.map((rok) => {
-  const vRoce = udalosti.filter((u) => u.datum.startsWith(rok));
-  const polozky = vRoce
-    .map((u) => {
-      const nadpis = u.odkaz
-        ? `<a href="${esc(u.odkaz)}"${u.odkaz.startsWith('http') ? ' rel="noreferrer noopener"' : ''}>${esc(u.nadpis)}</a>`
-        : esc(u.nadpis);
-      const popis = u.popis ? `<p>${esc(u.popis)}</p>` : '';
-      return (
-        `<li class="polozka"><div class="polozka__hlava">` +
-        `<span>${esc(nazvyDruhu[u.druh])}</span>` +
-        `<span>${esc(datumKratke(u.datum))}</span>` +
-        `<span>${esc(u.meta ?? '')}</span></div>` +
-        `<h3 class="polozka__nazev">${nadpis}</h3>${popis}</li>`
-      );
-    })
-    .join('');
-  return `<section><h2>${esc(rok)}</h2><ul class="seznam">${polozky}</ul></section>`;
-});
+/* Nejnovější rok se vypíše rovnou (nejvýš 30 záznamů), starší roky mají
+   vlastní stránku. Celý výpis na jedné stránce měl u největších témat
+   přes 1,6 MB. */
+const NA_STRANCE = 30;
+const vNejnovejsimRoce = nejnovejsiRok ? udalosti.filter((u) => u.datum.startsWith(nejnovejsiRok)) : [];
+const zobrazene = vNejnovejsimRoce.slice(0, NA_STRANCE).map(polozkaHtml).join('');
+const zbyvaVRoce = vNejnovejsimRoce.length - NA_STRANCE;
 ---
 
-<Zaklad titulek={`Téma: ${tag.nazev}`} aktivni="usneseni" nadpis={tag.nazev} uvod={tag.popis}>
+<Zaklad
+  titulek={`Téma: ${tag.nazev}`}
+  aktivni="usneseni"
+  nadpis={tag.nazev}
+  uvod={tag.popis}
+  popis={popis}
+  drobecky={[{ nazev: tag.nazev }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Téma ${tag.nazev}: usnesení, hlasování a zpravodaj`,
+    popis,
+    url: `/temata/${tag.id}`,
+    zdroj: ['usnesení rady a zastupitelstva', 'jmenovitá hlasování', 'Městský zpravodaj'],
+    stavK,
+    klicovaSlova: [tag.nazev],
+  })}
+>
+  <Odpoved veta={veta} stavK={stavK} />
+
   <div class="radek-akci">
     <p class="pocet-vysledku">
-      {udalosti.length > 0 ? `${cislo(udalosti.length)} záznamů z usnesení, hlasování a zpravodaje · ` : ''}
+      {
+        udalosti.length > 0
+          ? `Usnesení ${cislo(nPrehled.usneseni)} · hlasování ${cislo(nPrehled.hlasovani)} · články ve zpravodaji ${cislo(nPrehled.clanek)} · `
+          : ''
+      }
       <a href={`/hlasovani/tag/${tag.id}`}>Jen hlasování k tématu</a>
     </p>
     <Sledovat tag={tag.id} nazev={tag.nazev} />
   </div>
 
-  <p class="graf-poznamka">
-    Sledovaná témata se ukládají jen ve vašem prohlížeči, nikam je neposíláme.
-    Na úvodní stránce pak uvidíte, co je v nich nového.
-  </p>
-
   <StavDat
     stav={zUsneseni.stav}
     zdroj="usnesení, hlasování a články zpravodaje"
-    co={`Časová osa tématu ${tag.nazev}`}
+    co={`Záznamy k tématu ${tag.nazev}`}
     prazdno={zUsneseni.stav === 'ok' && udalosti.length === 0}
     modul="usnesení, hlasování a zpravodaj"
   />
+
+  {
+    nejnovejsi.length > 0 && (
+      <section class="ted-aktualni" aria-labelledby="ted-aktualni-nadpis">
+        <h2 id="ted-aktualni-nadpis">Teď aktuální</h2>
+        <p class="graf-poznamka">{nejnovejsi.length === 1 ? 'Poslední záznam k tématu.' : `Posledních ${nejnovejsi.length} záznamů k tématu, nejnovější nahoře.`}</p>
+        <ol class="ted-aktualni__seznam">
+          {nejnovejsi.map((u) => (
+            <li>
+              <span class="ted-aktualni__druh">{NAZVY_DRUHU[u.druh]}</span>{' '}
+              {u.odkaz ? (
+                <a href={u.odkaz} rel={u.odkaz.startsWith('http') ? 'noreferrer noopener' : undefined}>
+                  {vetaZaznamu(u)}
+                </a>
+              ) : (
+                vetaZaznamu(u)
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
 
   {
     naOse.length > 0 && (
@@ -193,14 +198,76 @@ const rocniky = roky.map((rok) => {
         popis="Kdy se k tématu co dělo. Každý pruh je jeden druh záznamu. Delší mezera znamená, že se k tématu dlouho nic neobjevilo."
         zdroje={zdrojeOsy.length > 0 ? zdrojeOsy : ['časová osa tématu']}
         neuplnost="Na ose je jen to, k čemu máme téma přiřazené. Záznam bez tématu tu chybí, i když se ho týká."
+        radkuTabulky={40}
       />
     )
   }
 
-  <CastiPoCastech
-    casti={rocniky}
-    id={`rocniky-${tag.id}`}
-    poCastech={3}
-    jednotka="ročníků"
-  />
+  {
+    nejnovejsiRok && (
+      <section class="temata-rok">
+        <h2>{nejnovejsiRok}</h2>
+        <ul class="seznam" set:html={zobrazene} />
+        {zbyvaVRoce > 0 && (
+          <p>
+            <a href={`/temata/${tag.id}/${nejnovejsiRok}`}>Zobrazit všech {cislo(vNejnovejsimRoce.length)} záznamů z roku {nejnovejsiRok}</a>
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  {
+    roky.length > 1 && (
+      <section class="temata-roky">
+        <h2>Starší roky</h2>
+        <ul class="seznam seznam--roky">
+          {roky.slice(1).map((r) => (
+            <li>
+              <a href={`/temata/${tag.id}/${r.rok}`}>{r.rok}</a>
+              <span class="cislo"> · {cislo(r.pocet)} {sklonuj(r.pocet, 'záznam', 'záznamy', 'záznamů')}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <p class="graf-poznamka">
+    Sledovaná témata se ukládají jen ve vašem prohlížeči, nikam je neposíláme.
+    Na úvodní stránce pak uvidíte, co je v nich nového.
+  </p>
+
+  <JakPocitame zdroje={['usnesení rady a zastupitelstva', 'jmenovité hlasování', 'Městský zpravodaj']} stavK={stavK}>
+    <p>
+      Záznam patří k tématu, když má v našich datech přiřazený odpovídající štítek. Štítky přiřazuje program
+      podle textu, takže se může stát, že záznam se k tématu hodí, a štítek nemá.
+    </p>
+  </JakPocitame>
 </Zaklad>
+
+<style>
+  .ted-aktualni {
+    margin: var(--mezera-3, 1.5rem) 0;
+  }
+  .ted-aktualni__seznam {
+    margin: 0.5rem 0 0;
+    padding-left: 1.4rem;
+  }
+  .ted-aktualni__seznam li {
+    margin: 0.4rem 0;
+  }
+  .ted-aktualni__druh {
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+  }
+  .seznam--roky {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    list-style: none;
+    padding: 0;
+  }
+</style>

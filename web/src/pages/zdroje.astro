@@ -20,6 +20,7 @@ import { nactiAdresar, nactiJson } from '../lib/data';
 import { GA_ID } from '../lib/souhlas';
 import { cislo, sklonuj } from '../lib/format';
 import { VSECHNY_FOTKY, adresaLicence, adresaOriginalu } from '../lib/fotky';
+import { JAK_VZNIKA_OBSAH } from '../lib/seo';
 
 /* ── Čísla z dat ──────────────────────────────────────────────────────────
    Každé číslo níž má vlastní pojistku: když zdroj chybí, je `null` a věta
@@ -285,7 +286,7 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
       ))}
     </ul>
     <p class="graf-poznamka">
-      U zpráv jsou fotky ilustrační. Zprávy píšeme z dokumentů města, reportáže
+      U zpráv jsou fotky ilustrační. Zprávy vznikají z dokumentů města, reportáže
       neděláme. Snímek proto ukazuje město, popisovanou událost na něm
       nehledejte. U každé takové fotky to píšeme. Obrázky vytvořené umělou
       inteligencí nepoužíváme.
@@ -410,11 +411,11 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
 
     <p>
       Web vzniká jako <strong>pokus týmu{' '}
-      <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>{' '}
-      ve spolupráci s umělou inteligencí</strong>. Chceme na něm ukázat, jak si
-      představujeme otevřenou radnici, a to na něčem, co si můžete sami proklikat.
-      Sběr dat, propojování i většinu webu psala AI pod lidským dohledem.
-      I proto je u každého čísla odkaz na zdroj, abyste si ho mohli ověřit bez nás.
+      <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a></strong>.
+      Chceme na něm ukázat, jak si představujeme otevřenou radnici, a to na něčem,
+      co si můžete sami proklikat. {JAK_VZNIKA_OBSAH} Program, který data sbírá
+      a skládá web, píšeme s pomocí umělé inteligence. U každého čísla je odkaz
+      na zdroj, abyste si ho mohli ověřit bez nás.
     </p>
     <p>
       <strong>Skutečný městský dashboard potřebuje přímé napojení na systémy

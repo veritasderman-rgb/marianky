@@ -264,7 +264,7 @@ export function bezpecnyOdkaz(url: string | null | undefined): { href: string; v
 
 /** Absolutní adresa na webu. `site` je `Astro.site`. */
 export function absolutne(cesta: string, site: URL | undefined): string {
-  return new URL(cesta, site ?? 'https://marianky.vercel.app').href;
+  return new URL(cesta, site ?? import.meta.env.SITE).href;
 }
 
 /* ───────────────────────────────  RSS  ──────────────────────────────── */

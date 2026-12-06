@@ -5,6 +5,7 @@ import type { Tag } from '../lib/data';
 import type { PolozkaHlasovani } from '../lib/prehledy';
 import type { VazbaHlasovani } from '../lib/vazby';
 import { souhrnHlasu, tridaVysledku } from '../lib/prehledy';
+import { kotvaHlasovani, uhladNazevBodu } from '../lib/polozka_hlasovani';
 import { bezDiakritiky, datumKratke, nazevOrganu, nazevVysledku } from '../lib/format';
 
 export interface Props {
@@ -51,7 +52,7 @@ const hledat = bezDiakritiky(`${h.nazev} ${h.bod} ${nazvyTagu} ${nazevOrganu(h.o
     <span class="mono">bod {h.bod}</span>
   </div>
 
-  <h3 class="polozka__nazev">{h.nazev}</h3>
+  <h3 class="polozka__nazev" id={kotvaHlasovani(h.id)}>{uhladNazevBodu(h.nazev)}</h3>
 
   <div class="polozka__meta">
     <span class={`vysledek vysledek--${tridaVysledku(h.vysledek)}`}>

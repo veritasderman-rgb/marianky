@@ -8,6 +8,9 @@
  *   > rozcházejí, rozpor je v poli `poznamka`). **Web nesmí nejistý údaj
  *   > zobrazit jako doložený.**
  *
+ * Stránka je archiv: dějiny s hlavním účelem webu (co dělá radnice dnes)
+ * souvisí jen volně. Proto je v nabídce mezi doplňky a nahoře to říká.
+ *
  * Nejistý záznam má proto na ose jiný tvar značky, v tabulce vlastní sloupec
  * a rozpor je vypsaný slovy. Přesnost datace se nedoplňuje — „1193" zůstane
  * rokem, nestane se z něj 1. leden.
@@ -21,7 +24,11 @@ import type { Polozka } from '../components/Dlazdice.astro';
 import { nactiLidi, spojStavy } from '../lib/data';
 import { historieNaOsu, nactiPrehledHistorie, nactiUdalostiHistorie, type Zdroj } from '../lib/historie';
 import { jeSporne, nactiOsuMesta, popisDatumu, popisekJistoty, slucUdalosti } from '../lib/osa';
+import Odpoved from '../components/Odpoved.astro';
 import { cislo, polidstiData, sklonuj } from '../lib/format';
+import { nactiJson } from '../lib/data';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
+import { jeObjekt, txt } from '../lib/tolerantni';
 
 const zPrehledu = nactiPrehledHistorie();
 const zUdalosti = nactiUdalostiHistorie();
@@ -91,6 +98,22 @@ function udalostiObdobi(id: string) {
 }
 const bezObdobi = udalosti.filter((u) => !u.obdobi || !obdobi.some((o) => o.id === u.obdobi));
 
+const zSurove = nactiJson<unknown>('historie/prehled.json', null);
+const gen = jeObjekt(zSurove.data) ? txt(zSurove.data, 'generovano') : null;
+const stavK = gen && /^\d{4}-\d{2}-\d{2}/.test(gen) ? gen.slice(0, 10) : null;
+
+const veta = maData
+  ? `Máme popsaných ${cislo(obdobi.length)} ${sklonuj(obdobi.length, 'období', 'období', 'období')}` +
+    (rozsah ? ` od roku ${rozsah[0]} do ${rozsah[1]}` : '') +
+    ` a ${cislo(udalosti.length)} ${sklonuj(udalosti.length, 'událost', 'události', 'událostí')}` +
+    (nejistych > 0 ? `. U ${cislo(nejistych)} z nich se prameny rozcházejí.` : '.')
+  : '';
+const popis = popisZDat(
+  maData
+    ? `Dějiny Mariánských Lázní: ${cislo(obdobi.length)} období${rozsah ? ` od roku ${rozsah[0]} do ${rozsah[1]}` : ''}, ${cislo(udalosti.length)} událostí s časovou osou a zdroji.`
+    : 'Dějiny Mariánských Lázní po obdobích, s časovou osou a zdroji.',
+);
+
 function odkazyZdroju(ids: string[]) {
   return ids.map((id) => zdroje.get(id) ?? { id, nazev: id, url: null, typ: null });
 }
@@ -101,7 +124,26 @@ function odkazyZdroju(ids: string[]) {
   aktivni="historie"
   nadpis="Dějiny města"
   uvod="Historie Mariánských Lázní po obdobích, s časovou osou a lidmi, kteří se do ní zapsali. Kde se prameny rozcházejí, píšeme to."
+  popis={popis}
+  drobecky={[{ nazev: 'Dějiny města' }]}
+  jsonLd={maData
+    ? jsonLdDataset({
+        nazev: 'Dějiny Mariánských Lázní po obdobích',
+        popis,
+        url: '/historie',
+        zdroj: [...zdroje.values()].slice(0, 20).map((z) => ({ nazev: z.nazev, url: z.url ?? undefined })),
+        stavK,
+        klicovaSlova: ['Mariánské Lázně', 'historie', 'dějiny města'],
+      })
+    : undefined}
 >
+  <p class="historie-archiv">
+    <strong>Archiv.</strong> Dějiny města jsou doplněk. Hlavní část webu sleduje, co radnice
+    dělá dnes: <a href="/usneseni">usnesení</a>, <a href="/hlasovani">hlasování</a> a{' '}
+    <a href="/penize">peníze města</a>.
+  </p>
+  {veta && <Odpoved veta={veta} stavK={stavK} zdroj="přehled dějin města" />}
+
   <StavDat
     stav={zPrehledu.stav === 'ok' ? zUdalosti.stav : zPrehledu.stav}
     zdroj="přehled dějin města a soupis událostí"
@@ -272,8 +314,21 @@ function odkazyZdroju(ids: string[]) {
           </section>
         )}
 
+        {zdroje.size > 0 && (
+          <section class="karta">
+            <h2 class="karta__nadpis">Zdroje k dějinám města</h2>
+            <ul>
+              {[...zdroje.values()].map((z) => (
+                <li>
+                  {z.url ? <a href={z.url} rel="noreferrer noopener">{z.nazev}</a> : z.nazev}
+                  {z.typ && <span class="stav-dat__zdroj"> ({z.typ})</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {zPrehledu.data.metodika.length > 0 && (
-          <JakPocitame>
+          <JakPocitame stavK={stavK}>
             <p>
               Následující popis postupu přebíráme z podkladů k dějinám města, podle kterých
               záznamy vznikly. Letopočty ani souvislosti si nedomýšlíme.
@@ -289,20 +344,17 @@ function odkazyZdroju(ids: string[]) {
           </JakPocitame>
         )}
 
-        {zdroje.size > 0 && (
-          <section class="karta">
-            <h2 class="karta__nadpis">Zdroje k dějinám města</h2>
-            <ul>
-              {[...zdroje.values()].map((z) => (
-                <li>
-                  {z.url ? <a href={z.url} rel="noreferrer noopener">{z.nazev}</a> : z.nazev}
-                  {z.typ && <span class="stav-dat__zdroj"> ({z.typ})</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </>
     )
   }
 </Zaklad>
+
+<style is:global>
+  .historie-archiv {
+    max-width: 46rem;
+    margin: 0 0 1.25rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px dashed var(--rule);
+    color: var(--ink-soft);
+  }
+</style>

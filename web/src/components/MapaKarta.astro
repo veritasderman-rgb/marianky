@@ -2,8 +2,10 @@
 /**
  * Karta mapy (web/DESIGN.md §3.6).
  *
- * Mapa je SVG složené při buildu z GeoJSON — žádná mapová knihovna a žádné
- * dlaždice z cizího serveru. Karta k ní přidává tři věci, které DESIGN žádá:
+ * Mapa je SVG složené při buildu z GeoJSON, bez mapové knihovny. Může mít
+ * podklad z dlaždic OpenStreetMap (`mapa.podklad`); ty stahuje až prohlížeč,
+ * když je mapa vidět, a karta k nim vypíše autory mapy. Karta k mapě přidává
+ * tři věci, které DESIGN žádá:
  *
  *   1. **Zdroj a licenci dat.** Bez nich se mapa nevykreslí — je to podmínka
  *      použití OpenStreetMap i většiny otevřených sad.
@@ -50,6 +52,18 @@ const chybiZdroj = zdrojeUvedene.length === 0;
 const chybiDoprovod = barviPlochu && !doprovod;
 const vykreslit = !mapa.prazdna && !chybiZdroj && !chybiDoprovod;
 const prepinatelne = vrstvy.filter((v) => v.prvky.some((p) => p.tvary.length > 0));
+/* Při víc vrstvách stojí zapnuté nahoře a ostatní jsou schované pod
+   „Další vrstvy“. Čtenář tak hned vidí, co v mapě je. */
+const zapnute = prepinatelne.filter((v) => v.zapnuta);
+const dalsi = prepinatelne.filter((v) => !v.zapnuta);
+const schovatDalsi = prepinatelne.length > 4 && zapnute.length > 0 && dalsi.length > 0;
+/* S přepínači nese barvu vrstvy přímo přepínač. Samostatná legenda by
+   opakovala tytéž názvy podruhé, zůstává jen u sekvenční rampy. */
+const sPrepinaci = vykreslit && prepinatelne.length > 1;
+const vzorekVrstvy = (v: VrstvaMapy) => {
+  const p = v.legenda.find((l) => l.tvar !== 'ramp' && l.tvar !== 'prazdno');
+  return p ? p.barva : null;
+};
 
 /* Legenda vrstvy. Kroky sekvenční škály se vykreslují jako souvislý pás, ne
    jako rozházené čtverečky — jinak se z rampy nedá vyčíst směr. */
@@ -73,6 +87,7 @@ const legendy = prepinatelne
           : null,
     };
   })
+  .map((l) => (sPrepinaci ? { ...l, polozky: [] } : l))
   .filter((l) => l.rampa !== null || l.polozky.length > 0);
 ---
 
@@ -121,17 +136,34 @@ const legendy = prepinatelne
   }
 
   {
-    vykreslit && prepinatelne.length > 1 && (
+    sPrepinaci && (
       <fieldset class="mapa-vrstvy" data-mapa-vrstvy={id}>
         <legend class="filtr__popisek">Vrstvy</legend>
-        {prepinatelne.map((v) => (
+        {(schovatDalsi ? zapnute : prepinatelne).map((v) => (
           <label class="filtr__zaskrtnuti">
             <input type="checkbox" data-vrstva-prepinac={v.klic} checked={v.zapnuta} />
+            {vzorekVrstvy(v) && <span class="legenda__vzorek" style={`background:${vzorekVrstvy(v)}`} aria-hidden="true" />}
             <span>
               {v.nazev} <span class="stav-dat__zdroj">({cislo(v.prvky.filter((p) => p.tvary.length > 0).length)})</span>
             </span>
           </label>
         ))}
+        {schovatDalsi && (
+          <details class="mapa-dalsi-vrstvy">
+            <summary>Další vrstvy ({cislo(dalsi.length)})</summary>
+            <div class="mapa-dalsi-vrstvy__seznam">
+              {dalsi.map((v) => (
+                <label class="filtr__zaskrtnuti">
+                  <input type="checkbox" data-vrstva-prepinac={v.klic} checked={v.zapnuta} />
+                  {vzorekVrstvy(v) && <span class="legenda__vzorek" style={`background:${vzorekVrstvy(v)}`} aria-hidden="true" />}
+                  <span>
+                    {v.nazev} <span class="stav-dat__zdroj">({cislo(v.prvky.filter((p) => p.tvary.length > 0).length)})</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
       </fieldset>
     )
   }
@@ -183,13 +215,45 @@ const legendy = prepinatelne
             ))
           }
 
+          {mapa.pohledy.length > 1 && (
+            <div class="mapa-pohledy" role="group" aria-label="Výřez mapy" data-mapa-pohledy>
+              {mapa.pohledy.map((p, i) => (
+                <button
+                  type="button"
+                  class="mapa-pohledy__tlacitko"
+                  data-pohled-tlacitko={p.klic}
+                  data-viewbox={p.viewBox}
+                  data-pomer={String(p.pomer)}
+                  aria-pressed={i === 0 ? 'true' : 'false'}
+                >
+                  {p.nazev}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div class="graf-plocha mapa-plocha-obal">
-            <Fragment set:html={mapa.svg} />
+            <div class="mapa-ramec" data-mapa-podklad={mapa.podklad ? '1' : undefined}>
+              <Fragment set:html={mapa.svg} />
+              {mapa.podklad && (
+                <p class="mapa-atribuce">
+                  ©{' '}
+                  <a href="https://www.openstreetmap.org/copyright" rel="noreferrer noopener">
+                    přispěvatelé OpenStreetMap
+                  </a>
+                </p>
+              )}
+            </div>
           </div>
+
+          {Object.entries(mapa.naVyzadani).map(([klic, json]) => (
+            <script type="application/json" data-vrstva-body={klic} set:html={json.replace(/</g, '\\u003c')} />
+          ))}
 
           <p class="graf-poznamka">
             Měřítko vlevo dole platí pro střed mapy. Značky v mapě se nedají procházet
             klávesnicí, všechno včetně odkazů proto najdete v tabulkách pod mapou.
+            {mapa.podklad && ' Podkladovou mapu stahuje prohlížeč ze serveru OpenStreetMap, až když se k mapě posunete.'}
           </p>
         </div>
       )
@@ -295,6 +359,13 @@ const legendy = prepinatelne
 
   <p class="graf-poznamka mapa-zdroje">
     <strong>Zdroj a licence dat:</strong>{' '}
+    {mapa.podklad && (
+      <>
+        podkladová mapa ©{' '}
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer noopener">přispěvatelé OpenStreetMap</a>,
+        licence ODbL{zdrojeUvedene.length > 0 ? ' · ' : ''}
+      </>
+    )}
     {
       zdrojeUvedene.length === 0
         ? 'zdroj ani licenci neznáme.'
@@ -310,21 +381,59 @@ const legendy = prepinatelne
 </section>
 
 <script>
-  /* Přepínání vrstev. Bez JS jsou vidět všechny zapnuté vrstvy — přepínač jen
-     mění viditelnost už vykreslené skupiny, nic se nepřepočítává. */
-  document.querySelectorAll<HTMLElement>('[data-mapa-vrstvy]').forEach((skupina) => {
-    const id = skupina.dataset.mapaVrstvy;
-    if (!id) return;
-    const karta = skupina.closest('section');
-    if (!karta) return;
+  /* Přepínání vrstev a výřezů. Bez JS jsou vidět zapnuté vrstvy ve výchozím
+     výřezu, bez podkladové mapy. Přepínač jen mění viditelnost už vykreslené
+     skupiny; vrstvy „na vyžádání“ se nakreslí z JSON ostrůvku při prvním
+     zapnutí. */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
-    skupina.querySelectorAll<HTMLInputElement>('input[data-vrstva-prepinac]').forEach((prepinac) => {
+  function nakresliNaVyzadani(karta: Element, skupina: SVGGElement) {
+    if (skupina.dataset.nakresleno === '1') return;
+    const klic = skupina.dataset.vrstva ?? '';
+    const zdroj = karta.querySelector<HTMLScriptElement>(`script[data-vrstva-body="${CSS.escape(klic)}"]`);
+    if (!zdroj?.textContent) return;
+    const data = JSON.parse(zdroj.textContent) as { p: string; k?: string; b: [number, number, string][] };
+    const svg = skupina.ownerSVGElement;
+    const pomer = Number(svg?.dataset.pomer ?? '1');
+    const kus = document.createDocumentFragment();
+    for (const [x, y, popis] of data.b) {
+      const g = document.createElementNS(SVG_NS, 'g');
+      const t = document.createElementNS(SVG_NS, 'title');
+      t.textContent = data.p + popis + (data.k ?? '');
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('cx', String(x));
+      c.setAttribute('cy', String(y));
+      c.setAttribute('r', String(4 * pomer));
+      c.dataset.r = '4';
+      g.append(t, c);
+      kus.append(g);
+    }
+    skupina.append(kus);
+    skupina.dataset.nakresleno = '1';
+  }
+
+  /* Dlaždice podkladu stahujeme, až když je mapa vidět, a jen pro zapnutý výřez. */
+  function nactiPodklad(svg: SVGSVGElement) {
+    if (svg.dataset.viditelna !== '1') return;
+    svg.querySelectorAll<SVGGElement>('.mapa-podklad:not([data-vypnuta])').forEach((g) => {
+      g.querySelectorAll<SVGImageElement>('image[data-href]').forEach((img) => {
+        img.setAttribute('href', img.dataset.href ?? '');
+        img.removeAttribute('data-href');
+      });
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('.mapa-karta').forEach((karta) => {
+    const svg = karta.querySelector<SVGSVGElement>('svg.mapa-svg');
+
+    karta.querySelectorAll<HTMLInputElement>('input[data-vrstva-prepinac]').forEach((prepinac) => {
       const klic = prepinac.dataset.vrstvaPrepinac;
       if (!klic) return;
       const skupinaSvg = karta.querySelector<SVGGElement>(`[data-vrstva="${CSS.escape(klic)}"]`);
       const legenda = karta.querySelectorAll<HTMLElement>(`[data-vrstva-legenda="${CSS.escape(klic)}"]`);
 
       const uplatni = () => {
+        if (prepinac.checked && skupinaSvg?.dataset.naVyzadani === '1') nakresliNaVyzadani(karta, skupinaSvg);
         if (prepinac.checked) skupinaSvg?.removeAttribute('data-vypnuta');
         else skupinaSvg?.setAttribute('data-vypnuta', '1');
         legenda.forEach((l) => {
@@ -336,5 +445,137 @@ const legendy = prepinatelne
       prepinac.addEventListener('change', uplatni);
       uplatni();
     });
+
+    if (!svg) return;
+
+    karta.querySelectorAll<HTMLButtonElement>('[data-pohled-tlacitko]').forEach((tlacitko) => {
+      tlacitko.addEventListener('click', () => {
+        const klic = tlacitko.dataset.pohledTlacitko ?? '';
+        const pomer = Number(tlacitko.dataset.pomer ?? '1');
+        svg.setAttribute('viewBox', tlacitko.dataset.viewbox ?? '');
+        svg.dataset.pomer = String(pomer);
+        svg.querySelectorAll<SVGGElement>('[data-pohled]').forEach((g) => {
+          if (g.dataset.pohled === klic) g.removeAttribute('data-vypnuta');
+          else g.setAttribute('data-vypnuta', '1');
+        });
+        /* Body a čáry mají na obrazovce zůstat stejně velké v každém výřezu. */
+        svg.querySelectorAll<SVGCircleElement>('circle').forEach((c) => {
+          if (!c.dataset.r) c.dataset.r = c.getAttribute('r') ?? '4';
+          c.setAttribute('r', String(Number(c.dataset.r) * pomer));
+        });
+        karta.querySelectorAll<HTMLButtonElement>('[data-pohled-tlacitko]').forEach((b) =>
+          b.setAttribute('aria-pressed', b === tlacitko ? 'true' : 'false'),
+        );
+        nactiPodklad(svg);
+      });
+    });
+
+    if (svg.querySelector('.mapa-podklad')) {
+      const pozorovatel = new IntersectionObserver(
+        (zaznamy) => {
+          if (!zaznamy.some((z) => z.isIntersecting)) return;
+          svg.dataset.viditelna = '1';
+          nactiPodklad(svg);
+          pozorovatel.disconnect();
+        },
+        { rootMargin: '200px' },
+      );
+      pozorovatel.observe(svg);
+    }
   });
 </script>
+
+<style is:global>
+  /* Globálně, ne scoped: scoped styl by přidal atribut data-astro-cid ke každé
+     buňce tabulek pod mapou (stovky řádků). Všechny selektory začínají
+     třídou karty mapy, nic mimo ni nezasáhnou. */
+  .mapa-ramec {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
+  /* Nad podkladovou mapou stačí slabší výplň, ať jsou vidět ulice. */
+  .mapa-ramec[data-mapa-podklad] .mapa-plocha--pruhledna {
+    fill-opacity: 0.22;
+  }
+  .mapa-atribuce {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    background: var(--surface);
+    color: var(--ink-soft);
+    opacity: 0.9;
+  }
+  .mapa-atribuce a {
+    color: inherit;
+  }
+  .mapa-pohledy {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 0.6rem;
+  }
+  .mapa-pohledy__tlacitko {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .mapa-pohledy__tlacitko[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+  }
+  .mapa-dalsi-vrstvy {
+    flex-basis: 100%;
+    margin-top: 0.3rem;
+  }
+  .mapa-dalsi-vrstvy summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .mapa-dalsi-vrstvy__seznam {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.4rem;
+  }
+  .mapa-vrstvy .legenda__vzorek {
+    flex: none;
+  }
+
+  /* Obsah SVG přichází přes set:html. */
+  .mapa-ramec .mapa-podklad[data-vypnuta='1'],
+  .mapa-ramec .mapa-meritko[data-vypnuta='1'] {
+    display: none;
+  }
+  .mapa-ramec .mapa-podklad {
+    opacity: 0.55;
+    filter: grayscale(0.6);
+  }
+  /* Čáry mají stejnou tloušťku v každém výřezu. */
+  .mapa-ramec .mapa-svg path,
+  .mapa-ramec .mapa-svg circle,
+  .mapa-ramec .mapa-svg line {
+    vector-effect: non-scaling-stroke;
+  }
+  .mapa-ramec[data-mapa-podklad] .mapa-svg {
+    background: var(--surface-2);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .mapa-ramec .mapa-podklad {
+      filter: grayscale(0.6) invert(1) hue-rotate(180deg);
+      opacity: 0.45;
+    }
+  }
+  :root[data-theme='dark'] .mapa-ramec .mapa-podklad {
+    filter: grayscale(0.6) invert(1) hue-rotate(180deg);
+    opacity: 0.45;
+  }
+</style>

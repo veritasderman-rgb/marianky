@@ -17,7 +17,7 @@
  *      jdou převážně za ním. Pásmo „2018–2022" proto pokrývá sloupce
  *      2019 až 2022. Tohle pravidlo musí stát i v textu u grafu, ne jen tady.
  */
-import type { Osobnost } from './data';
+import { nactiJson, type Osobnost } from './data';
 
 /**
  * Roky komunálních voleb. Pevný čtyřletý cyklus od obnovení samosprávy;
@@ -158,4 +158,33 @@ export function popisObdobi(pasma: PasmoObdobi[]): string | null {
     });
   if (casti.length === 0) return null;
   return `Volební období a starostové: ${casti.join('; ')}.`;
+}
+
+/* ── Nové zastupitelstvo (po volbách 2026) ──────────────────────────────── */
+
+
+export interface NoveObdobi {
+  /** „2026–2030“ (z dat města, pomlčka sjednocená na půlčtverčíkovou). */
+  obdobi: string | null;
+  pocet: number;
+  /** ISO datum, ke kterému má web složení načtené. */
+  stavK: string | null;
+}
+
+/**
+ * Údaje o aktuálním zastupitelstvu z `mesto/zastupitele.json`. Stránky
+ * o minulém období z nich říkají, že už zasedá nové. Když soubor chybí,
+ * vrací prázdné hodnoty a stránka to nezmiňuje.
+ */
+export function nactiNoveObdobi(): NoveObdobi {
+  const z = nactiJson<{ volebni_obdobi?: string; celkem?: number; zastupitele?: unknown[]; generovano?: string }>(
+    'mesto/zastupitele.json',
+    {},
+  );
+  const d = z.data ?? {};
+  return {
+    obdobi: d.volebni_obdobi ? String(d.volebni_obdobi).replace(/\s*[-–]\s*/, '–') : null,
+    pocet: d.celkem ?? d.zastupitele?.length ?? 0,
+    stavK: d.generovano ? String(d.generovano).slice(0, 10) : null,
+  };
 }

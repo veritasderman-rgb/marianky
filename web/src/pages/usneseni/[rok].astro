@@ -1,17 +1,22 @@
 ---
 import Zaklad from '../../layouts/Zaklad.astro';
+import Odpoved from '../../components/Odpoved.astro';
+import JakPocitame from '../../components/JakPocitame.astro';
 import PrehledUsneseni from '../../components/PrehledUsneseni.astro';
 import { nactiCiselnikTagu, nactiUsneseni } from '../../lib/data';
 import { mapaTagu, seradRoky, zplostiUsneseni, type PolozkaUsneseni } from '../../lib/prehledy';
-import { cislo } from '../../lib/format';
+import { jeProceduralni } from '../../lib/polozka_hlasovani';
+import { cislo, datum, kc } from '../../lib/format';
+import { jsonLdDataset, popisZDat } from '../../lib/seo';
 
 export async function getStaticPaths() {
   const { data } = nactiUsneseni();
   const vse = zplostiUsneseni(data ?? []);
   const roky = seradRoky(vse);
+  const stavK = vse.find((p) => p.datum)?.datum ?? null;
   return roky.map((rok) => ({
     params: { rok: String(rok) },
-    props: { rok, polozky: vse.filter((p) => p.rok === rok), roky, celkem: vse.length },
+    props: { rok, polozky: vse.filter((p) => p.rok === rok), roky, stavK },
   }));
 }
 
@@ -19,20 +24,57 @@ interface Props {
   rok: number;
   polozky: PolozkaUsneseni[];
   roky: number[];
-  celkem: number;
+  stavK: string | null;
 }
 
-const { rok, polozky, roky, celkem } = Astro.props as Props;
+const { rok, polozky, roky, stavK } = Astro.props as Props;
 const zUsneseni = nactiUsneseni();
 const zTagu = nactiCiselnikTagu();
+
+const vecne = polozky.filter((p) => !jeProceduralni(p.nazev));
+const jednani = new Set(polozky.map((p) => `${p.organ}-${p.cj}-${p.datum}`));
+const jednaniRady = new Set(polozky.filter((p) => p.organ === 'rada').map((p) => `${p.cj}-${p.datum}`)).size;
+const jednaniZm = new Set(polozky.filter((p) => p.organ === 'zastupitelstvo').map((p) => `${p.cj}-${p.datum}`)).size;
+const sCastkou = vecne.filter((p) => typeof p.castka_czk === 'number');
+const nejvetsi = [...sCastkou].sort((a, b) => (b.castka_czk ?? 0) - (a.castka_czk ?? 0))[0];
+const posledni = polozky.find((p) => p.datum)?.datum ?? null;
+
+const casti =
+  jednaniRady > 0 && jednaniZm > 0
+    ? [`rada se sešla ${cislo(jednaniRady)}krát a zastupitelstvo ${cislo(jednaniZm)}krát`]
+    : jednaniRady > 0
+      ? [`rada se sešla ${cislo(jednaniRady)}krát`]
+      : [`zastupitelstvo se sešlo ${cislo(jednaniZm)}krát`];
+
+const veta =
+  polozky.length > 0
+    ? `V roce ${rok} máme ${cislo(vecne.length)} věcných bodů usnesení, ${casti.join(' a ')}.` +
+      (rok === roky[0] && posledni ? ` Poslední jednání v datech je z ${datum(posledni)}.` : '')
+    : `Za rok ${rok} zatím usnesení nemáme.`;
+
+const popis = popisZDat(
+  `Usnesení rady a zastupitelstva Mariánských Lázní z roku ${rok}: ${cislo(vecne.length)} bodů ` +
+    `z ${cislo(jednani.size)} jednání, s tématy, částkami a odkazem na originál.`,
+);
 ---
 
 <Zaklad
-  titulek={`Usnesení ${rok}`}
+  titulek={`Usnesení rady a zastupitelstva ${rok}`}
   aktivni="usneseni"
   nadpis={`Usnesení ${rok}`}
-  uvod={`${cislo(polozky.length)} bodů usnesení z roku ${rok}. Ze všech let jich máme ${cislo(celkem)}.`}
+  popis={popis}
+  drobecky={[{ nazev: 'Kdo rozhoduje' }, { nazev: 'Usnesení', cesta: '/usneseni' }, { nazev: String(rok) }]}
+  jsonLd={jsonLdDataset({
+    nazev: `Usnesení rady a zastupitelstva města Mariánské Lázně z roku ${rok}`,
+    popis,
+    url: `/usneseni/${rok}`,
+    zdroj: [{ nazev: 'Portál usnesení města Mariánské Lázně', url: 'https://usneseni.muml.cz' }],
+    stavK,
+    klicovaSlova: ['usnesení', 'rada města', 'zastupitelstvo', 'Mariánské Lázně', String(rok)],
+  })}
 >
+  <Odpoved veta={veta} stavK={stavK} zdroj="portál usnesení města" zdrojUrl="https://usneseni.muml.cz" />
+
   <PrehledUsneseni
     polozky={polozky}
     ciselnik={mapaTagu(zTagu.data?.tagy ?? [])}
@@ -43,6 +85,24 @@ const zTagu = nactiCiselnikTagu();
     zdroj={zUsneseni.zdroj}
     poznamka={zUsneseni.poznamka}
   />
+
+  <JakPocitame zdroje={['portál usnesení města Mariánské Lázně']} stavK={stavK}>
+    <p>
+      Body jsou seřazené po jednáních od nejnovějšího. Procedurální body (program jednání, volba
+      ověřovatelů a návrhové komise, organizační opatření zasedání, kontrola plnění usnesení)
+      jsou skryté, zobrazíte je zaškrtnutím „I procedurální body“. Za rok {rok} jich je
+      {' '}{cislo(polozky.length - vecne.length)}.
+    </p>
+    <p>
+      Částku uvádíme jen tam, kde je v usnesení napsaná
+      {nejvetsi ? `; nejvyšší za rok ${rok} je ${kc(nejvetsi.castka_czk)}` : ''}. Plné znění
+      najdete v originálu na portálu města. Názvy psané velkými písmeny převádíme na běžný zápis.
+    </p>
+    <p>
+      Ve všech letech najednou můžete hledat přes <a href="/hledat">hledání</a>, jak kdo
+      hlasoval, ukazují <a href={`/hlasovani/${rok}`}>hlasování {rok}</a>.
+    </p>
+  </JakPocitame>
 
   <p><a href="/usneseni">← Přehled usnesení</a></p>
 </Zaklad>

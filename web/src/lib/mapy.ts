@@ -1,10 +1,15 @@
 /**
  * Mapy jako SVG generované při buildu (web/DESIGN.md §3.6).
  *
- * Žádná mapová knihovna, žádné dlaždice z cizího serveru. Geometrie je při
- * buildu známá, takže runtime knihovna by jen přidala závislost na cizí službě
- * a zpomalila stránku. Barvy jsou CSS tokeny, aby jeden vygenerovaný SVG
- * obsloužil světlý i tmavý režim.
+ * Žádná mapová knihovna. Geometrie je při buildu známá, takže runtime
+ * knihovna by jen přidala závislost a zpomalila stránku. Barvy jsou CSS
+ * tokeny, aby jeden vygenerovaný SVG obsloužil světlý i tmavý režim.
+ *
+ * Podkladová mapa (`podklad: true`) jsou dlaždice OpenStreetMap jako
+ * obyčejné `<image>` pod vrstvami. Projekce je v obou případech Web Mercator,
+ * takže dlaždice sedí na vrstvy bez přepočtu. Adresy dlaždic jsou v
+ * `data-href` a prohlížeč je stáhne, až když je mapa vidět (skript
+ * v `MapaKarta.astro`). Bez JavaScriptu je mapa bez podkladu, vrstvy fungují.
  *
  * Souřadnice se převádějí do jednotné projekce (Web Mercator, EPSG:3857) při
  * buildu. Výřez se počítá ze VŠECH vrstev, i vypnutých — jinak by zapnutí
@@ -169,6 +174,12 @@ export interface VrstvaMapy {
    */
   bezTooltipu?: boolean;
   /**
+   * Body vrstvy kreslené nalehko nejdou do SVG, ale do JSON ostrůvku
+   * (`Mapa.naVyzadani`), a skript je nakreslí až při zapnutí vrstvy. U 2 500
+   * adresních míst to ušetří přes 200 kB HTML. Platí jen pro body s `bezTooltipu`.
+   */
+  naVyzadani?: boolean;
+  /**
    * Poloprůhledná výplň. Patří vrstvám, které se navzájem překrývají (ochranná
    * území, katastry) — bez ní by největší polygon všechno pod sebou schoval.
    * U choroplethu se NEPOUŽÍVÁ: prosvítající pozadí by posunulo barvu a rozbilo
@@ -192,6 +203,39 @@ export interface Mapa {
   /** Kolik prvků se nevykreslilo, protože jim chyběla geometrie. */
   bezGeometrie: number;
   poznamky: string[];
+  /** Výřezy k přepínání. Prázdné, když má mapa jen jeden. */
+  pohledy: PohledSvg[];
+  /** Mapa má podklad z dlaždic OpenStreetMap (u něj je povinné uvést autory). */
+  podklad: boolean;
+  /**
+   * Body vrstev kreslených až na vyžádání: klíč vrstvy → JSON
+   * `{ p: společný začátek popisu, k: společný konec, b: [[x, y, prostředek], …] }`.
+   */
+  naVyzadani: Record<string, string>;
+}
+
+/** Ohraničení v zeměpisných souřadnicích (WGS-84). */
+export interface Ohraniceni {
+  zapad: number;
+  jih: number;
+  vychod: number;
+  sever: number;
+}
+
+/** Výřez mapy. Mezi výřezy čtenář přepíná (např. „Centrum“ a „Celé město“). */
+export interface PohledMapy {
+  klic: string;
+  nazev: string;
+  ohraniceni: Ohraniceni;
+}
+
+/** Hotový pohled: `viewBox` v souřadnicích SVG a kolikrát je větší než výchozí. */
+export interface PohledSvg {
+  klic: string;
+  nazev: string;
+  viewBox: string;
+  /** Šířka výřezu / šířka výchozího výřezu. Výchozí pohled má 1. */
+  pomer: number;
 }
 
 interface Nastaveni {
@@ -199,31 +243,45 @@ interface Nastaveni {
   maxVyska?: number;
   /** Popis celé mapy pro odečítač. */
   popis: string;
+  /**
+   * Výřezy mapy. První je výchozí a určuje souřadnice SVG, další se zapínají
+   * změnou `viewBox`. Tvary, které neleží v žádném výřezu, se nekreslí
+   * (u statku UNESCO by jinak stránka nesla i Karlovy Vary). Bez pohledů se
+   * výřez spočítá ze všech vrstev.
+   */
+  pohledy?: PohledMapy[];
+  /** Podkladová mapa z dlaždic OpenStreetMap (načítá je až prohlížeč). */
+  podklad?: boolean;
 }
 
 const OKRAJ = 14;
+const POLOMER_ZEME = Math.PI * R_ZEME;
+const DLAZDICE_PX = 256;
 
 /**
- * Složí SVG mapu ze všech vrstev. Výřez se počítá i z vypnutých vrstev, aby
- * zapnutí vrstvy mapou neposunulo.
+ * Složí SVG mapu ze všech vrstev. Výřez se počítá i z vypnutých vrstev (nebo
+ * se předá v `pohledy`), aby zapnutí vrstvy mapou neposunulo.
  */
 export function mapaSvg(vrstvy: VrstvaMapy[], nastaveni: Nastaveni): Mapa {
   const W = nastaveni.sirka ?? 900;
   const maxH = nastaveni.maxVyska ?? 620;
 
-  const vyrez = spocitejVyrez(vrstvy);
+  const pohledy = (nastaveni.pohledy ?? []).filter((p) => platneOhraniceni(p.ohraniceni));
+  const vyrez = pohledy.length > 0 ? vyrezZOhraniceni(pohledy[0].ohraniceni) : spocitejVyrez(vrstvy);
   const bezGeometrie = vrstvy.reduce((s, v) => s + v.prvky.filter((p) => p.tvary.length === 0).length, 0);
+  const prazdnaMapa: Mapa = {
+    svg: '',
+    sirka: W,
+    vyska: 0,
+    prazdna: true,
+    bezGeometrie,
+    poznamky: [],
+    pohledy: [],
+    podklad: false,
+    naVyzadani: {},
+  };
 
-  if (!vyrez) {
-    return {
-      svg: '',
-      sirka: W,
-      vyska: 0,
-      prazdna: true,
-      bezGeometrie,
-      poznamky: [],
-    };
-  }
+  if (!vyrez) return prazdnaMapa;
 
   const sirkaGeo = Math.max(1, vyrez.maxX - vyrez.minX);
   const vyskaGeo = Math.max(1, vyrez.maxY - vyrez.minY);
@@ -242,6 +300,67 @@ export function mapaSvg(vrstvy: VrstvaMapy[], nastaveni: Nastaveni): Mapa {
     const m = mercator(lon, lat);
     return [posunX + (m.x - vyrez.minX) * meritkoPx, OKRAJ + (m.y - vyrez.minY) * meritkoPx];
   };
+  /* Z Mercatoru do souřadnic SVG a zpět (pro dlaždice a výřezy). */
+  const doSvgX = (mx: number) => posunX + (mx - vyrez.minX) * meritkoPx;
+  const doSvgY = (my: number) => OKRAJ + (my - vyrez.minY) * meritkoPx;
+  const zSvgX = (x: number) => vyrez.minX + (x - posunX) / meritkoPx;
+  const zSvgY = (y: number) => vyrez.minY + (y - OKRAJ) / meritkoPx;
+
+  /* Výřezy jako viewBox. Každý se roztáhne na poměr stran výchozího, ať se
+     při přepnutí nemění výška mapy. */
+  const vyrezy = (pohledy.length > 0 ? pohledy : [null]).map((p, i) => {
+    if (!p || i === 0) return { klic: p?.klic ?? 'vychozi', nazev: p?.nazev ?? '', x: 0, y: 0, w: W, h: H, lat: vyrez.stredLat };
+    const v = vyrezZOhraniceni(p.ohraniceni) as Vyrez;
+    let x0 = doSvgX(v.minX);
+    let x1 = doSvgX(v.maxX);
+    let y0 = doSvgY(v.minY);
+    let y1 = doSvgY(v.maxY);
+    const okraj = (x1 - x0) * 0.04;
+    x0 -= okraj;
+    x1 += okraj;
+    y0 -= okraj;
+    y1 += okraj;
+    let w = x1 - x0;
+    let h = y1 - y0;
+    if (w / h > W / H) {
+      const nh = (w * H) / W;
+      y0 -= (nh - h) / 2;
+      h = nh;
+    } else {
+      const nw = (h * W) / H;
+      x0 -= (nw - w) / 2;
+      w = nw;
+    }
+    return { klic: p.klic, nazev: p.nazev, x: x0, y: y0, w, h, lat: v.stredLat };
+  });
+
+  /* Co neleží v žádném výřezu, se nekreslí. */
+  const okno =
+    pohledy.length > 0
+      ? {
+          minX: Math.min(...vyrezy.map((v) => v.x)),
+          minY: Math.min(...vyrezy.map((v) => v.y)),
+          maxX: Math.max(...vyrezy.map((v) => v.x + v.w)),
+          maxY: Math.max(...vyrezy.map((v) => v.y + v.h)),
+        }
+      : null;
+  const vOkne = (t: Tvar): boolean => {
+    if (!okno) return true;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const prst of t.prstence) {
+      for (const [lon, lat] of prst) {
+        const [x, y] = proj(lon, lat);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    return maxX >= okno.minX && minX <= okno.maxX && maxY >= okno.minY && minY <= okno.maxY;
+  };
 
   // Plochy vespod, linie nad nimi, body úplně nahoře — jinak by velký polygon
   // překryl body, které na něm leží.
@@ -249,21 +368,60 @@ export function mapaSvg(vrstvy: VrstvaMapy[], nastaveni: Nastaveni): Mapa {
   const serazene = [...vrstvy].sort((a, b) => poradi[a.druh] - poradi[b.druh]);
 
   const casti: string[] = [];
-  for (const v of serazene) {
-    const obsah: string[] = [];
-    for (const p of v.prvky) {
-      if (p.tvary.length === 0) continue;
-      obsah.push(prvekSvg(p, v.druh, proj, v.bezTooltipu === true, v.pruhledna === true));
-    }
-    if (obsah.length === 0) continue;
-    // Barva vrstvy kreslené nalehko sedí na skupině, ne na každém prvku.
-    const barvaSkupiny = v.bezTooltipu ? ` fill="${v.prvky[0]?.barva ?? 'var(--g-ost)'}" class="mapa-vrstva mapa-vrstva--nalehko"` : ' class="mapa-vrstva"';
-    casti.push(
-      `<g${barvaSkupiny} data-vrstva="${escSvg(v.klic)}"${v.zapnuta ? '' : ' data-vypnuta="1"'}>${obsah.join('')}</g>`,
-    );
+  const naVyzadani: Record<string, string> = {};
+
+  if (nastaveni.podklad) {
+    vyrezy.forEach((v, i) => {
+      casti.push(dlazdiceSvg(v, i === 0, W, meritkoPx, doSvgX, doSvgY, zSvgX, zSvgY));
+    });
   }
 
-  casti.push(meritkoSvg(vyrez, meritkoPx, OKRAJ, H - 10));
+  for (const v of serazene) {
+    const prvky = v.prvky
+      .map((p) => (okno ? { ...p, tvary: p.tvary.filter(vOkne) } : p))
+      .filter((p) => p.tvary.length > 0);
+    if (prvky.length === 0) continue;
+    const vypnuta = v.zapnuta ? '' : ' data-vypnuta="1"';
+
+    if (v.naVyzadani && v.bezTooltipu && v.druh === 'bod') {
+      const popisy = prvky.map((p) => p.popis);
+      const predpona = spolecnyZacatek(popisy);
+      const pripona = spolecnyZacatek(popisy.map((t) => [...t.slice(predpona.length)].reverse().join('')));
+      const konec = [...pripona].reverse().join('');
+      const body = prvky.flatMap((p) =>
+        p.tvary
+          .filter((t) => t.druh === 'bod' && t.prstence[0]?.[0])
+          .map((t) => {
+            const b = t.prstence[0][0];
+            const [x, y] = proj(b[0], b[1]);
+            return [Math.round(x), Math.round(y), p.popis.slice(predpona.length, p.popis.length - konec.length)];
+          }),
+      );
+      naVyzadani[v.klic] = JSON.stringify({ p: predpona, k: konec, b: body });
+      casti.push(
+        `<g fill="${prvky[0]?.barva ?? 'var(--g-ost)'}" class="mapa-vrstva mapa-vrstva--nalehko" data-vrstva="${escSvg(v.klic)}" data-na-vyzadani="1"${vypnuta}></g>`,
+      );
+      continue;
+    }
+
+    const obsah: string[] = [];
+    for (const p of prvky) {
+      obsah.push(prvekSvg(p, v.druh, proj, v.bezTooltipu === true, v.pruhledna === true, pohledy.length > 0 ? HRUBE : JEMNE));
+    }
+    // Barva vrstvy kreslené nalehko sedí na skupině, ne na každém prvku.
+    const barvaSkupiny = v.bezTooltipu ? ` fill="${prvky[0]?.barva ?? 'var(--g-ost)'}" class="mapa-vrstva mapa-vrstva--nalehko"` : ' class="mapa-vrstva"';
+    casti.push(`<g${barvaSkupiny} data-vrstva="${escSvg(v.klic)}"${vypnuta}>${obsah.join('')}</g>`);
+  }
+
+  vyrezy.forEach((v, i) => {
+    const k = v.w / W;
+    const skryty = i === 0 ? '' : ' data-vypnuta="1"';
+    casti.push(
+      `<g class="mapa-meritko" data-pohled="${escSvg(v.klic)}"${skryty} aria-hidden="true">` +
+        meritkoSvg(v.lat, meritkoPx / k, v.x + OKRAJ * k, v.y + v.h - 10 * k, k) +
+        '</g>',
+    );
+  });
 
   const svg =
     `<svg class="graf-svg mapa-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ` +
@@ -271,7 +429,25 @@ export function mapaSvg(vrstvy: VrstvaMapy[], nastaveni: Nastaveni): Mapa {
     casti.join('') +
     '</svg>';
 
-  return { svg, sirka: W, vyska: H, prazdna: false, bezGeometrie, poznamky: [] };
+  return {
+    svg,
+    sirka: W,
+    vyska: H,
+    prazdna: false,
+    bezGeometrie,
+    poznamky: [],
+    pohledy:
+      vyrezy.length > 1
+        ? vyrezy.map((v) => ({
+            klic: v.klic,
+            nazev: v.nazev,
+            viewBox: `${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}`,
+            pomer: Math.round((v.w / W) * 1000) / 1000,
+          }))
+        : [],
+    podklad: nastaveni.podklad === true,
+    naVyzadani,
+  };
 }
 
 function spocitejVyrez(vrstvy: VrstvaMapy[]): Vyrez | null {
@@ -317,12 +493,104 @@ function spocitejVyrez(vrstvy: VrstvaMapy[]): Vyrez | null {
   return { minX, minY, maxX, maxY, stredLat: (minLat + maxLat) / 2 };
 }
 
+function platneOhraniceni(o: Ohraniceni): boolean {
+  return [o.zapad, o.jih, o.vychod, o.sever].every(Number.isFinite) && o.vychod > o.zapad && o.sever > o.jih;
+}
+
+function vyrezZOhraniceni(o: Ohraniceni): Vyrez | null {
+  if (!platneOhraniceni(o)) return null;
+  const a = mercator(o.zapad, o.sever);
+  const b = mercator(o.vychod, o.jih);
+  return { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y, stredLat: (o.jih + o.sever) / 2 };
+}
+
+/** Ohraničení všech tvarů v seznamu prvků. `null`, když žádný tvar nemají. */
+export function ohraniceniPrvku(prvky: { tvary: Tvar[] }[]): Ohraniceni | null {
+  let zapad = Infinity;
+  let jih = Infinity;
+  let vychod = -Infinity;
+  let sever = -Infinity;
+  for (const p of prvky) {
+    for (const t of p.tvary) {
+      for (const prst of t.prstence) {
+        for (const [lon, lat] of prst) {
+          if (lon < zapad) zapad = lon;
+          if (lon > vychod) vychod = lon;
+          if (lat < jih) jih = lat;
+          if (lat > sever) sever = lat;
+        }
+      }
+    }
+  }
+  return Number.isFinite(zapad) ? { zapad, jih, vychod, sever } : null;
+}
+
+/** Ohraničení rozšířené o `podil` své velikosti na každou stranu. */
+export function rozsirOhraniceni(o: Ohraniceni, podil: number): Ohraniceni {
+  const dx = (o.vychod - o.zapad) * podil;
+  const dy = (o.sever - o.jih) * podil;
+  return { zapad: o.zapad - dx, jih: o.jih - dy, vychod: o.vychod + dx, sever: o.sever + dy };
+}
+
+function spolecnyZacatek(texty: string[]): string {
+  if (texty.length < 2) return '';
+  let z = texty[0];
+  for (const t of texty) {
+    while (z && !t.startsWith(z)) z = z.slice(0, -1);
+    if (!z) return '';
+  }
+  return z;
+}
+
+/**
+ * Dlaždice OpenStreetMap pro jeden výřez. Úroveň přiblížení se volí tak, aby
+ * dlaždice měla na obrazovce zhruba 256 px. Adresa je v `data-href`, ne v
+ * `href`: stahuje ji až skript, když je mapa vidět a výřez je zapnutý.
+ */
+function dlazdiceSvg(
+  v: { klic: string; x: number; y: number; w: number; h: number },
+  vychozi: boolean,
+  W: number,
+  meritkoPx: number,
+  doSvgX: (mx: number) => number,
+  doSvgY: (my: number) => number,
+  zSvgX: (x: number) => number,
+  zSvgY: (y: number) => number,
+): string {
+  const pxNaMetr = (meritkoPx * W) / v.w;
+  const z = Math.max(0, Math.min(19, Math.round(Math.log2((2 * POLOMER_ZEME * pxNaMetr) / DLAZDICE_PX))));
+  const n = 2 ** z;
+  const metruDlazdice = (2 * POLOMER_ZEME) / n;
+  const ix = (mx: number) => Math.floor((mx + POLOMER_ZEME) / metruDlazdice);
+  const x0 = Math.max(0, ix(zSvgX(v.x)));
+  const x1 = Math.min(n - 1, ix(zSvgX(v.x + v.w)));
+  const y0 = Math.max(0, ix(zSvgY(v.y)));
+  const y1 = Math.min(n - 1, ix(zSvgY(v.y + v.h)));
+  const strana = metruDlazdice * meritkoPx;
+  // Přesah o půl pixelu schová švy mezi dlaždicemi při zaokrouhlení.
+  const presah = (0.5 * v.w) / W;
+
+  const obrazky: string[] = [];
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      const x = doSvgX(tx * metruDlazdice - POLOMER_ZEME);
+      const y = doSvgY(ty * metruDlazdice - POLOMER_ZEME);
+      obrazky.push(
+        `<image data-href="https://tile.openstreetmap.org/${z}/${tx}/${ty}.png" x="${x.toFixed(2)}" y="${y.toFixed(2)}" ` +
+          `width="${(strana + presah).toFixed(2)}" height="${(strana + presah).toFixed(2)}" preserveAspectRatio="none"/>`,
+      );
+    }
+  }
+  return `<g class="mapa-podklad" data-pohled="${escSvg(v.klic)}"${vychozi ? '' : ' data-vypnuta="1"'} aria-hidden="true">${obrazky.join('')}</g>`;
+}
+
 function prvekSvg(
   p: PrvekMapy,
   druh: Druh,
   proj: (lon: number, lat: number) => [number, number],
   nalehko = false,
   pruhledna = false,
+  jemnost: Jemnost = JEMNE,
 ): string {
   const tridy = ['mapa-prvek', `mapa-prvek--${druh}`];
   if (p.bezDat) tridy.push('mapa-prvek--bez-dat');
@@ -344,10 +612,10 @@ function prvekSvg(
           : `<circle class="mapa-bod" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"${vypln}/>`,
       );
     } else if (t.druh === 'linie') {
-      const d = cesta(t.prstence, proj, false);
+      const d = cesta(t.prstence, proj, false, jemnost);
       if (d) telo.push(`<path class="mapa-linie" d="${d}"${nalehko ? '' : ` stroke="${p.barva}"`} fill="none"/>`);
     } else {
-      const d = cesta(t.prstence, proj, true);
+      const d = cesta(t.prstence, proj, true, jemnost);
       if (d) {
         telo.push(
           p.bezDat
@@ -376,11 +644,25 @@ function prvekSvg(
     : `<g ${atributy}>${vnitrek}</g>`;
 }
 
-/** Cesta z prstenců. Body blíž než 0.35 px se vynechávají — na oko nepoznáte, v HTML ano. */
+/**
+ * Jak jemně se kreslí čáry a obrysy. Výchozí: body blíž než 0.35 px se
+ * vynechávají a souřadnice mají jedno desetinné místo. Mapa s výřezy
+ * (`pohledy`) má výchozí výřez přiblížený, takže stejná geometrie by v HTML
+ * zabrala víc místa; tam stačí celé pixely a práh 0.8 px.
+ */
+interface Jemnost {
+  prah: number;
+  desetin: number;
+}
+const JEMNE: Jemnost = { prah: 0.35, desetin: 1 };
+const HRUBE: Jemnost = { prah: 0.8, desetin: 0 };
+
+/** Cesta z prstenců. Body blíž než práh se vynechávají — na oko nepoznáte, v HTML ano. */
 function cesta(
   prstence: [number, number][][],
   proj: (lon: number, lat: number) => [number, number],
   uzavrit: boolean,
+  jemnost: Jemnost = JEMNE,
 ): string {
   const casti: string[] = [];
   for (const prst of prstence) {
@@ -388,8 +670,8 @@ function cesta(
     const body: string[] = [];
     for (const [lon, lat] of prst) {
       const [x, y] = proj(lon, lat);
-      if (posledni && Math.abs(x - posledni[0]) < 0.35 && Math.abs(y - posledni[1]) < 0.35) continue;
-      body.push(`${x.toFixed(1)} ${y.toFixed(1)}`);
+      if (posledni && Math.abs(x - posledni[0]) < jemnost.prah && Math.abs(y - posledni[1]) < jemnost.prah) continue;
+      body.push(`${x.toFixed(jemnost.desetin)} ${y.toFixed(jemnost.desetin)}`);
       posledni = [x, y];
     }
     if (body.length < 2) continue;
@@ -428,24 +710,28 @@ export function legendaRampyObecna(od: string, doo: string, bezDat = 'bez údaje
   return polozky;
 }
 
-/** Grafické měřítko. Bez něj mapa neříká, jestli je vidět ulice, nebo okres. */
-function meritkoSvg(vyrez: Vyrez, meritkoPx: number, x: number, y: number): string {
+/**
+ * Grafické měřítko. Bez něj mapa neříká, jestli je vidět ulice, nebo okres.
+ * `k` je poměr výřezu k výchozímu: o tolik se zvětší písmo a zarážky, aby na
+ * obrazovce vypadaly ve všech výřezech stejně.
+ */
+function meritkoSvg(stredLat: number, meritkoPx: number, x: number, y: number, k = 1): string {
   // V Mercatoru je vzdálenost nadhodnocená o 1/cos(šířka) — zpět na metry v terénu.
-  const metryNaPx = Math.cos((vyrez.stredLat * Math.PI) / 180) / meritkoPx;
+  const metryNaPx = Math.cos((stredLat * Math.PI) / 180) / meritkoPx;
   const cil = 120 * metryNaPx;
   const exp = Math.floor(Math.log10(Math.max(1, cil)));
   const zaklad = 10 ** exp;
   const podil = cil / zaklad;
   const delkaM = (podil >= 5 ? 5 : podil >= 2 ? 2 : 1) * zaklad;
-  const px = delkaM / metryNaPx;
+  const px = (delkaM / metryNaPx) * k;
   const popisek = delkaM >= 1000 ? `${(delkaM / 1000).toLocaleString('cs-CZ')} km` : `${delkaM} m`;
+  const f = (n: number) => String(Math.round(n * 10) / 10);
+  const pismo = k === 1 ? '' : ` style="font-size:${f(12 * k)}px"`;
 
   return (
-    `<g class="mapa-meritko" aria-hidden="true">` +
-    `<line x1="${x}" y1="${y}" x2="${(x + px).toFixed(1)}" y2="${y}"/>` +
-    `<line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 4}"/>` +
-    `<line x1="${(x + px).toFixed(1)}" y1="${y - 4}" x2="${(x + px).toFixed(1)}" y2="${y + 4}"/>` +
-    `<text class="g-popisek" x="${(x + px + 8).toFixed(1)}" y="${y + 4}">${escSvg(popisek)}</text>` +
-    `</g>`
+    `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x + px)}" y2="${f(y)}"/>` +
+    `<line x1="${f(x)}" y1="${f(y - 4 * k)}" x2="${f(x)}" y2="${f(y + 4 * k)}"/>` +
+    `<line x1="${f(x + px)}" y1="${f(y - 4 * k)}" x2="${f(x + px)}" y2="${f(y + 4 * k)}"/>` +
+    `<text class="g-popisek" x="${f(x + px + 8 * k)}" y="${f(y + 4 * k)}"${pismo}>${escSvg(popisek)}</text>`
   );
 }

@@ -1,16 +1,22 @@
 ---
 /**
- * Schémata — osm diagramů, které vysvětlují to, co z tabulky vidět není.
+ * Schémata — diagramy, které vysvětlují to, co z tabulky vidět není.
  *
- * Šest je celé z dat města, dva (mapa zdrojů, datový model) stojí na
- * `config/diagramy.json`, protože to je znalost o projektu, ne údaj
- * o městě. U každého je to napsané.
+ * Většina je celá z dat města. Některé (mapa zdrojů, datový model) stojí jen
+ * na `config/`, protože to je znalost o projektu, ne údaj o městě. U každého
+ * je to napsané v poli `zdroj` a počty na stránce se z toho počítají.
+ * Počet schémat se nikde nepíše natvrdo (dřív stálo „osm“ u devíti).
+ *
+ * Stránka je doplněk: schémata kreslí údaje, které jsou podrobně jinde na webu.
  */
 import Zaklad from '../layouts/Zaklad.astro';
 import StavDat from '../components/StavDat.astro';
 import DiagramKarta from '../components/DiagramKarta.astro';
 import JakPocitame from '../components/JakPocitame.astro';
+import Odpoved from '../components/Odpoved.astro';
 import { nactiDiagram, nactiRejstrikDiagramu, type Diagram } from '../lib/diagramy';
+import { cislo, sklonuj } from '../lib/format';
+import { jsonLdDataset, popisZDat } from '../lib/seo';
 
 const zRejstriku = nactiRejstrikDiagramu();
 /* Pořadí je od města k projektu: nejdřív jak je poskládané město, pak jak
@@ -22,14 +28,56 @@ const diagramy: Diagram[] = PORADI.map((id) => nactiDiagram(id).data).filter(
 );
 
 const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
+const nakreslene = diagramy.filter((d) => d.stav === 'ok');
+
+/* Schéma „ze zadání“ stojí jen na konfiguraci projektu, žádná data města v něm
+   nejsou. Ostatní mají v poli `zdroj` aspoň jeden soubor z `data/` nebo běh. */
+const zeZadani = nakreslene.filter((d) => /^config\//.test(d.zdroj) && !/data\//.test(d.zdroj));
+const zDat = nakreslene.filter((d) => !zeZadani.includes(d));
+const seznam = (d: Diagram[]) => d.map((x) => x.nazev.charAt(0).toLowerCase() + x.nazev.slice(1)).join(', ');
+
+const n = diagramy.length;
+const uvod =
+  n > 0
+    ? `${cislo(n)} ${sklonuj(n, 'schéma ukazuje', 'schémata ukazují', 'schémat ukazuje')}, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding nebo kdo sedí v kterých firmách.`
+    : 'Schémata ukazují, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding.';
+const veta =
+  nakreslene.length > 0
+    ? `Máme ${cislo(nakreslene.length)} ${sklonuj(nakreslene.length, 'schéma', 'schémata', 'schémat')}` +
+      (zeZadani.length > 0
+        ? `. ${cislo(zDat.length)} ${sklonuj(zDat.length, 'je celé', 'jsou celá', 'je celých')} z dat, ${cislo(zeZadani.length)} jsme sestavili sami.`
+        : ', všechna z dat.')
+    : '';
+const popis = popisZDat(
+  nakreslene.length > 0
+    ? `Schémata Mariánských Lázní: ${seznam(nakreslene)}.`
+    : 'Schémata městských firem, vedení a toků dat v Mariánských Lázních.',
+);
 ---
 
 <Zaklad
   titulek="Schémata"
   aktivni="diagramy"
   nadpis="Schémata"
-  uvod="Osm schémat ukazuje, co z tabulky nevyčtete. Třeba jak je poskládaný městský holding nebo kdo sedí v kterých firmách."
+  uvod={uvod}
+  popis={popis}
+  drobecky={[{ nazev: 'Schémata' }]}
+  jsonLd={nakreslene.length > 0
+    ? jsonLdDataset({
+        nazev: 'Schémata městských firem, vedení a toků dat v Mariánských Lázních',
+        popis,
+        url: '/diagramy',
+        zdroj: 'data webu Naše Mariánky v přehledech',
+        klicovaSlova: ['Mariánské Lázně', 'městské firmy', 'schéma'],
+      })
+    : undefined}
 >
+  {veta && <Odpoved veta={veta} />}
+  <p class="diagramy-doplnek">
+    Schémata jsou doplněk. Kreslí údaje, které jsou podrobně v tabulkách jinde na webu, třeba
+    v sekcích <a href="/penize">Peníze města</a>, <a href="/lide">Lidé</a> a <a href="/retez">Od usnesení k penězům</a>.
+  </p>
+
   <StavDat
     stav={zRejstriku.stav}
     zdroj={zRejstriku.zdroj}
@@ -60,36 +108,36 @@ const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
 
   <JakPocitame>
     <p>
-      Schémata nekreslíme ručně. Počítá je modul
-      <code>pipeline/diagramy.py</code> ze stejných dat jako zbytek webu a web z nich při
-      sestavení skládá obrázek. Má to tři důvody.
+      Schémata nekreslíme ručně. Počítá je modul <code>pipeline/diagramy.py</code> ze
+      stejných dat jako zbytek webu a web z nich při sestavení skládá obrázek. Když se změní
+      data, změní se i schéma. Barvy bere z nastavení vzhledu, takže funguje ve světlém
+      i tmavém režimu.
     </p>
-    <ul>
-      <li>
-        <strong>Schéma se mění s daty.</strong> Ručně nakreslený obrázek by za měsíc
-        ukazoval něco, co už neplatí, a nikdo by si toho nevšiml.
-      </li>
-      <li>
-        <strong>Funguje v tmavém motivu.</strong> Barvy se berou z nastavení vzhledu webu.
-        Stejné schéma tak funguje v zelené i lázeňské paletě a v tmavém režimu.
-      </li>
-      <li>
-        <strong>Nic se nenačítá z cizího serveru.</strong> Píšeme to v patičce webu a platí
-        to i pro schémata.
-      </li>
-    </ul>
-    <p>
-      <strong>Šest schémat je celých z dat města.</strong> Vlastnická struktura, vedení,
-      propojení lidí a firem, cesta od usnesení ke smlouvě, seznam témat a týdenní běh. Ten
-      čteme přímo z <code>run_tyden.py</code>, takže odpovídá tomu, co se v neděli opravdu
-      spustí.
-    </p>
-    <p>
-      <strong>Dvě jsme sestavili sami.</strong> Mapa, který zdroj plní kterou sekci, a datový
-      model projektu se ze stažených dat odvodit nedají. Jsou napsané v
-      <code>config/diagramy.json</code>. Píšeme to i přímo u obou schémat, aby bylo jasné,
-      co tvrdíme my a co vyplývá z dat.
-    </p>
+    {zDat.length > 0 && (
+      <p>
+        <strong>
+          Z dat {zDat.length === 1 ? 'je' : 'jsou'} {cislo(zDat.length)}{' '}
+          {sklonuj(zDat.length, 'schéma', 'schémata', 'schémat')}:
+        </strong>{' '}
+        {seznam(zDat)}. Týdenní běh čteme přímo z <code>run_tyden.py</code>, takže odpovídá
+        tomu, co se v neděli opravdu spustí.
+      </p>
+    )}
+    {zeZadani.length > 0 && (
+      <p>
+        <strong>
+          {cislo(zeZadani.length)} {sklonuj(zeZadani.length, 'schéma jsme sestavili', 'schémata jsme sestavili', 'schémat jsme sestavili')} sami:
+        </strong>{' '}
+        {seznam(zeZadani)}. Ze stažených dat se odvodit nedají, jsou napsané v{' '}
+        {[...new Set(zeZadani.map((d) => d.zdroj))].map((z, i) => (
+          <>
+            {i > 0 && ', '}
+            <code>{z}</code>
+          </>
+        ))}
+        . Píšeme to i přímo u schématu, aby bylo jasné, co tvrdíme my a co vyplývá z dat.
+      </p>
+    )}
     <p>
       Ke každému schématu patří tabulka se stejnými údaji. Schéma nepřečte čtečka obrazovky,
       špatně se tiskne na úzký papír a na telefonu se musí posouvat do strany. Tabulku přečtete
@@ -103,3 +151,11 @@ const bezDat = diagramy.filter((d) => d.stav !== 'ok').length;
     )}
   </JakPocitame>
 </Zaklad>
+
+<style is:global>
+  .diagramy-doplnek {
+    max-width: 46rem;
+    color: var(--ink-soft);
+    margin: 0 0 1.5rem;
+  }
+</style>

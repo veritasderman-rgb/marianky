@@ -760,6 +760,17 @@ def _spoj(casti: list[str]) -> str:
     return cistit(out)
 
 
+# Tiráž na titulní straně: „Titulní fotografie: … Vydalo: město … Evidováno pod MK ČR“.
+# Text před ní je obsah čísla, ne článek, a jména v ní (grafik, šéfredaktorka)
+# nejsou osoby, o kterých se píše.
+TITULKA_TIRAZ = re.compile(r"Titulní fotografie|Vydalo:|Evidováno pod")
+TITULNI_RUBRIKA = "Titulní strana"
+
+
+def je_titulni_strana(strana: int | None, text: str) -> bool:
+    return strana == 1 and bool(TITULKA_TIRAZ.search(text or ""))
+
+
 def clanky_z_cisla(zaznam: dict, log: Log) -> list[dict]:
     """Rozebere jedno číslo na články. Vrací seznam ve formátu z PLAN.md."""
     pdf = PDF_DIR / f"{zaznam['id']}.pdf"
@@ -832,17 +843,29 @@ def clanky_z_cisla(zaznam: dict, log: Log) -> list[dict]:
         je_lead = bool(c["miry"]) and c["miry"][0] >= telo * 1.10
         perex = _perex(text, prvni if je_lead else None)
 
+        rubrika = c["rubrika"]
+        text_osob = text
+        if je_titulni_strana(c["strana"], text):
+            # Titulní strana: rubrika ze záhlaví sousední stránky (křížovka) a
+            # perex z obsahu čísla by byly špatně. Osoby hledáme jen v titulku.
+            rubrika = TITULNI_RUBRIKA
+            perex = ""
+            text_osob = ""
+            tagy_clanku = vyber_tagy("", c["nadpis"], None)
+        else:
+            tagy_clanku = vyber_tagy(text, c["nadpis"], rubrika)
+
         poradi += 1
         hotove.append({
             "id": f"{zaznam['id']}-{poradi:03d}",
             "cislo": zaznam["id"],
             "strana": c["strana"],
-            "rubrika": c["rubrika"],
+            "rubrika": rubrika,
             "nadpis": c["nadpis"],
             "perex": perex,
             "text": text,
-            "osoby": najdi_osoby(f"{c['nadpis']}\n{text}"),
-            "tagy": vyber_tagy(text, c["nadpis"], c["rubrika"]),
+            "osoby": najdi_osoby(f"{c['nadpis']}\n{text_osob}"),
+            "tagy": tagy_clanku,
             "pdf_odkaz": f"{zaznam['url']}#page={c['strana']}",
         })
 

@@ -13,12 +13,15 @@ import Zaklad from '../../layouts/Zaklad.astro';
 import StavDat from '../../components/StavDat.astro';
 import Dlazdice from '../../components/Dlazdice.astro';
 import CasovaOsa from '../../components/CasovaOsa.astro';
+import Odpoved from '../../components/Odpoved.astro';
 import type { Polozka } from '../../components/Dlazdice.astro';
 import { nactiProtistrany, type Protistrana } from '../../lib/data';
 import { jednou } from '../../lib/cache';
 import { nactiDulezite, nactiMestoAFirmy, seradDulezite, type DuleziaFirma } from '../../lib/firmy';
 import { nactiOsuFirmy, popisModulu, udalost, slucUdalosti, type UdalostOsy } from '../../lib/osa';
 import { cislo, datumVolneKratke, kc, kcZkraceno, nazevZdroje, sklonuj } from '../../lib/format';
+import { absolutniUrl, popisZDat } from '../../lib/seo';
+import { bezVerzalek } from '../../lib/text';
 
 export async function getStaticPaths() {
   const zDulezitych = jednou('firmy-dulezite', () => nactiDulezite(kc, cislo));
@@ -28,7 +31,9 @@ export async function getStaticPaths() {
   }));
 }
 
-const { firma } = Astro.props as { firma: DuleziaFirma };
+const { firma: firmaZData } = Astro.props as { firma: DuleziaFirma };
+/* Názvy z rejstříku bývají celé verzálkami. */
+const firma: DuleziaFirma = { ...firmaZData, nazev: bezVerzalek(firmaZData.nazev) };
 
 const zMesta = jednou('firmy-mesto', nactiMestoAFirmy);
 const zProtistran = jednou('protistrany', nactiProtistrany);
@@ -119,10 +124,37 @@ const dlazdice: Polozka[] = [
   },
 ];
 
+const stavK = zMesta.data.generovano;
+const roky = firma.prvniRok && firma.posledniRok ? `, v letech ${firma.prvniRok} až ${firma.posledniRok}` : '';
+const vetaOdpovedi =
+  vRegistru && vRegistru.celkem !== null
+    ? `Město má s firmou v registru smluv ${cislo(vRegistru.smluv ?? 0)} ${sklonuj(vRegistru.smluv ?? 0, 'smlouvu', 'smlouvy', 'smluv')} v hodnotě ${kc(vRegistru.celkem)}${roky}. ${vRegistru.smer === 'prijem' ? 'Podle nich má platit firma městu' : 'Podle nich má platit město firmě'}. Je to hodnota smluv, ne doklad o zaplacení${firma.mestskyHolding ? '. Firma patří do městského holdingu' : ''}.`
+    : `V registru smluv města jsme tuhle firmu nenašli. V přehledu je podle ${firma.kriteria.length > 1 ? 'těchto kritérií' : 'kritéria'}: ${firma.kriteria.length > 0 ? firma.kriteria.map((k) => k.nazev).join(', ') : 'údaj z rejstříku'}.`;
+const popisStranky = popisZDat(
+  `${firma.nazev}${firma.ico ? `, IČO ${firma.ico}` : ''}${firma.obor ? `, ${firma.obor}` : ''}. ${vetaOdpovedi}`,
+);
+const jsonLdFirma = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: firma.nazev,
+  url: absolutniUrl(`/firmy/${firma.klic}`),
+  ...(firma.ico ? { identifier: firma.ico } : {}),
+  ...(firma.vznik ? { foundingDate: firma.vznik } : {}),
+  ...(firma.zanik ? { dissolutionDate: firma.zanik } : {}),
+  ...(firma.adresa ? { address: { '@type': 'PostalAddress', streetAddress: firma.adresa, addressCountry: 'CZ' } } : {}),
+};
+
 const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[0] - b[0]) : [];
 ---
 
-<Zaklad titulek={firma.nazev} aktivni="firmy" nadpis={firma.nazev}>
+<Zaklad
+  titulek={firma.nazev}
+  aktivni="firmy"
+  nadpis={firma.nazev}
+  popis={popisStranky}
+  drobecky={[{ nazev: 'Firmy', cesta: '/firmy' }, { nazev: firma.nazev }]}
+  jsonLd={jsonLdFirma}
+>
   <p class="uvod">
     {firma.ico ? <>IČO <span class="mono">{firma.ico}</span></> : <>IČO u téhle firmy v datech není</>}
     {firma.pravniForma && <> · {firma.pravniForma}</>}
@@ -139,12 +171,11 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
     )
   }
 
+  <Odpoved veta={vetaOdpovedi} stavK={stavK} zdroj="registr smluv a rejstřík ARES" />
+
   <section class="karta">
     <h2 class="karta__nadpis">Proč je firma v přehledu</h2>
-    <p class="karta__podnadpis">
-      Každý důvod se dá dohledat ve zdroji. Firmu tím nehodnotíme, jen říkáme,
-      že ji s městem něco spojuje.
-    </p>
+    <p class="karta__podnadpis">Každý důvod se dá dohledat ve zdroji.</p>
     <ul class="duvody">
       {firma.kriteria.map((k) => (
         <li>
@@ -212,8 +243,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
           </table>
         </div>
         <p class="graf-poznamka">
-          Poslední řádek se týká lidí ve vedení, o firmě samotné nic neříká. Neznamená,
-          že je něco v nepořádku. Politická angažovanost je veřejná a legální.
+          Poslední řádek se týká lidí ve vedení, o firmě samotné nic neříká.
           {firma.hlidac.odkaz && (
             <>
               {' '}
@@ -230,7 +260,7 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
     <StavDat
       stav={zMesta.stav}
       zdroj={zMesta.zdroj}
-      co={`Objem smluv mezi městem a ${firma.nazev}`}
+      co={`Objem smluv mezi městem a firmou ${firma.nazev}`}
       prazdno={zMesta.stav === 'ok' && poLetech.length === 0}
       modul="firmy × registr smluv"
       poznamky={
@@ -243,9 +273,8 @@ const poLetech = vRegistru ? [...vRegistru.poLetech.entries()].sort((a, b) => a[
       poLetech.length > 0 && (
         <>
           <p class="karta__podnadpis">
-            {vRegistru?.smer === 'prijem' ? 'Město od firmy dostalo' : 'Město firmě zaplatilo'}{' '}
-            {kc(vRegistru?.celkem ?? null)} ve {cislo(vRegistru?.smluv ?? 0)}{' '}
-            {sklonuj(vRegistru?.smluv ?? 0, 'smlouvě', 'smlouvách', 'smlouvách')}
+            {vRegistru?.smer === 'prijem' ? 'Smlouvy, podle kterých platí firma městu' : 'Smlouvy, podle kterých platí město firmě'}:{' '}
+            {cislo(vRegistru?.smluv ?? 0)} v hodnotě {kc(vRegistru?.celkem ?? null)}
             {vRegistru?.smluvBezCeny ? `, z toho ${cislo(vRegistru.smluvBezCeny)} bez uvedené ceny` : ''}.
           </p>
           <div class="tabulka-obal">

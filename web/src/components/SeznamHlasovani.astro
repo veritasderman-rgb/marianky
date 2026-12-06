@@ -1,196 +1,444 @@
 ---
 /**
- * Seznam hlasování, který se vykresluje po částech.
+ * Seznam hlasování s filtrem. Do HTML jde jen část, zbytek se načte na kliknutí.
  *
- * PROČ: /hlasovani vypisovalo všech 12 349 hlasování rovnou do HTML —
- * 14,9 MB a 250 289 DOM uzlů. Po drátě to bylo 1,2 MB (brotli), takže to
- * nebylo o stahování: prohlížeč se zasekl na stavbě čtvrt milionu elementů.
+ * PROČ: /hlasovani vypisovalo všech 12 576 hlasování. I s daty v JSON
+ * ostrůvku měla stránka 5,3 MB, protože ostrůvek nesl všechno najednou.
+ * Zajímavá jsou přitom hlavně sporná hlasování (aspoň jeden hlas proti nebo
+ * zdržení), kterých je zhruba každé sedmé.
  *
- * Teď server vysází první stránku a zbytek nechá v `<script type="application/json">`
- * jako data. Prohlížeč z nich skládá další položky, až když jsou potřeba —
- * při filtrování nebo po klepnutí na „načíst další". V DOM je tak řádově
- * tisíc uzlů místo čtvrt milionu.
- *
- * BEZ JAVASCRIPTU je vidět první stránka a odkaz na stránky témat, které
- * jsou statické. Filtry JavaScript vyžadovaly odjakživa.
+ * Teď server vysází jen to, co stránka ukazuje ve výchozím stavu (`polozky`,
+ * typicky sporná hlasování nebo jejich první stránku). Když čtenář filtruje,
+ * zapne jednomyslná hlasování nebo chce další, seznam si stáhne datový
+ * soubor z /hlasovani/data (sporná, nebo jeden rok) a další položky skládá
+ * v prohlížeči. HTML stránky tak zůstane malé.
  *
  * Serverovou i klientskou položku staví jedna funkce (`polozkaHtml`
  * v lib/polozka_hlasovani.ts), takže se nemůžou rozejít.
+ *
+ * BEZ JAVASCRIPTU je vidět to, co vysázel server. Všechna sporná hlasování
+ * jsou staticky na stránkách let (/hlasovani/2024 …).
  */
-import type { Tag } from '../lib/data';
+import type { Ciselnik, Tag } from '../lib/data';
 import type { PolozkaHlasovani } from '../lib/prehledy';
 import type { VazbaHlasovani } from '../lib/vazby';
 import { polozkaHtml, zaznamZPolozky } from '../lib/polozka_hlasovani';
+import { cislo, nazevOrganu, orderCs } from '../lib/format';
 import JmenoviteData from './JmenoviteData.astro';
 
 export interface Props {
+  /** Co vysázet do HTML. */
   polozky: PolozkaHlasovani[];
+  /** Kolik hlasování odpovídá výchozímu filtru stránky (pro počet a „načíst další“). */
+  celkem: number;
+  /** Číselník témat (pro nabídku témat ve filtru a názvy značek). */
   ciselnik: Map<string, Tag>;
+  ciselnikSurovy?: Ciselnik | null;
   vazby: Map<string, VazbaHlasovani[]>;
   /** IČO protistran, na které vede stránka `/penize/[ico]`. */
   zname?: Set<string>;
-  /** Id seznamu — skript filtrů si ho hledá podle něj. */
+  /** Orgány a roky, které má filtr nabízet. */
+  organy?: string[];
+  roky?: number[];
+  /** Kolik hlasování v rozsahu stránky má vazbu na dotčenou firmu (0 = filtr se neukáže). */
+  sVazbou?: number;
+  /** Pevné omezení stránky: téma (/hlasovani/tag/x) nebo rok (/hlasovani/2024). */
+  pevneTema?: string;
+  pevnyRok?: number;
+  /** Ukázat ve výchozím stavu i jednomyslná hlasování. */
+  vychoziVse?: boolean;
+  /** Popis výchozího výběru pro počet nad seznamem: „sporných hlasování“. */
+  popisVychozi?: string;
+  /** Data souborů pro načtení na kliknutí. */
+  zdrojSporna?: string;
+  zdrojRok?: string;
+  /** Id seznamu (kvůli více seznamům na stránce). */
   id?: string;
-  /** Kolik položek vysází server a po kolika se pak přidává. */
+  /** Po kolika položkách se přidává. */
   naStranku?: number;
+  /** Nechat seznam mimo index hledání (duplicitní výpisy). */
+  mimoHledani?: boolean;
 }
 
-const { polozky, ciselnik, vazby, zname, id = 'seznam-hlasovani', naStranku = 60 } = Astro.props;
+const {
+  polozky,
+  celkem,
+  ciselnik,
+  ciselnikSurovy,
+  vazby,
+  zname,
+  organy = [],
+  roky = [],
+  sVazbou = 0,
+  pevneTema,
+  pevnyRok,
+  vychoziVse = false,
+  popisVychozi = 'hlasování',
+  zdrojSporna = '/hlasovani/data/sporna.json',
+  zdrojRok = '/hlasovani/data/{rok}.json',
+  id = 'seznam-hlasovani',
+  naStranku = 60,
+  mimoHledani = false,
+} = Astro.props;
 
 const nazvyTagu: Record<string, string> = {};
 for (const [klic, tag] of ciselnik) nazvyTagu[klic] = tag.nazev;
 
-const zaznamy = polozky.map((h) => zaznamZPolozky(h, vazby.get(h.id) ?? [], zname));
+const html = polozky
+  .map((h) => polozkaHtml(zaznamZPolozky(h, vazby.get(h.id) ?? [], zname), nazvyTagu))
+  .join('');
 
-/* První stránka jde do HTML: stránka je něčím vyplněná hned, funguje bez
-   JavaScriptu a Pagefind má co indexovat. */
-const prvni = zaznamy.slice(0, naStranku).map((z) => polozkaHtml(z, nazvyTagu)).join('');
-
-/* `<` se escapuje i uvnitř JSON — kdyby se v názvu bodu objevilo „</script>",
-   ukončilo by to element uprostřed dat. */
-const data = JSON.stringify({ tn: nazvyTagu, z: zaznamy }).replace(/</g, '\\u003c');
+const skupiny = ciselnikSurovy?.skupiny ?? [];
+const tagy = [...(ciselnikSurovy?.tagy ?? [])].sort((a, b) => orderCs(a.nazev, b.nazev));
+const organySerazene = [...organy].sort(orderCs);
+const p = (s: string) => `${id}-${s}`;
 ---
 
-<ul class="seznam" id={id} data-seznam-hlasovani data-na-stranku={naStranku} set:html={prvni} />
+<form class="filtry" id={p('filtr')} role="search" aria-label="Filtr hlasování" data-pagefind-ignore>
+  {
+    !pevneTema && tagy.length > 0 && (
+      <div class="filtr filtr--siroky">
+        <label class="filtr__popisek" for={p('tema')}>Téma</label>
+        <select id={p('tema')} name="tema">
+          <option value="">Všechna témata</option>
+          {skupiny.map((s) => {
+            const v = tagy.filter((t) => t.skupina === s.id);
+            return v.length > 0 ? (
+              <optgroup label={s.nazev}>
+                {v.map((t) => (
+                  <option value={t.id}>{t.nazev}</option>
+                ))}
+              </optgroup>
+            ) : null;
+          })}
+          {tagy
+            .filter((t) => !skupiny.some((s) => s.id === t.skupina))
+            .map((t) => (
+              <option value={t.id}>{t.nazev}</option>
+            ))}
+        </select>
+      </div>
+    )
+  }
 
-<p class="radek-akci" data-seznam-vic={id} hidden={zaznamy.length <= naStranku}>
-  <button type="button" class="tlacitko" data-seznam-vic-tlacitko>Načíst další</button>
-  <span class="stav-dat__zdroj" data-seznam-stav></span>
+  {
+    organySerazene.length > 1 && (
+      <div class="filtr">
+        <label class="filtr__popisek" for={p('organ')}>Orgán</label>
+        <select id={p('organ')} name="organ">
+          <option value="">Oba orgány</option>
+          {organySerazene.map((o) => (
+            <option value={o}>{nazevOrganu(o)}</option>
+          ))}
+        </select>
+      </div>
+    )
+  }
+
+  {
+    !pevnyRok && roky.length > 1 && (
+      <div class="filtr">
+        <label class="filtr__popisek" for={p('rok')}>Rok</label>
+        <select id={p('rok')} name="rok">
+          <option value="">Všechny roky</option>
+          {roky.map((r) => (
+            <option value={String(r)}>{r}</option>
+          ))}
+        </select>
+      </div>
+    )
+  }
+
+  <div class="filtr filtr--siroky">
+    <label class="filtr__popisek" for={p('text')}>Hledat v názvu</label>
+    <input type="search" id={p('text')} name="text" placeholder="např. kolonáda" autocomplete="off" />
+  </div>
+
+  <div class="filtr">
+    <span class="filtr__popisek">Které</span>
+    <label class="filtr__zaskrtnuti">
+      <input type="checkbox" id={p('vse')} name="vse" checked={vychoziVse} />
+      <span>I jednomyslná hlasování</span>
+    </label>
+  </div>
+
+  {
+    sVazbou > 0 && (
+      <div class="filtr">
+        <span class="filtr__popisek">Vazby</span>
+        <label class="filtr__zaskrtnuti">
+          <input type="checkbox" id={p('vazba')} name="vazba" />
+          <span>Jen s vazbou na firmu, které se hlasování týká ({cislo(sVazbou)})</span>
+        </label>
+      </div>
+    )
+  }
+
+  <div class="filtry__akce">
+    <button type="button" class="tlacitko" id={p('reset')}>Zrušit filtry</button>
+  </div>
+</form>
+
+<p class="pocet-vysledku" id={p('pocet')} aria-live="polite">
+  {cislo(celkem)} {popisVychozi}
 </p>
 
-<script is:inline type="application/json" id={`${id}-data`} data-pagefind-ignore set:html={data} />
+<div class="stav-dat stav-dat--prazdno" id={p('prazdno')} hidden>
+  <strong class="stav-dat__nadpis">Nic jsme nenašli</strong>
+  <span>Těmhle filtrům neodpovídá žádné hlasování. Zkuste některý zrušit.</span>
+</div>
 
-{/* Rozpisy jmenovitých hlasů. Patří k seznamu, proto se vkládají tady a ne
-    na každé stránce zvlášť — jinak by se dalo na jedné zapomenout a rozpisy
-    by mlčky zůstaly prázdné. */}
+<div class="stav-dat stav-dat--chyba" id={p('chyba')} hidden>
+  <strong class="stav-dat__nadpis">Data se nepodařilo načíst</strong>
+  <span>Zůstal původní výpis. Zkuste stránku načíst znovu.</span>
+</div>
+
+<ul
+  class="seznam"
+  id={id}
+  data-seznam-hlasovani
+  data-na-stranku={naStranku}
+  data-celkem={celkem}
+  data-zdroj-sporna={zdrojSporna}
+  data-zdroj-rok={zdrojRok}
+  data-roky={roky.join(',')}
+  data-pevne-tema={pevneTema ?? ''}
+  data-pevny-rok={pevnyRok ?? ''}
+  data-vychozi-vse={vychoziVse ? '1' : ''}
+  data-pagefind-ignore={mimoHledani ? '' : undefined}
+  set:html={html}
+/>
+
+<p class="radek-akci" id={p('vic')} hidden={celkem <= polozky.length}>
+  <button type="button" class="tlacitko" id={p('vic-tlacitko')}>Načíst další</button>
+  <span class="stav-dat__zdroj" id={p('stav')}></span>
+</p>
+
+{/* Rozpisy jmenovitých hlasů k položkám, které vysázel server. Položky
+    načtené později nesou rozpis s sebou. */}
 <JmenoviteData polozky={polozky} />
 
 <noscript>
   <p class="stav-dat">
-    Bez JavaScriptu uvidíte prvních {naStranku} hlasování z {zaznamy.length}. Všechna hlasování
-    k jednomu tématu najdete na jeho stránce, například
-    <a href="/hlasovani/tag/rozpocet">/hlasovani/tag/rozpocet</a>. Hlasy jednotlivých lidí
+    Bez JavaScriptu nefungují filtry ani načítání dalších hlasování. Všechna sporná hlasování
+    jednoho roku najdete na stránce roku, například
+    <a href={`/hlasovani/${roky[0] ?? ''}`}>/hlasovani/{roky[0]}</a>. Hlasy jednotlivých lidí
     jsou na <a href="/lide">jejich stránkách</a>.
   </p>
 </noscript>
 
 <script>
-  /* ── Vykreslování seznamu hlasování po částech ──────────────────────
-     Data jsou v JSON ostrůvku, ne v DOM. Skript z nich skládá jen tolik
-     položek, kolik je vidět. Filtrování běží nad daty — na 12 349 záznamech
-     je to zlomek milisekundy, kdežto procházení stejného počtu DOM uzlů
-     zaseklo telefon.
+  /* ── Filtr a načítání hlasování ────────────────────────────────────
+     Data se stahují až podle potřeby: sporná hlasování z jednoho souboru,
+     jednomyslná po rocích. Staženo zůstává v paměti, další filtr už
+     nestahuje nic. Položky skládá `polozkaHtml`, tatáž funkce jako na
+     serveru. */
+  import { polozkaHtml, type TabulkaLidi, type ZaznamHlasovani } from '../lib/polozka_hlasovani';
 
-     HTML položky staví `polozkaHtml`, tedy tatáž funkce, kterou při buildu
-     použil server. Jedna definice, dvě místa použití. */
-  import { polozkaHtml, type ZaznamHlasovani } from '../lib/polozka_hlasovani';
-
-  interface Ostruvek {
+  interface Soubor {
     tn: Record<string, string>;
+    l: TabulkaLidi;
     z: ZaznamHlasovani[];
   }
 
-  export interface VyberHlasovani {
+  interface Vyber {
     tema: string;
     organ: string;
     rok: string;
-    vysledek: string;
     text: string;
-    jenVazba: boolean;
+    vazba: boolean;
+    vse: boolean;
   }
 
-  const PRAZDNY: VyberHlasovani = {
-    tema: '', organ: '', rok: '', vysledek: '', text: '', jenVazba: false,
-  };
+  const bezDiakritiky = (s: string) =>
+    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  const souboryCache = new Map<string, Promise<Soubor>>();
+  function stahni(url: string): Promise<Soubor> {
+    let p = souboryCache.get(url);
+    if (!p) {
+      p = fetch(url).then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<Soubor>;
+      });
+      p.catch(() => souboryCache.delete(url));
+      souboryCache.set(url, p);
+    }
+    return p;
+  }
 
   for (const seznam of Array.from(document.querySelectorAll<HTMLElement>('[data-seznam-hlasovani]'))) {
     const id = seznam.id;
-    const ostruvekEl = document.getElementById(`${id}-data`);
-    const naStranku = Number(seznam.dataset.naStranku) || 60;
-    const radekVic = document.querySelector<HTMLElement>(`[data-seznam-vic="${id}"]`);
-    const tlacitko = radekVic?.querySelector<HTMLButtonElement>('[data-seznam-vic-tlacitko]');
-    const stav = radekVic?.querySelector<HTMLElement>('[data-seznam-stav]');
+    const el = <T extends HTMLElement>(s: string) => document.getElementById(`${id}-${s}`) as T | null;
+    const form = el<HTMLFormElement>('filtr');
+    const pocet = el('pocet');
+    const prazdno = el('prazdno');
+    const chyba = el('chyba');
+    const radekVic = el('vic');
+    const tlacitko = el<HTMLButtonElement>('vic-tlacitko');
+    const stav = el('stav');
+    const pole = {
+      tema: el<HTMLSelectElement>('tema'),
+      organ: el<HTMLSelectElement>('organ'),
+      rok: el<HTMLSelectElement>('rok'),
+      text: el<HTMLInputElement>('text'),
+      vse: el<HTMLInputElement>('vse'),
+      vazba: el<HTMLInputElement>('vazba'),
+    };
+    const d = seznam.dataset;
+    const naStranku = Number(d.naStranku) || 60;
+    const pevneTema = d.pevneTema ?? '';
+    const pevnyRok = d.pevnyRok ?? '';
+    const roky = (d.roky ?? '').split(',').filter(Boolean);
+    const vychoziVse = d.vychoziVse === '1';
 
-    let data: Ostruvek | null = null;
-    try {
-      data = ostruvekEl?.textContent ? JSON.parse(ostruvekEl.textContent) : null;
-    } catch {
-      data = null;
+    /* Co je vybráno a kolik je vykresleno. `null` = zatím nic staženo,
+       v seznamu je to, co vysázel server. */
+    let vybrane: { z: ZaznamHlasovani; l: TabulkaLidi; tn: Record<string, string> }[] | null = null;
+    let vykresleno = seznam.children.length;
+    let celkem = Number(d.celkem) || vykresleno;
+    let poradi = 0;
+
+    function vyber(): Vyber {
+      return {
+        tema: pevneTema || pole.tema?.value || '',
+        organ: pole.organ?.value ?? '',
+        rok: pevnyRok || pole.rok?.value || '',
+        text: bezDiakritiky((pole.text?.value ?? '').trim()),
+        vazba: Boolean(pole.vazba?.checked),
+        vse: Boolean(pole.vse?.checked),
+      };
     }
-    /* Bez dat zůstane to, co vysázel server. Je to míň, ale je to pravda —
-       prázdný seznam by tvrdil, že nic neodpovídá. */
-    if (!data) continue;
 
-    const vsechny = data.z;
-    let vybrane: ZaznamHlasovani[] = vsechny;
-    let vykresleno = Math.min(naStranku, vsechny.length);
-
-    function bezDiakritiky(s: string): string {
-      return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    }
-
-    /* `data-hledat` si nese sama položka, takže se hledaný text nemusí
-       skládat znovu — a hledá se přesně v tom, co je vidět. */
-    const hledatel = new Map<string, string>();
-    function hledat(z: ZaznamHlasovani): string {
-      let h = hledatel.get(z.id);
-      if (h === undefined) {
-        const tagy = z.tagy.map((t) => data!.tn[t] ?? t).join(' ');
-        h = bezDiakritiky(`${z.nazev} ${z.bod} ${tagy}`);
-        hledatel.set(z.id, h);
+    async function nacti(v: Vyber) {
+      let urls: string[];
+      if (!v.vse) urls = [d.zdrojSporna!];
+      else if (v.rok) urls = [d.zdrojRok!.replace('{rok}', v.rok)];
+      else urls = roky.map((r) => d.zdrojRok!.replace('{rok}', r));
+      const soubory = await Promise.all(urls.map(stahni));
+      const ven: NonNullable<typeof vybrane> = [];
+      for (const s of soubory) {
+        for (const z of s.z) {
+          if (v.tema && !z.tagy.includes(v.tema)) continue;
+          if (v.organ && z.organ !== v.organ) continue;
+          if (v.rok && String(z.rok ?? '') !== v.rok) continue;
+          if (v.vazba && !z.vazby.length) continue;
+          if (v.text) {
+            const tagy = z.tagy.map((t) => s.tn[t] ?? t).join(' ');
+            if (!bezDiakritiky(`${z.nazev} ${z.bod} ${tagy}`).includes(v.text)) continue;
+          }
+          ven.push({ z, l: s.l, tn: s.tn });
+        }
       }
-      return h;
+      /* Soubory po rocích se skládají za sebou; pořadí sjednotíme od nejnovějšího. */
+      if (soubory.length > 1) ven.sort((a, b) => b.z.datum.localeCompare(a.z.datum) || a.z.bod.localeCompare(b.z.bod));
+      return ven;
     }
 
-    function vyhovuje(z: ZaznamHlasovani, v: VyberHlasovani): boolean {
-      return (
-        (!v.tema || z.tagy.includes(v.tema)) &&
-        (!v.organ || z.organ === v.organ) &&
-        (!v.rok || String(z.rok ?? '') === v.rok) &&
-        (!v.vysledek || z.vysledek === v.vysledek) &&
-        (!v.jenVazba || z.vazby.length > 0) &&
-        (!v.text || hledat(z).includes(v.text))
-      );
+    function vykresli(do_: number) {
+      if (!vybrane) return;
+      seznam.innerHTML = vybrane
+        .slice(0, do_)
+        .map((x) => polozkaHtml(x.z, x.tn, x.l))
+        .join('');
+      vykresleno = Math.min(do_, vybrane.length);
     }
 
-    function vykresli(od: number, do_: number, pripoj: boolean) {
-      const html = vybrane.slice(od, do_).map((z) => polozkaHtml(z, data!.tn)).join('');
-      if (pripoj) seznam.insertAdjacentHTML('beforeend', html);
-      else seznam.innerHTML = html;
-    }
-
-    function obnovTlacitko() {
-      if (!radekVic) return;
-      const zbyva = vybrane.length - vykresleno;
-      radekVic.hidden = zbyva <= 0;
+    function obnovStav(v: Vyber | null) {
+      const zbyva = celkem - vykresleno;
+      if (radekVic) radekVic.hidden = zbyva <= 0;
       if (stav) {
-        stav.textContent = zbyva > 0
-          ? `zobrazeno ${vykresleno.toLocaleString('cs-CZ')} z ${vybrane.length.toLocaleString('cs-CZ')}`
-          : '';
+        stav.textContent =
+          zbyva > 0 ? `zobrazeno ${vykresleno.toLocaleString('cs-CZ')} z ${celkem.toLocaleString('cs-CZ')}` : '';
       }
+      if (pocet && v) {
+        const n = celkem.toLocaleString('cs-CZ');
+        // „hlasování“ má stejný tvar v jednotném i množném čísle
+        pocet.textContent = v.vse ? `${n} hlasování` : `${n} sporných hlasování`;
+      }
+      if (prazdno) prazdno.hidden = celkem !== 0;
+    }
+
+    async function pouzij(pocetPolozek: number, zapsatDoUrl: boolean) {
+      const v = vyber();
+      const moje = ++poradi;
+      if (stav) stav.textContent = 'Načítám…';
+      if (radekVic) radekVic.hidden = false;
+      if (tlacitko) tlacitko.disabled = true;
+      try {
+        const vysledek = await nacti(v);
+        if (moje !== poradi) return; // mezitím přišel novější filtr
+        vybrane = vysledek;
+        celkem = vysledek.length;
+        vykresli(pocetPolozek);
+        if (chyba) chyba.hidden = true;
+      } catch {
+        if (moje !== poradi) return;
+        if (chyba) chyba.hidden = false;
+      } finally {
+        if (tlacitko) tlacitko.disabled = false;
+      }
+      obnovStav(v);
+      if (zapsatDoUrl) zapisDoUrl();
+    }
+
+    function zapisDoUrl() {
+      const q = new URLSearchParams();
+      if (!pevneTema && pole.tema?.value) q.set('tema', pole.tema.value);
+      if (pole.organ?.value) q.set('organ', pole.organ.value);
+      if (!pevnyRok && pole.rok?.value) q.set('rok', pole.rok.value);
+      if (pole.text?.value.trim()) q.set('text', pole.text.value.trim());
+      if (pole.vazba?.checked) q.set('vazba', '1');
+      if (pole.vse && pole.vse.checked !== vychoziVse) q.set('vse', pole.vse.checked ? '1' : '0');
+      history.replaceState(null, '', q.toString() ? `?${q}` : location.pathname);
     }
 
     tlacitko?.addEventListener('click', () => {
-      const do_ = Math.min(vybrane.length, vykresleno + naStranku);
-      vykresli(vykresleno, do_, true);
-      vykresleno = do_;
-      obnovTlacitko();
+      if (vybrane) {
+        vykresli(vykresleno + naStranku);
+        obnovStav(null);
+      } else {
+        void pouzij(vykresleno + naStranku, false);
+      }
     });
 
-    /* Filtr sedí ve stránce, seznam v komponentě. Spojuje je událost —
-       stránka pošle, co je zvolené, seznam se překreslí. */
-    seznam.addEventListener('hlasovani:filtr', (e) => {
-      const v = { ...PRAZDNY, ...((e as CustomEvent).detail ?? {}) } as VyberHlasovani;
-      v.text = bezDiakritiky(v.text.trim());
-      vybrane = vsechny.filter((z) => vyhovuje(z, v));
-      vykresleno = Math.min(naStranku, vybrane.length);
-      vykresli(0, vykresleno, false);
-      obnovTlacitko();
-      seznam.dispatchEvent(
-        new CustomEvent('hlasovani:vysledek', { bubbles: true, detail: { pocet: vybrane.length } }),
-      );
+    form?.addEventListener('change', () => void pouzij(naStranku, true));
+    let casovac: number | undefined;
+    pole.text?.addEventListener('input', () => {
+      window.clearTimeout(casovac);
+      casovac = window.setTimeout(() => void pouzij(naStranku, true), 200);
+    });
+    el('reset')?.addEventListener('click', () => {
+      form?.reset();
+      if (pole.vse) pole.vse.checked = vychoziVse;
+      void pouzij(naStranku, true);
     });
 
-    obnovTlacitko();
+    /* Předvyplnění z adresy: sdílený odkaz i odkazy z jiných stránek
+       (/hlasovani?tema=rozpocet). Překresluje se jen tehdy, když adresa
+       nějaký filtr nese; jinak zůstane to, co vysázel server. */
+    const q = new URLSearchParams(location.search);
+    let zAdresy = false;
+    const nastav = (pole_: HTMLSelectElement | HTMLInputElement | null, klic: string) => {
+      const hodnota = q.get(klic);
+      if (pole_ && hodnota !== null) {
+        pole_.value = hodnota;
+        zAdresy = true;
+      }
+    };
+    nastav(pole.tema, 'tema');
+    nastav(pole.organ, 'organ');
+    nastav(pole.rok, 'rok');
+    nastav(pole.text, 'text');
+    if (pole.vazba && q.get('vazba') === '1') {
+      pole.vazba.checked = true;
+      zAdresy = true;
+    }
+    if (pole.vse && q.has('vse')) {
+      pole.vse.checked = q.get('vse') === '1';
+      zAdresy = true;
+    }
+    if (zAdresy) void pouzij(naStranku, false);
+    else obnovStav(null);
   }
 </script>

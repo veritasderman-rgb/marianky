@@ -5,6 +5,7 @@ import CastiPoCastech from '../../components/CastiPoCastech.astro';
 import { nactiCiselnikTagu } from '../../lib/data';
 import { mapaTagu } from '../../lib/prehledy';
 import { cislo, datum, sklonuj } from '../../lib/format';
+import { popisZDat } from '../../lib/seo';
 import { mesicniCasti, nactiZpravy, pocetPoTematech } from '../../lib/zpravy';
 
 const zZprav = nactiZpravy();
@@ -20,6 +21,13 @@ const temata = [...poctyTemat.entries()]
 
 const casti = mesicniCasti(zpravy, ciselnik);
 const nejnovejsi = zpravy[0];
+const zadnaZprava = zpravy.length === 0;
+const popis = zadnaZprava
+  ? 'Zprávy zatím nevycházejí. Až první vyjde, najdete tu krátké zprávy ze smluv, usnesení a zpravodaje města Mariánské Lázně.'
+  : popisZDat(
+      `${cislo(zpravy.length)} ${sklonuj(zpravy.length, 'zpráva', 'zprávy', 'zpráv')} ze smluv, usnesení a zpravodaje města Mariánské Lázně` +
+        `${nejnovejsi ? `, poslední z ${datum(nejnovejsi.den)}` : ''}. Čísla v nich kontrolujeme proti zdroji.`,
+    );
 ---
 
 <Zaklad
@@ -27,6 +35,9 @@ const nejnovejsi = zpravy[0];
   aktivni="zpravy"
   nadpis="Zprávy"
   uvod="Krátké zprávy ze smluv, usnesení a zpravodaje města, jedna každý den. Text skládá jazykový model z veřejných dat. Čísla v něm před vydáním kontrolujeme proti zdroji."
+  popis={popis}
+  noindex={zadnaZprava}
+  drobecky={[{ nazev: 'Zprávy' }]}
   rss={[{ titulek: 'Zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' }]}
 >
   <ZpravyStav nactene={zZprav} />

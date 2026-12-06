@@ -4,6 +4,7 @@ import CastiPoCastech from '../../../components/CastiPoCastech.astro';
 import { nactiCiselnikTagu, type Tag } from '../../../lib/data';
 import { mapaTagu } from '../../../lib/prehledy';
 import { cislo, datum, sklonuj } from '../../../lib/format';
+import { popisZDat } from '../../../lib/seo';
 import { mesicniCasti, nactiZpravy, pocetPoTematech, type Zprava } from '../../../lib/zpravy';
 
 /* Stránka vznikne jen pro téma, ve kterém vyšla aspoň jedna zpráva. Prázdná
@@ -28,6 +29,10 @@ interface Props {
 const { tag, zpravy } = Astro.props as Props;
 const ciselnik = mapaTagu(nactiCiselnikTagu().data?.tagy ?? []);
 const casti = mesicniCasti(zpravy, ciselnik);
+const popis = popisZDat(
+  `${cislo(zpravy.length)} ${sklonuj(zpravy.length, 'zpráva', 'zprávy', 'zpráv')} k tématu ${tag.nazev} z Mariánských Lázní` +
+    `${zpravy[0] ? `, poslední z ${datum(zpravy[0].den)}` : ''}. ${tag.popis ? `${tag.popis}.` : ''}`,
+);
 const kanal = `/zpravy/tema/${tag.id}/rss.xml`;
 ---
 
@@ -37,6 +42,8 @@ const kanal = `/zpravy/tema/${tag.id}/rss.xml`;
   bezZnaku
   nadpis={`Zprávy: ${tag.nazev}`}
   uvod={tag.popis ? `Zprávy k tématu ${tag.nazev}. ${tag.popis}.` : `Zprávy k tématu ${tag.nazev}.`}
+  popis={popis}
+  drobecky={[{ nazev: 'Zprávy', cesta: '/zpravy' }, { nazev: tag.nazev }]}
   rss={[
     { titulek: `Zprávy: ${tag.nazev} — Naše Mariánky v přehledech`, cesta: kanal },
     { titulek: 'Všechny zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' },
