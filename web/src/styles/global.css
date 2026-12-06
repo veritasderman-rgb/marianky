@@ -255,6 +255,28 @@ main h2.karta__nadpis {
    popíraly, že jde o jeden projekt. Uložená volba se migruje na světlý
    motiv (skript v layouts/Zaklad.astro). */
 
+/* ════════════════════════════  Základ  ══════════════════════════════ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
 /* Nadpisy po vzoru lepsiml.cz: Bebas Neue, VŽDY uppercase, váha 400
    (Bebas jinou nemá). Čtvrtá úroveň už je Inter — display font na malé
    velikosti přestává být čitelný. */

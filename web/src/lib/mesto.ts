@@ -130,14 +130,21 @@ export interface MestskeOrganizace {
 /** „TECHNICKÝ A DOPRAVNÍ SERVIS, s.r.o. (TDS)“ → čitelný zápis bez křiku. */
 function uhladNazev(n: string): string {
   let prvni = true;
-  return n.replace(/\(?[A-ZÁ-Ž]{1,}\b(?![a-zá-ž])/g, (slovo) => {
-    if (slovo.startsWith('(')) return slovo; // zkratka v závorce: (TDS)
-    if (slovo.length === 1 && prvni) return slovo;
-    const bylPrvni = prvni;
-    prvni = false;
-    if (slovo.length <= 3 && slovo.length > 1 && !bylPrvni) return slovo; // ZŠ, MŠ, JIH
-    return bylPrvni ? slovo[0] + slovo.slice(1).toLowerCase() : slovo.toLowerCase();
-  });
+  return n
+    .split(' ')
+    .map((slovo) => {
+      const pismena = slovo.replace(/[^\p{L}]/gu, '');
+      // Jen slova psaná celá verzálkami; „s.r.o.“ a běžná slova zůstávají.
+      if (!pismena || pismena !== pismena.toUpperCase() || pismena === pismena.toLowerCase()) return slovo;
+      if (slovo.startsWith('(')) return slovo; // zkratka v závorce: (TDS)
+      const bylPrvni = prvni;
+      prvni = false;
+      if (bylPrvni) return slovo[0] + slovo.slice(1).toLowerCase();
+      if (pismena.length >= 2 && pismena.length <= 3) return slovo; // ZŠ, MŠ
+      return slovo.toLowerCase();
+    })
+    .join(' ')
+    .replace(/mariánské lázně/g, 'Mariánské Lázně');
 }
 
 export function nactiOrganizace(): MestskeOrganizace {
