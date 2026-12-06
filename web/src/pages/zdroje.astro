@@ -19,6 +19,7 @@ import Zaklad from '../layouts/Zaklad.astro';
 import { nactiAdresar, nactiJson } from '../lib/data';
 import { GA_ID } from '../lib/souhlas';
 import { cislo, sklonuj } from '../lib/format';
+import { VSECHNY_FOTKY, adresaLicence, adresaOriginalu } from '../lib/fotky';
 
 /* ── Čísla z dat ──────────────────────────────────────────────────────────
    Každé číslo níž má vlastní pojistku: když zdroj chybí, je `null` a věta
@@ -265,6 +266,33 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
         <strong>Městský zpravodaj</strong> — archiv čísel a článků.
       </li>
     </ul>
+  </section>
+
+  <section class="karta" id="fotografie">
+    <h2 class="karta__nadpis">Fotografie</h2>
+    <p>
+      Fotky města na úvodní stránce a u zpráv pocházejí z{' '}
+      <a href="https://commons.wikimedia.org/wiki/Category:Mari%C3%A1nsk%C3%A9_L%C3%A1zn%C4%9B" rel="noopener">Wikimedia Commons</a>.
+      Jejich autoři je uvolnili pod svobodnou licencí, která dovoluje fotku
+      použít, když se uvede autor a licence. Tady je úplný seznam; fotky jsou
+      zmenšené a ořezané na jednotný poměr stran, jinak neupravené.
+    </p>
+    <ul class="fotky-zdroje">
+      {VSECHNY_FOTKY.map((f) => (
+        <li>
+          <a href={adresaOriginalu(f)} rel="noopener">{f.misto}</a>
+          <span>
+            foto {f.autor}, {f.rok} · <a href={adresaLicence(f)} rel="noopener license">{f.licence}</a>
+          </span>
+        </li>
+      ))}
+    </ul>
+    <p class="graf-poznamka">
+      U zpráv jsou fotky ilustrační: zprávy vznikají z dokumentů města, ne
+      z reportáže, a snímek ukazuje město, ne popisovanou událost. Je to
+      u každé takové fotky napsané. Obrázky vytvořené umělou inteligencí
+      se tu nepoužívají.
+    </p>
   </section>
 
   <section class="karta">

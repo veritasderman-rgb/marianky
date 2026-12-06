@@ -1,0 +1,51 @@
+---
+/**
+ * Fotografie s popiskem.
+ *
+ * Tři pevné ořezy, žádné jiné: `hero` (široký pruh přes stránku), `hlavni`
+ * (4 : 3 u hlavní zprávy) a `pruh` (nízký pás nad blokem). Jednotné poměry
+ * dělají z různorodých snímků jednu řadu — a šířky se generují při buildu
+ * v AVIF a WebP, takže telefon nestahuje obrázek pro monitor.
+ *
+ * Popisek je povinný a vždycky viditelný: říká, kde to je a čí fotka je.
+ */
+import { Picture } from 'astro:assets';
+import { popisekFotky, type Fotka } from '../lib/fotky';
+
+export interface Props {
+  fotka: Fotka;
+  orez: 'hero' | 'hlavni' | 'pruh';
+  /** U zprávy: fotka místo jen ilustruje, nedokumentuje událost. */
+  ilustracni?: boolean;
+  /** První obrázek na stránce se nenačítá líně — je to největší prvek. */
+  hned?: boolean;
+}
+
+const { fotka, orez, ilustracni = false, hned = false } = Astro.props;
+
+const OREZY = {
+  hero: { w: 1600, h: 690, sirky: [640, 960, 1280, 1600], sizes: '100vw' },
+  hlavni: { w: 1000, h: 750, sirky: [480, 720, 1000], sizes: '(min-width: 60rem) 38rem, 100vw' },
+  pruh: { w: 1600, h: 460, sirky: [640, 960, 1280, 1600], sizes: '(min-width: 70rem) 68rem, 100vw' },
+} as const;
+const o = OREZY[orez];
+---
+
+<figure class={`fotka fotka--${orez}`}>
+  <Picture
+    src={fotka.src}
+    alt={fotka.alt}
+    width={o.w}
+    height={o.h}
+    fit="cover"
+    position={orez === 'pruh' ? 'attention' : 'centre'}
+    widths={o.sirky.filter((s) => s <= fotka.src.width)}
+    sizes={o.sizes}
+    formats={['avif', 'webp']}
+    loading={hned ? 'eager' : 'lazy'}
+    fetchpriority={hned ? 'high' : undefined}
+    decoding="async"
+    style={fotka.teziste ? `object-position:${fotka.teziste}` : undefined}
+  />
+  <figcaption class="fotka__popisek">{popisekFotky(fotka, ilustracni)}</figcaption>
+</figure>

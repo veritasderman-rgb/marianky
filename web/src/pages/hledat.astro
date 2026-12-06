@@ -32,7 +32,7 @@ import Zaklad from '../layouts/Zaklad.astro';
         if (chyba) chyba.hidden = false;
         return;
       }
-      new window.PagefindUI({
+      var ui = new window.PagefindUI({
         element: '#hledani',
         showSubResults: true,
         showImages: false,
@@ -51,6 +51,14 @@ import Zaklad from '../layouts/Zaklad.astro';
           searching: 'Hledám [SEARCH_TERM]…',
         },
       });
+      /* Dotaz z adresy (`/hledat?q=…`) — posílá ho hledání na úvodní stránce
+         a dá se tak poslat i odkazem. */
+      try {
+        var q = new URLSearchParams(window.location.search).get('q');
+        if (q) ui.triggerSearch(q);
+      } catch (e) {
+        /* starý prohlížeč — pole zůstane prázdné */
+      }
     });
   </script>
 </Zaklad>

@@ -1,0 +1,45 @@
+---
+/**
+ * Úvodní blok domovské stránky: fotka konkrétního místa, jedna věta
+ * a hledání.
+ *
+ * MÁ ODPOVĚDĚT NA JEDNU OTÁZKU: kde jsem a co tu najdu. Fotka říká „tohle
+ * je o Mariánských Lázních" dřív, než si kdo přečte první slovo; věta říká,
+ * že nejde o web radnice, ale o přehled toho, co radnice zveřejní.
+ *
+ * Hledání je tu hlavní akce, ne tlačítko pod čarou: kdo přijde z vyhledávače,
+ * hledá jméno nebo firmu. Příklady dotazů ukazují, na co se dá ptát — prázdné
+ * pole „Hledat" to neřekne.
+ *
+ * Šest počitadel, která tu bývala, se přestěhovala do rozcestníku: tam má
+ * každé číslo u sebe i graf a větu, co znamená.
+ */
+import Fotka from './Fotka.astro';
+import { FOTKY } from '../lib/fotky';
+
+/* Dotazy, které v datech opravdu něco najdou — ulice, firma města, téma. */
+const PRIKLADY = ['parkování', 'kolonáda', 'TDS', 'bazén', 'lanovka'];
+---
+
+<section class="uvod-hero" aria-labelledby="hero-nadpis">
+  <Fotka fotka={FOTKY.kolonada} orez="hero" hned />
+  <div class="obal">
+    <div class="uvod-hero__panel">
+      <p class="uvod-hero__nadhled">Mariánské Lázně · veřejný přehled</p>
+      <h1 id="hero-nadpis">Radnice to zveřejní.<br />Tady je z toho přehled.</h1>
+      <p class="uvod-hero__veta">
+        Usnesení, hlasování, smlouvy a rozpočet města — čitelně, propojené
+        a s odkazem na zdroj u každého čísla.
+      </p>
+      <form class="uvod-hero__hledani" action="/hledat" method="get" role="search">
+        <label class="vizualne-skryto" for="hero-q">Hledat v přehledech</label>
+        <input id="hero-q" name="q" type="search" placeholder="Jméno, firma, ulice, téma…" autocomplete="off" />
+        <button type="submit">Hledat</button>
+      </form>
+      <p class="uvod-hero__priklady">
+        <span>Zkuste třeba</span>
+        {PRIKLADY.map((p) => <a href={`/hledat?q=${encodeURIComponent(p)}`}>{p}</a>)}
+      </p>
+    </div>
+  </div>
+</section>

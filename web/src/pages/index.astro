@@ -1,33 +1,42 @@
 ---
+/**
+ * Úvodní stránka.
+ *
+ * POŘADÍ JE OD NEJČERSTVĚJŠÍHO K NEJTRVALEJŠÍMU: co se děje tento týden →
+ * zprávy → týden v datech → město v číslech → jak město funguje → všechny
+ * přehledy. Provozní věci (stav sběru, deník změn, metodika) mají vlastní
+ * stránku `/o-prehledu`; tady z nich zůstává jedna věta se stavem.
+ *
+ * Stránka je dlouhá nejvýš pár obrazovek. Celé týdenní vydání se šesti
+ * seznamy tu už není — má svou stránku a odsud na ni vede souhrn.
+ */
 import Zaklad from '../layouts/Zaklad.astro';
-import StavDat from '../components/StavDat.astro';
-import VydaniKarta from '../components/Vydani.astro';
 import Sledovat from '../components/Sledovat.astro';
 import Rozcestnik from '../components/Rozcestnik.astro';
-import PolozkaZpravy from '../components/PolozkaZpravy.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
-import Hero from '../components/Hero.astro';
-import type { PolozkaHero } from '../components/Hero.astro';
-import { nactiConfig, nactiJson } from '../lib/data';
+import UvodHero from '../components/UvodHero.astro';
+import Fotka from '../components/Fotka.astro';
+import JakMestoFunguje from '../components/JakMestoFunguje.astro';
+import { nactiJson } from '../lib/data';
 import {
   nactiCiselnikTagu,
-  nactiCisla,
   nactiClanky,
   nactiHlasovani,
-  nactiLidi,
-  nactiProtistrany,
   nactiUsneseni,
   nactiVydani,
 } from '../lib/data';
-import JakPocitame from '../components/JakPocitame.astro';
-import { nactiZpravy } from '../lib/zpravy';
+import { datumVydani, nactiZpravy } from '../lib/zpravy';
+import { FOTKY, fotkaProZpravu } from '../lib/fotky';
+import { nactiOrganigram } from '../lib/mesto';
 import { mapaTagu, zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
-import { bezCest, duvodPreskoceni, prehledStavuSekci, souhrnBehu, type StavBehuSekce } from '../lib/stav_sekci';
-import type { Uroven } from '../components/Dlazdice.astro';
+import { prehledStavuSekci, souhrnBehu } from '../lib/stav_sekci';
 import {
   cislo,
   datum,
   datumKratke,
+  datumVolne,
+  kc,
+  kcZkraceno,
   nazevOrganu,
   nazevVysledku,
   obdobiText,
@@ -36,114 +45,167 @@ import {
   sklonuj,
 } from '../lib/format';
 
+type Zaznam = Record<string, unknown>;
+const pole = (v: unknown): Zaznam[] =>
+  Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Zaznam[]) : [];
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
 const zVydani = nactiVydani();
 const vydani = zVydani.data ?? [];
 const posledni = vydani[0] ?? null;
-const starsi = vydani.slice(1, 9);
+const starsi = vydani.slice(1, 7);
 
 const zUsneseni = nactiUsneseni();
 const zHlasovani = nactiHlasovani();
-const zPenez = nactiProtistrany();
-const zLidi = nactiLidi();
-const zCisel = nactiCisla();
 const zClanku = nactiClanky();
-
 const zZprav = nactiZpravy();
-const nejnovejsiZpravy = zZprav.data.slice(0, 3);
 
 const usneseni = zplostiUsneseni(zUsneseni.data ?? []);
 const hlasovani = zplostiHlasovani(zHlasovani.data ?? []);
 
-/* Co všechno přehled indexuje — živě z dat. Napsat ta čísla do textu
-   ručně by znamenalo, že za měsíc lžou. */
-const zKomisi = nactiJson<{ souhrn?: { zapisu?: number } }>('komise/prehled.json', {});
-const z106 = nactiJson<{ souhrn?: { s_textem?: number } }>('informace106/prehled.json', {});
+const dnes = new Date().toISOString().slice(0, 10);
 
-const heroPolozky: PolozkaHero[] = [
-  { pocet: usneseni.length, popis: 'bodů usnesení rady a zastupitelstva', cesta: '/usneseni' },
-  { pocet: hlasovani.length, popis: 'hlasování se jmény', cesta: '/hlasovani' },
-  { pocet: (zPenez.data?.protistrany ?? []).length, popis: 'protistran v registru smluv', cesta: '/penize' },
-  { pocet: zKomisi.data?.souhrn?.zapisu ?? 0, popis: 'zápisů z komisí', cesta: '/komise' },
-  { pocet: (zClanku.data ?? []).length, popis: 'článků ze zpravodaje', cesta: '/zpravodaj' },
-  { pocet: z106.data?.souhrn?.s_textem ?? 0, popis: 'odpovědí na žádosti o informace', cesta: '/informace' },
-  { pocet: (zLidi.data ?? []).length, popis: 'profilů lidí a firem', cesta: '/lide' },
-]
-  .filter((p) => p.pocet > 0)
-  /* Šest, ne sedm. Sedmá dlaždice zůstane na řádku sama a vypadá jako
-     nedopatření; šestka se rozloží na 6 × 1, 3 × 2 i 2 × 3. */
-  .slice(0, 6);
+/* ── Pruh „Tento týden" ─────────────────────────────────────────────────
+   Čtyři údaje, které se mění každý týden. Co má datum v budoucnu, nese ho
+   v `data-plati-do`: stránka se staví jednou týdně a skript na konci
+   schová to, co mezitím proběhlo — jinak by v pátek zvala na úterý. */
+const organigram = nactiOrganigram();
+const pristiZasedani = organigram.zasedani.find((z) => z.datum >= dnes) ?? null;
+const posledniJednani = [...usneseni].sort((a, b) => b.datum.localeCompare(a.datum))[0] ?? null;
 
-/* ── Stav sběru dat ────────────────────────────────────────────────────
-   Jeden řádek za každou sekci z rejstříku (`lib/sekce.ts`), ne ručně
-   vypsaný výběr. Dřív tu bylo šest řádků z doby šesti sekcí a o zbylých
-   šestnácti tabulka mlčela. Skládá to `lib/stav_sekci.ts` ze znaků,
-   záznamu posledního běhu a mapy zdrojů.
+const sekceVydani = (id: string) => (posledni?.sekce ?? []).find((s) => s.id === id) ?? null;
+const smlouvyTydne = pole(sekceVydani('penize')?.polozky)
+  .map((p) => ({
+    predmet: text(p.predmet) ?? '',
+    castka: num(p.castka_czk),
+    protistrana: text(p.protistrana),
+    url: text(p.url),
+  }))
+  .filter((p) => p.predmet);
+const nejvetsiSmlouva = [...smlouvyTydne].sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0))[0] ?? null;
 
-   U adresářů, které datum nenesou, se sloupec „Data k" naplní z toho,
-   co už stránka stejně načetla: poslední jednání, poslední číslo. */
-const posledniJednani = (d: { datum: string }[]): string | null =>
-  d.reduce<string | null>((max, x) => (x.datum && (!max || x.datum > max) ? x.datum : max), null);
+/* Akce: kino se vynechává (denně tři filmy by zabraly celý pruh) a stejně
+   tak celoroční nabídky, které nemají den konání. */
+const zAkci = nactiJson<Zaznam>('mesto/akce.json', {});
+const akce = pole(zAkci.data.akce)
+  .map((a) => ({
+    nazev: text(a.nazev) ?? '',
+    od: text(a.datum_od) ?? '',
+    do_: text(a.datum_do) ?? '',
+    typ: text(a.typ),
+    misto: text(a.misto),
+    url: text(a.url),
+  }))
+  .filter((a) => a.nazev && a.od >= dnes && a.od === a.do_ && a.typ !== 'Kino')
+  .sort((a, b) => a.od.localeCompare(b.od))
+  .slice(0, 2);
 
-const posledniCislo = (() => {
-  const c = zCisel.data ?? [];
-  const nej = c.reduce<{ rok: number; mesic: number } | null>((m, x) => {
-    if (typeof x.rok !== 'number' || typeof x.mesic !== 'number') return m;
-    return !m || x.rok > m.rok || (x.rok === m.rok && x.mesic > m.mesic) ? { rok: x.rok, mesic: x.mesic } : m;
-  }, null);
-  return nej ? `číslo ${nej.mesic}/${nej.rok}` : null;
-})();
+/* ── Zprávy ─────────────────────────────────────────────────────────────
+   Jedna velká s fotkou, další čtyři jako řádky. Dokud žádná zpráva
+   nevyšla, zastoupí hlavní místo týdenní vydání a řádky se vezmou z něj —
+   blok nesmí zůstat prázdný jen proto, že zprávy teprve začínají. */
+const zpravy = zZprav.data;
+const hlavniZprava = zpravy[0] ?? null;
+const dalsiZpravy = zpravy.slice(1, 5);
 
-const stav = prehledStavuSekci({
-  vydani: posledni?.datum ? `vydání ${datumKratke(posledni.datum)}` : null,
-  usneseni: (() => {
-    const d = posledniJednani(usneseni);
-    return d ? `jednání ${datumKratke(d)}` : null;
-  })(),
-  hlasovani: (() => {
-    const d = posledniJednani(hlasovani);
-    return d ? `jednání ${datumKratke(d)}` : null;
-  })(),
-  zpravodaj: posledniCislo,
-  zpravy: zZprav.data[0] ? `vydáno ${datumKratke(zZprav.data[0].den)}` : null,
-});
+interface RadekTydne {
+  stitek: string;
+  nazev: string;
+  url: string | null;
+  meta: string | null;
+}
+const radkyTydne: RadekTydne[] = [];
+for (const s of [...smlouvyTydne].sort((a, b) => (b.castka ?? 0) - (a.castka ?? 0)).slice(0, 2)) {
+  radkyTydne.push({
+    stitek: 'Smlouva',
+    nazev: orez(s.predmet, 110),
+    url: s.url,
+    meta: [s.castka !== null ? kc(s.castka) : null, s.protistrana].filter(Boolean).join(' · ') || null,
+  });
+}
+for (const m of pole(sekceVydani('media')?.polozky).slice(0, 1)) {
+  const t = text(m.titulek);
+  if (t) radkyTydne.push({ stitek: 'Psali o nás', nazev: orez(t, 110), url: text(m.url), meta: text(m.zdroj) });
+}
+for (const z of pole(sekceVydani('zpravodaj')?.polozky).slice(0, 1)) {
+  const c = text(z.cislo);
+  const cl = pole(z.clanky).find((x) => num(x.strana) !== null && (num(x.strana) ?? 0) > 1) ?? pole(z.clanky)[0];
+  const n = cl ? text(cl.nadpis) : null;
+  if (c && n) radkyTydne.push({ stitek: 'Zpravodaj', nazev: orez(n, 110), url: `/zpravodaj/${c}`, meta: text(z.nazev) });
+}
 
+/* ── Mariánky v číslech ─────────────────────────────────────────────────
+   Tři čísla, každé s větou, co znamená a s čím ho srovnat. Šest holých
+   počitadel („1 755 protistran") neříkalo nic. */
+interface BodRady { obdobi?: string; hodnota?: number }
+const zCsu = nactiJson<{ rady?: { kod?: string; body?: BodRady[] }[] }>('opendata/csu/casove_rady.json', {});
+function posledniDva(kod: string): [BodRady, BodRady | null] | null {
+  const r = (zCsu.data.rady ?? []).find((x) => x.kod === kod);
+  const b = (r?.body ?? []).filter((x) => typeof x.hodnota === 'number' && typeof x.obdobi === 'string');
+  return b.length > 0 ? [b[b.length - 1], b[b.length - 2] ?? null] : null;
+}
+const obyv = posledniDva('obyvatel_celkem');
+const noci = posledniDva('prenocovani_celkem');
+
+const zSouhrn = nactiJson<{ po_letech?: Record<string, { smluv?: number; vydaj_czk?: number }> }>(
+  'penize/agregace/souhrn.json',
+  {},
+);
+/* Poslední CELÝ rok — běžný rok je neúplný a vedle loňska by vypadal jako propad. */
+const rokSmluv = String(new Date().getFullYear() - 1);
+const smlouvyRok = zSouhrn.data.po_letech?.[rokSmluv] ?? null;
+const smlouvyPredtim = zSouhrn.data.po_letech?.[String(Number(rokSmluv) - 1)] ?? null;
+
+interface Cislo { hodnota: string; jednotka: string; veta: string; zdroj: string; cesta: string }
+const cisla: Cislo[] = [];
+if (obyv) {
+  const [ted, pred] = obyv;
+  const rozdil = pred ? (ted.hodnota ?? 0) - (pred.hodnota ?? 0) : null;
+  cisla.push({
+    hodnota: cislo(ted.hodnota),
+    jednotka: 'obyvatel',
+    veta:
+      `Tolik lidí tu žilo na konci roku ${ted.obdobi}.` +
+      (rozdil !== null && rozdil !== 0
+        ? ` Za rok jich ${rozdil < 0 ? 'ubylo' : 'přibylo'} ${cislo(Math.abs(rozdil))}.`
+        : ''),
+    zdroj: 'ČSÚ',
+    cesta: '/statistika',
+  });
+}
+if (noci) {
+  const [ted] = noci;
+  const naObyvatele = obyv?.[0].hodnota ? Math.round((ted.hodnota ?? 0) / obyv[0].hodnota) : null;
+  cisla.push({
+    hodnota: kcZkraceno(ted.hodnota),
+    jednotka: 'nocí hostů',
+    veta:
+      `Tolik přenocování napočítaly hotely a penziony za rok ${ted.obdobi}` +
+      (naObyvatele ? ` — zhruba ${cislo(naObyvatele)} na každého obyvatele.` : '.'),
+    zdroj: 'ČSÚ',
+    cesta: '/statistika',
+  });
+}
+if (smlouvyRok?.vydaj_czk) {
+  cisla.push({
+    hodnota: kcZkraceno(smlouvyRok.vydaj_czk),
+    jednotka: 'Kč ve smlouvách',
+    veta:
+      `Na tolik zněly výdajové smlouvy města a jeho organizací zveřejněné za rok ${rokSmluv}` +
+      (smlouvyRok.smluv ? ` — ${cislo(smlouvyRok.smluv)} smluv.` : '.') +
+      (smlouvyPredtim?.vydaj_czk ? ` Rok předtím ${kcZkraceno(smlouvyPredtim.vydaj_czk, true)}.` : ''),
+    zdroj: 'registr smluv',
+    cesta: '/penize',
+  });
+}
+
+/* ── Stav sběru jednou větou ────────────────────────────────────────────
+   Podrobná tabulka je na `/o-prehledu`. Tady stačí vědět, kdy sběr běžel
+   naposledy a jestli něco selhalo — zamlčet se to nesmí ani na titulce. */
+const stav = prehledStavuSekci({});
 const beh = stav.beh.data;
 const behSouhrn = beh ? souhrnBehu(beh) : null;
-
-/* Stavová barva nikdy nestojí sama — text vedle tečky je vždy (DESIGN.md §3.4). */
-const UROVEN_BEHU: Record<StavBehuSekce, Uroven> = {
-  ok: 'dobre',
-  selhal: 'vazne',
-  preskocen: 'pozor',
-  schybami: 'pozor',
-  castecne: 'pozor',
-  mimo: 'neznamo',
-};
-
-function urovenDat(s: 'ok' | 'chybi' | 'chyba'): Uroven {
-  return s === 'ok' ? 'dobre' : s === 'chybi' ? 'pozor' : 'vazne';
-}
-
-function textDat(s: 'ok' | 'chybi' | 'chyba'): string {
-  return s === 'ok' ? 'na disku' : s === 'chybi' ? 'soubor chybí' : 'soubor nešel přečíst';
-}
-
-/* ── Co v přehledu přibylo ──────────────────────────────────────────────
-   Ručně vedený deník změn z `config/novinky.json`. Je to autorská
-   znalost o projektu, ne údaj o městě — proto config, ne data. */
-interface Novinka {
-  datum: string;
-  nadpis: string;
-  text: string;
-  cesta?: string;
-}
-const zNovinek = nactiConfig<{ novinky?: Novinka[] }>('novinky.json', {});
-const novinky = [...(zNovinek.data.novinky ?? [])]
-  .filter((n) => n && typeof n.datum === 'string' && typeof n.nadpis === 'string')
-  .sort((a, b) => b.datum.localeCompare(a.datum));
-const NOVINEK_ROVNOU = 4;
-const novinkyRovnou = novinky.slice(0, NOVINEK_ROVNOU);
-const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
 
 /* ── Podklad pro osobní sekci „Vaše sledovaná témata" ─────────────────────
    Web je statický a bez přihlášení: výběr témat žije jen v localStorage
@@ -225,168 +287,202 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
 ---
 
 <Zaklad
-  titulek="Poslední vydání"
+  titulek="Úvod"
   aktivni="vydani"
   bezZnaku
   bezNadpisu
   nadpis="Naše Mariánky v přehledech"
   uvod="Radnice zveřejňuje. Tenhle přehled to čte za vás. Usnesení, jmenovitá hlasování, smlouvy z registru, rozpočet, zápisy z komisí i odpovědi na žádosti o informace — všechno veřejné, všechno v PDF, jedno po druhém. Tady se v tom dá hledat, filtrovat a proklikat od jména k hlasování, od hlasování k usnesení a od usnesení ke smlouvě."
 >
-  <Hero polozky={heroPolozky} />
+  <UvodHero slot="nad" />
 
-  <section class="karta karta--lazenska" id="o-prehledu">
-    <h2 class="karta__nadpis">Město slíbilo portál občana. Tohle je přehled, který zatím chybí.</h2>
-    <p class="karta__podnadpis">Ze stejných veřejných dokumentů, jen čitelně.</p>
-    <p>
-      Všechno, co je tu vidět, je veřejné už dnes. Leží to ale ve dvaceti PDF na
-      pěti různých místech: usnesení na portálu rady, smlouvy v registru,
-      rozpočet v Monitoru státní pokladny, zápisy z komisí v dokumentech úřadu,
-      zpravodaj ve skenech. <strong>Kdo to má projít, projde jeden dokument a vzdá to.</strong>
-    </p>
-    <p>
-      Přehled je čte strojově a skládá dohromady — na jedno hledání místo dvaceti
-      stažených souborů. Sběr běží každý týden a co se nepodařilo přečíst, se
-      nezamlčuje: u každé sekce je vidět, kdy naposledy zdroj odpověděl.
-    </p>
-    <hr class="kolonada-predel" aria-hidden="true" />
-    <p>
-      <strong>A u každého čísla je vidět, odkud je a kde data končí.</strong> Kde se
-      zdroj nepodařilo přečíst, je to napsané. Kde je spojení jen odhad, je označené
-      jako odhad — a u řetězu komise → rada je i změřené, jak často takový odhad
-      sedí. Co nevíme, se tu netváří jako nula.
-    </p>
-    <p>
-      Přehled je <strong>pokus týmu{' '}
-      <a href="https://lepsiml.cz" rel="noopener">Za lepší Mariánské Lázně</a>{' '}
-      ve spolupráci s umělou inteligencí</strong>: takhle myslíme transparentní
-      radnici. Skutečný dashboard potřebuje přímé napojení na systémy radnice —
-      tohle je poskládané jen z veřejných a dostupných zdrojů.{' '}
-      <a href="/zdroje">Víc o tom, kdo za tím stojí a odkud data jsou.</a>
-    </p>
+  {/* ── Tento týden ─────────────────────────────────────────────────── */}
+  <section class="tyden-pruh" aria-labelledby="tyden-nadpis" data-pagefind-ignore>
+    <h2 id="tyden-nadpis" class="tyden-pruh__nadpis">Tento týden v Mariánkách</h2>
+    <ul class="tyden-pruh__bunky">
+      {pristiZasedani ? (
+        <li data-plati-do={pristiZasedani.datum}>
+          <span class="tyden-pruh__stitek">Zastupitelstvo</span>
+          <strong>{datumVolne(pristiZasedani.datum)}{pristiZasedani.cas ? ` v ${pristiZasedani.cas}` : ''}</strong>
+          <span>Nejbližší veřejné zasedání. <a href="/hlasovani">Jak hlasovali minule</a></span>
+        </li>
+      ) : (
+        posledniJednani && (
+          <li>
+            <span class="tyden-pruh__stitek">Poslední jednání</span>
+            <strong>{datumVolne(posledniJednani.datum)}</strong>
+            <span>{nazevOrganu(posledniJednani.organ)}. <a href="/usneseni">Co schválili</a></span>
+          </li>
+        )
+      )}
+      {posledni && (
+        <li>
+          <span class="tyden-pruh__stitek">Týden v datech</span>
+          <strong>
+            {typeof posledni.souhrn?.polozek === 'number'
+              ? `${cislo(posledni.souhrn.polozek)} ${sklonuj(posledni.souhrn.polozek, 'nový záznam', 'nové záznamy', 'nových záznamů')}`
+              : 'Nové vydání'}
+          </strong>
+          <span>
+            {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}.{' '}
+            <a href={`/vydani/${posledni.id}`}>Celé vydání</a>
+          </span>
+        </li>
+      )}
+      {nejvetsiSmlouva && (
+        <li>
+          <span class="tyden-pruh__stitek">Největší nová smlouva</span>
+          <strong>{nejvetsiSmlouva.castka !== null ? kc(nejvetsiSmlouva.castka) : 'bez uvedené ceny'}</strong>
+          <span>
+            {orez(nejvetsiSmlouva.predmet, 70)}.{' '}
+            <a href="/penize">Všechny smlouvy</a>
+          </span>
+        </li>
+      )}
+      {akce.length > 0 && (
+        <li>
+          <span class="tyden-pruh__stitek">Ve městě</span>
+          {akce.map((a) => (
+            <span class="tyden-pruh__akce" data-plati-do={a.od}>
+              <b>{datumKratke(a.od)}</b>{' '}
+              {a.url ? <a href={a.url} rel="noreferrer noopener">{orez(a.nazev, 60)}</a> : orez(a.nazev, 60)}
+            </span>
+          ))}
+        </li>
+      )}
+    </ul>
   </section>
 
-  {/* Nejnovější zprávy. Bez jediné vydané se neukáže nic — první zprávy teprve
-      vyjdou a prázdný nadpis by jen zabíral místo. Porucha (rejstřík nejde
-      přečíst) se ale ukáže vždy. */}
+  {/* ── Zprávy ──────────────────────────────────────────────────────── */}
+  {(zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />}
   {
-    (zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />
+    hlavniZprava ? (
+      <section class="titulka" id="zpravy" aria-labelledby="titulka-nadpis" data-pagefind-ignore>
+        <h2 id="titulka-nadpis">Zprávy z radnice</h2>
+        <div class="titulka__mriz">
+          <article class="titulka__hlavni">
+            <Fotka fotka={fotkaProZpravu(hlavniZprava.id, hlavniZprava.temata)} orez="hlavni" ilustracni />
+            <p class="titulka__datum"><time datetime={hlavniZprava.vydano}>{datumVydani(hlavniZprava)}</time></p>
+            <h3><a href={`/zpravy/${hlavniZprava.id}`}>{hlavniZprava.titulek}</a></h3>
+            {hlavniZprava.perex && <p class="titulka__perex">{hlavniZprava.perex}</p>}
+          </article>
+          <div class="titulka__dalsi">
+            {dalsiZpravy.length > 0 && (
+              <ol class="titulka__radky">
+                {dalsiZpravy.map((z) => (
+                  <li>
+                    <time datetime={z.vydano}>{datumVydani(z)}</time>
+                    <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p class="titulka__odkazy">
+              <a href="/zpravy">Všechny zprávy</a>
+              <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
+            </p>
+          </div>
+        </div>
+      </section>
+    ) : (
+      posledni && (
+        <section class="titulka" id="zpravy" aria-labelledby="titulka-nadpis">
+          <h2 id="titulka-nadpis">Co je nového</h2>
+          <div class="titulka__mriz">
+            <article class="titulka__hlavni">
+              <Fotka fotka={FOTKY.karolina} orez="hlavni" ilustracni />
+              <p class="titulka__datum">Týdenní vydání · {datum(posledni.datum)}</p>
+              <h3>
+                <a href={`/vydani/${posledni.id}`}>
+                  Týden {obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? ''} v dokumentech města
+                </a>
+              </h3>
+              <p class="titulka__perex">
+                {(posledni.sekce ?? [])
+                  .filter((s) => (s.pocet ?? 0) > 0)
+                  .map((s) => `${s.nadpis.toLowerCase()} (${cislo(s.pocet)})`)
+                  .join(', ')
+                  .replace(/^./, (z) => z.toUpperCase()) + '.'}
+              </p>
+            </article>
+            <div class="titulka__dalsi">
+              {radkyTydne.length > 0 && (
+                <ol class="titulka__radky">
+                  {radkyTydne.map((r) => (
+                    <li>
+                      <span class="titulka__stitek">{r.stitek}</span>
+                      {r.url ? (
+                        <a href={r.url} rel={r.url.startsWith('http') ? 'noreferrer noopener' : undefined}>{r.nazev}</a>
+                      ) : (
+                        <span>{r.nazev}</span>
+                      )}
+                      {r.meta && <small>{r.meta}</small>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p class="titulka__odkazy">
+                <a href={`/vydani/${posledni.id}`}>Celé vydání</a>
+                <a href="/zpravy">Zprávy</a>
+              </p>
+            </div>
+          </div>
+        </section>
+      )
+    )
   }
+
+  {/* ── Týden v datech: souhrn, když hlavní místo drží zpráva ───────── */}
   {
-    nejnovejsiZpravy.length > 0 && (
-      <section class="zpravy-uvod" id="zpravy" data-pagefind-ignore>
-        <h2>Nejnovější zprávy</h2>
-        <ul class="seznam">
-          {nejnovejsiZpravy.map((z) => (
-            <PolozkaZpravy zprava={z} ciselnik={ciselnikTagu} uroven="h3" />
+    posledni && (
+      <section class="tyden-data" aria-labelledby="tyden-data-nadpis">
+        <h2 id="tyden-data-nadpis">Týdenní vydání</h2>
+        {hlavniZprava && <p class="tyden-data__veta">
+          <a href={`/vydani/${posledni.id}`}>
+            <strong>{obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum)}</strong>
+          </a>
+          {(posledni.sekce ?? []).filter((s) => (s.pocet ?? 0) > 0).map((s) => (
+            <span class="tyden-data__sekce">
+              <b>{cislo(s.pocet)}</b> {s.nadpis.toLowerCase()}
+            </span>
           ))}
-        </ul>
-        <p class="zpravy-uvod__odkazy">
-          <a href="/zpravy">Všechny zprávy</a>
-          <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
-        </p>
+        </p>}
+        {starsi.length > 0 && (
+          <p class="tyden-data__starsi">
+            <span>Starší vydání</span>
+            {starsi.map((v) => (
+              <a href={`/vydani/${v.id}`}>{v.datum ? datumKratke(v.datum) : v.id}</a>
+            ))}
+          </p>
+        )}
       </section>
     )
   }
 
+  {/* ── Mariánky v číslech ──────────────────────────────────────────── */}
   {
-    posledni ? (
-      <>
-        <VydaniKarta vydani={posledni} uroven="h2" />
-        {starsi.length > 0 && (
-          <section>
-            <h2>Starší vydání</h2>
-            <ul class="seznam">
-              {starsi.map((v) => (
-                <li class="polozka">
-                  <h3 class="polozka__nazev">
-                    <a href={`/vydani/${v.id}`}>
-                      {v.datum ? datum(v.datum) : (v.nazev ?? `Vydání ${v.id}`)}
-                    </a>
-                  </h3>
-                  <div class="polozka__hlava">
-                    <span>
-                      {obdobiText(v.obdobi_od ?? null, v.obdobi_do ?? null) ?? v.id}
-                    </span>
-                    {typeof v.souhrn?.polozek === 'number' && (
-                      <span>
-                        {`${cislo(v.souhrn.polozek)} ${sklonuj(
-                          v.souhrn.polozek,
-                          'záznam',
-                          'záznamy',
-                          'záznamů',
-                        )}`}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </>
-    ) : (
-      <StavDat
-        stav={zVydani.stav}
-        zdroj="týdenní vydání"
-        co="Týdenní vydání"
-        prazdno={zVydani.stav === 'ok' && vydani.length === 0}
-        poznamky={[
-          'Týdenní přehled se skládá z ostatních sekcí. Jakmile budou hotové, objeví se tady.',
-        ]}
-      />
-    )
-  }
-
-  <Rozcestnik
-    nadpis="Kam dál"
-    krome="vydani"
-    uroven="h2"
-  />
-
-  {
-    novinky.length > 0 && (
-      <section class="novinky" id="novinky">
-        <h2>Co v přehledu přibylo</h2>
-        <p class="uvod">
-          Přehled roste po týdnech. Tady je vidět, co přibylo naposledy a kde se to
-          dá najít — ať se nemusí hádat, jestli je sekce nová, nebo jen přehlédnutá.
-        </p>
-        <ol class="novinky__seznam">
-          {novinkyRovnou.map((n) => (
-            <li class="novinky__polozka">
-              <span class="novinky__datum">{datumKratke(n.datum)}</span>
-              <span class="novinky__telo">
-                <strong class="novinky__nadpis">
-                  {n.cesta ? <a href={n.cesta}>{n.nadpis}</a> : n.nadpis}
-                </strong>
-                <span class="novinky__text">{n.text}</span>
-              </span>
+    cisla.length > 0 && (
+      <section class="cisla" aria-labelledby="cisla-nadpis">
+        <h2 id="cisla-nadpis">Mariánky v číslech</h2>
+        <ul class="cisla__seznam">
+          {cisla.map((c) => (
+            <li>
+              <a href={c.cesta}>
+                <strong>{c.hodnota}</strong>
+                <span class="cisla__jednotka">{c.jednotka}</span>
+              </a>
+              <p>{c.veta}</p>
+              <small>Zdroj: {c.zdroj}</small>
             </li>
           ))}
-        </ol>
-        {novinkyDalsi.length > 0 && (
-          <details class="tabulkovy-pohled">
-            <summary>
-              Starší změny ({cislo(novinkyDalsi.length)})
-            </summary>
-            <ol class="novinky__seznam">
-              {novinkyDalsi.map((n) => (
-                <li class="novinky__polozka">
-                  <span class="novinky__datum">{datumKratke(n.datum)}</span>
-                  <span class="novinky__telo">
-                    <strong class="novinky__nadpis">
-                      {n.cesta ? <a href={n.cesta}>{n.nadpis}</a> : n.nadpis}
-                    </strong>
-                    <span class="novinky__text">{n.text}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
+        </ul>
       </section>
     )
   }
+
+  <JakMestoFunguje />
+
+  <Rozcestnik nadpis="Všechny přehledy" krome="vydani" uroven="h2" />
 
   <section class="sledovana" id="sledovana">
     <h2>Vaše sledovaná témata</h2>
@@ -429,177 +525,36 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
     <script is:inline type="application/json" id="denik-temat" set:html={denikJson} />
   </section>
 
-  <section class="stav-sberu" id="stav-sberu">
-    <h2>Stav sběru dat</h2>
-    <p class="uvod">
-      Rozcestník výše říká, co v které sekci je. Tahle tabulka říká, jak se to tam
-      dostalo a jak je to čerstvé: každou sekci plní vlastní krok týdenního běhu a ten
-      může selhat. Rozlišují se tři různé věci, které nesmějí vypadat stejně — jestli
-      data <strong>na disku jsou</strong>, <strong>k jakému dni</strong> jsou, a jak
-      dopadl <strong>poslední běh</strong>, který je má obnovovat. Selhaný krok nad
-      staršími daty je běžný stav: web ukazuje minulý výsledek a tady je to napsané.
-    </p>
-
-    {
-      beh && behSouhrn ? (
-        <div class={`stav-behu ${behSouhrn.selhalo > 0 ? 'stav-behu--selhal' : ''}`}>
-          <p class="stav-behu__veta">
-            <strong>Poslední zaznamenaný běh: {datum(beh.datum)}</strong>
-            {behSouhrn.jen.length > 0
-              ? ` — cílený běh jen na: ${behSouhrn.jen.join(', ')}; ostatní kroky neběžely.`
-              : behSouhrn.sberBezel
-                ? ' — úplný běh se sběrem ze zdrojů.'
-                : ' — jen přepočet z uložených dat, sběr ze zdrojů neběžel.'}
-            {!behSouhrn.rezimZaznamenany && ' (Režim odhadnutý z kroků, záznam ho neuvádí.)'}{' '}
-            {cislo(behSouhrn.kroku)} {sklonuj(behSouhrn.kroku, 'krok', 'kroky', 'kroků')}:{' '}
-            {cislo(behSouhrn.ok)} v pořádku
-            {behSouhrn.sChybami > 0 && `, ${cislo(behSouhrn.sChybami)} s chybami v logu`}
-            {behSouhrn.selhalo > 0 && `, ${cislo(behSouhrn.selhalo)} ${sklonuj(behSouhrn.selhalo, 'selhal', 'selhaly', 'selhalo')}`}
-            {behSouhrn.preskoceno > 0 && `, ${cislo(behSouhrn.preskoceno)} se ${sklonuj(behSouhrn.preskoceno, 'přeskočil', 'přeskočily', 'přeskočilo')}`}.
-          </p>
-          {(behSouhrn.selhane.length > 0 || behSouhrn.preskocene.length > 0 || behSouhrn.sChybamiKroky.length > 0) && (
-            <ul class="stav-behu__kroky">
-              {behSouhrn.selhane.map((k) => (
-                <li>
-                  <span class="stav-znacka stav-znacka--vazne">
-                    <span class="stav-znacka__tecka" aria-hidden="true" />
-                    <span>selhal</span>
-                  </span>{' '}
-                  <strong>{k.popis}</strong>
-                  {k.chyba && <span class="stav-behu__chyba"> — {bezCest(k.chyba)}</span>}
-                </li>
-              ))}
-              {behSouhrn.preskocene.map((k) => (
-                <li>
-                  <span class="stav-znacka stav-znacka--pozor">
-                    <span class="stav-znacka__tecka" aria-hidden="true" />
-                    <span>přeskočen</span>
-                  </span>{' '}
-                  <strong>{k.popis}</strong>
-                  <span class="stav-behu__chyba">
-                    {' '}— {duvodPreskoceni(k)}
-                  </span>
-                </li>
-              ))}
-              {behSouhrn.sChybamiKroky.map(({ krok, chyb }) => (
-                <li>
-                  <span class="stav-znacka stav-znacka--pozor">
-                    <span class="stav-znacka__tecka" aria-hidden="true" />
-                    <span>s chybami</span>
-                  </span>{' '}
-                  <strong>{krok.popis}</strong>
-                  <span class="stav-behu__chyba">
-                    {' '}— doběhl, ale jeho log hlásí {cislo(chyb)} {sklonuj(chyb, 'chybu', 'chyby', 'chyb')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : (
-        <StavDat
-          stav={stav.beh.stav === 'ok' ? 'chybi' : stav.beh.stav}
-          zdroj="logy/*/beh.json"
-          co="Záznam posledního běhu"
-          poznamky={['Tabulka níže proto říká jen, jaká data na disku jsou — ne jak dopadl běh, který je plní.']}
-        />
-      )
-    }
-
-    <p class="stav-sberu__souhrn">
-      {cislo(stav.souhrn.sekci)} sekcí, {cislo(stav.souhrn.dataOk)} s daty na disku
-      {stav.souhrn.dataChybi > 0 && `, ${cislo(stav.souhrn.dataChybi)} bez dat`}
-      {stav.souhrn.behSelhal > 0 && `, u ${cislo(stav.souhrn.behSelhal)} selhal poslední běh`}
-      {stav.souhrn.behPreskocen > 0 && `, u ${cislo(stav.souhrn.behPreskocen)} se krok přeskočil`}
-      {stav.souhrn.behSChybami > 0 && `, u ${cislo(stav.souhrn.behSChybami)} hlásí log kroku chyby`}
-      {stav.souhrn.behCastecne > 0 && `, u ${cislo(stav.souhrn.behCastecne)} část kroků neběžela`}
-      {stav.souhrn.bezSberu > 0 && `, u ${cislo(stav.souhrn.bezSberu)} naposledy neběžel sběr ze zdroje`}.
-    </p>
-
-    <div class="tabulka-obal">
-      <table class="tabulka-stavu">
-        <thead>
-          <tr>
-            <th scope="col">Sekce</th>
-            <th scope="col">Záznamů</th>
-            <th scope="col">Data k</th>
-            <th scope="col">Poslední běh</th>
-            <th scope="col">Odkud</th>
-          </tr>
-        </thead>
-        {stav.skupiny.map((sk) => (
-          <tbody>
-            <tr class="tabulka-stavu__skupina">
-              <th scope="colgroup" colspan="5">{sk.nazev}</th>
-            </tr>
-            {sk.radky.map((r) => (
-              <tr>
-                <td>
-                  <a href={r.sekce.cesta}>{r.sekce.nazev}</a>
-                </td>
-                <td class="tabulka-stavu__pocet">
-                  {r.data.stav === 'ok' ? (
-                    r.pocet
-                  ) : (
-                    <span class={`stav-znacka stav-znacka--${urovenDat(r.data.stav)}`}>
-                      <span class="stav-znacka__tecka" aria-hidden="true" />
-                      <span>{textDat(r.data.stav)}</span>
-                    </span>
-                  )}
-                </td>
-                <td class="tabulka-stavu__datum">{r.dataK}</td>
-                <td>
-                  <span class={`stav-znacka stav-znacka--${UROVEN_BEHU[r.beh.stav]}`}>
-                    <span class="stav-znacka__tecka" aria-hidden="true" />
-                    <span>{r.beh.text}</span>
-                  </span>
-                </td>
-                <td class="tabulka-stavu__zdroje">
-                  {r.zdroje.length > 0 ? r.zdroje.join(', ') : 'skládá se z ostatních sekcí'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
-    <p class="graf-poznamka">
-      „Data k" je datum, které si soubor sám nese z posledního přepočtu; u usnesení
-      a hlasování je to datum posledního jednání v datech, u zpravodaje poslední číslo.
-      Sloupec „Odkud" jmenuje vnější zdroje podle mapy v <a href="/diagramy">schématu
-      zdrojů</a>. Sekce bez vlastního zdroje se skládá z ostatních.
-    </p>
-  </section>
-
-  <JakPocitame>
-    <p>
-      Týdenní přehled se skládá jednou týdně z veřejných zdrojů: portálu usnesení města,
-      úřední desky, registru smluv, kalendáře akcí, mediálního monitoringu a Městského
-      zpravodaje. Období je vždy uvedené v záhlaví vydání a zahrnuje sedm dní.
-    </p>
-    <p>
-      Každá sekce nese vlastní stav a ten se na stránce neschovává. Rozlišují se čtyři
-      různé situace, které vypadají podobně, ale znamenají něco jiného:
-    </p>
-    <ul>
-      <li><strong>Přibylo</strong> — zdroj se načetl a nové záznamy jsou vypsané.</li>
-      <li><strong>Beze změny</strong> — zdroj se načetl, ale nic nového v něm nebylo.</li>
-      <li>
-        <strong>Data končí dřív</strong> — zdroj sice odpověděl, ale poslední záznam v něm je
-        starší než sledované období. Pak o té části dění nevíme nic a je to napsané nahoře.
-      </li>
-      <li>
-        <strong>Nepodařilo se načíst</strong> — porucha zdroje. Také se hlásí nahoře, protože
-        se nesmí splést s klidným týdnem.
-      </li>
-    </ul>
-    <p>
-      Rutinní papírování se v sekcích shlukuje do jednoho řádku (například desítky
-      dokumentů „Uložení písemnosti"), aby nezatlačilo zbytek týdne. Nic se přitom
-      nezahazuje — zhuštěný řádek se dá rozbalit a vypsat celý.
-    </p>
-  </JakPocitame>
+  <p class="uvod-stav">
+    {beh && behSouhrn ? (
+      <>
+        <span class={`stav-znacka stav-znacka--${behSouhrn.selhalo > 0 ? 'vazne' : 'dobre'}`}>
+          <span class="stav-znacka__tecka" aria-hidden="true" />
+          <span>Poslední sběr dat: {datum(beh.datum)}</span>
+        </span>
+        {behSouhrn.selhalo > 0
+          ? ` — ${cislo(behSouhrn.selhalo)} z ${cislo(behSouhrn.kroku)} kroků selhalo, web u nich ukazuje starší data.`
+          : ` — všech ${cislo(behSouhrn.kroku)} kroků doběhlo.`}
+      </>
+    ) : (
+      <>Záznam o posledním sběru dat chybí.</>
+    )}{' '}
+    <a href="/o-prehledu#stav-sberu">Stav sběru sekci po sekci</a> ·{' '}
+    <a href="/o-prehledu">Co je tenhle web a kdo za ním stojí</a> ·{' '}
+    <a href="/zdroje#fotografie">Zdroje fotografií</a>
+  </p>
 </Zaklad>
+
+<script is:inline>
+  /* Stránka se staví jednou týdně. Co mezitím proběhlo, schová se. */
+  (function () {
+    var d = new Date();
+    var dnes = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    document.querySelectorAll('[data-plati-do]').forEach(function (el) {
+      if (el.getAttribute('data-plati-do') < dnes) el.hidden = true;
+    });
+  })();
+</script>
 
 <script>
   /* ── Osobní sekce „Vaše sledovaná témata" ─────────────────────────────

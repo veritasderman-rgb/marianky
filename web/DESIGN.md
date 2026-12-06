@@ -63,32 +63,22 @@ Konstrukce ve `viewBox 0 0 64 64` (obě kopie ji sdílejí):
 - V hlavičce stojí značka vlevo od jména; jméno se dál sází serifem („Naše Mariánky" plus slabší „v přehledech"). Značka jméno nenahrazuje.
 - Držet čitelnost v 16 px. Kdo přidá detail, který se v této velikosti slije, značku zhorší. Proto jsou hlavice sloupů schválně tlusté (1.8 jednotky) — cokoliv jemnějšího zmizí.
 
-### Lázeňská paleta — výchozí
+### Lázeňský detail
 
-Barvy města: modrá pramene, zlatá kolonády, bílý papír. **Je to výchozí sada** — tokeny stojí v holém `:root`. Původní zelená identita zůstává dostupná jako volba pod stampem `data-paleta="kolonada"`; přepínač motivu ji nabízí jako čtvrtý stav (podle systému → světlý → zelená kolonáda → tmavý).
+Identitu dělá detail, ne jen barva: zlatý pruh pod hlavičkou, zlatá linka u úvodního odstavce, zlatý vlas pod nadpisem sekce a **arkáda kolonády jako předěl** (`.kolonada-predel`). Arkáda se kreslí maskou nad `--zlata`, takže barvu bere z palety a funguje i v tmavém motivu.
 
-```css
---paper: #F4F7FB;  --surface: #FFFFFF;  --surface-2: #EEF3F9;
---ink: #131922;  --ink-soft: #48525F;  --ink-faint: #76818F;
---rule: #D7E0EA;  --rule-soft: #E6ECF3;  --accent: #1A4E8F;
---zlata: #E9A900;  --zlata-svetla: #FBEEC2;  --modra-svetla: #DFEAF7;
-```
-
-Pravidla, která u ní platí:
-
-- **Barvy grafů se nemění.** `--g1…--g6` a `--r1…--r8` jsou ověřené validátorem; přebarvit je kvůli sladění s modrou by tu validaci zahodilo.
-- **Žlutá nikdy nenese text.** Na bílém papíru má kontrast pod 3:1. Smí být linka, podtržení a plocha — ne písmo.
-- **Je to světlá sada.** S tmavým motivem se vylučuje, jinak by vznikl modrý text na tmavém pozadí. Hlídá to přepínač: při volbě „lázeňský" se nastaví `data-theme="light"` a `data-paleta="lazne"` zároveň.
-- **Zelená identita zůstává dostupná.** Kdo ji má radši, přepne se na ni; zlatá v ní ustupuje mechové zelené, ať pruh pod hlavičkou nekřičí.
-- **Detail dělá lázeňský vzhled, ne jen barva.** Zlatý pruh pod hlavičkou, zlatá linka u úvodního odstavce, zlatý vlas pod nadpisem sekce a **arkáda kolonády jako předěl** (`.kolonada-predel`). Arkáda se kreslí maskou nad `--zlata`, takže barvu bere z palety a funguje i v tmavém motivu — obrázek s napevno zapsanou barvou by v jednom z motivů svítil nebo zmizel.
+- **Barvy grafů se nemění.** `--g1…--g6` a `--r1…--r8` jsou ověřené validátorem; přebarvit je kvůli sladění s tyrkysovou by tu validaci zahodilo.
+- **Zlatá nikdy nenese text.** Na světlém papíru má kontrast pod 3:1. Smí být linka, podtržení a plocha — ne písmo.
 - **V tmavém motivu se zlatá ztlumí** na `#b98c17`. Na tmavém podkladu by jinak svítila víc než obsah.
+
+(Dřívější modrá „lázeňská paleta" a zelená paleta „kolonáda" zanikly s přechodem na společnou identitu s lepsiml.cz; uložená volba se migruje na světlý motiv.)
 
 ### Typografie
 
-- Nadpisy: `"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`
-- Text a UI: `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
-- Data, IČO, částky, kód: `ui-mono, "SF Mono", Menlo, Consolas, monospace`
-- **Grafy používají výhradně sans**, i pro velká čísla. Serif do grafu nepatří.
+- Nadpisy H1–H3: `"Bebas Neue"`, vždy uppercase, váha 400.
+- Text a UI: `"Inter"`.
+- Data, IČO, částky, datum, štítky: `"JetBrains Mono"`.
+- **Grafy používají výhradně sans**, i pro velká čísla.
 - Kde se čísla řadí pod sebe (tabulky, osy): `font-variant-numeric: tabular-nums`.
 
 ---
@@ -208,7 +198,7 @@ U osy jedné entity (osoba, firma, téma) uvádět, z jakých zdrojů se sklád�
 
 Rozcestník je grafická navigace na úvodní stránce. Na telefonu nese význam obraz a krátký název, od 34 rem výš přibývá popis. Znak sekce se opakuje u nadpisu té stránky, aby čtenář poznal, že je tam, kam klikl.
 
-**Znak není ikona.** Projekt nemá ikonovou sadu a mít ji nemá — obrazová složka je výhradně datová. Znak je miniaturní graf ze skutečných dat té sekce: sloupce ročních výdajů u peněz, skutečná hranice katastru z RÚIAN u mapy, 21 teček u zastupitelstva. Kdo sem vloží piktogram, mění identitu, ne detail.
+**Znak není ikona.** Projekt nemá ikonovou sadu a mít ji nemá — obrazová složka je datová, doplněná fotografiemi města (§3.10). Znak je miniaturní graf ze skutečných dat té sekce: sloupce ročních výdajů u peněz, skutečná hranice katastru z RÚIAN u mapy, 21 teček u zastupitelstva. Kdo sem vloží piktogram, mění identitu, ne detail.
 
 Nepřekročitelná pravidla:
 
@@ -237,6 +227,31 @@ Nepřekročitelná pravidla:
 - **Sloupce sítě se řadí barycentricky**, ne abecedně. Abecední pořadí vyrobilo z 72 čar klubko, ve kterém nešlo nic sledovat. Pořadí je pouze vizuální — nic neskrývá.
 - **Cizí data jdou do SVG výhradně přes `esc()`.** Názvy firem, jména a odbory pocházejí z cizích zdrojů.
 
+### 3.10 Fotografie
+
+Od prosince 2026 web používá fotografie. Důvod: bez nich nebylo z úvodní stránky poznat, o kterém městě je, a vypadala jako šablona. Fotka má říct „Mariánské Lázně" dřív, než kdo přečte první slovo — nic víc.
+
+Nepřekročitelná pravidla:
+
+- **Jen skutečné fotografie skutečných míst ve městě.** Žádná fotobanka („radnice obecně", „lidé u počítače"), nic vytvořeného umělou inteligencí.
+- **Jen s jasnou licencí.** Zdroj je Wikimedia Commons, licence CC BY nebo CC BY-SA. Firemní fotky, fotky z webu města ani z novin sem nepatří, dokud k nim není písemný souhlas.
+- **Každá fotka má pod sebou místo, autora a licenci.** Úplný seznam s odkazem na originál je na `/zdroje#fotografie`. Obojí se píše z jednoho rejstříku `src/lib/fotky.ts` — fotka, která v něm není, se na web nedostane.
+- **U zprávy je fotka ilustrační a je to u ní napsané.** Zprávy vznikají z dokumentů, ne z reportáže; snímek nesmí předstírat, že dokumentuje popisovanou událost.
+- **Tři pevné ořezy** (`components/Fotka.astro`): `hero` přes celou šířku, `hlavni` 4 : 3 u hlavní zprávy, `pruh` nad blokem. Jiný poměr stran se nepřidává — jednotné ořezy dělají z různorodých snímků jednu řadu.
+- **Fotek je málo.** Jedna v hero, jedna u hlavní zprávy, jedna jako předěl. Datové stránky (peníze, hlasování, usnesení) fotky nemají; tam nese obraz graf.
+- **Na fotce nikdy neleží text**, kromě popisku s autorem na úvodní fotce. Nadpis stojí na papíře vedle ní nebo pod ní.
+- Soubory leží v `src/assets/fotky/` v šířce nejvýš 1 920 px; AVIF a WebP v potřebných šířkách vyrábí build.
+
+### 3.11 Úvodní stránka
+
+Směr „městský magazín": fotka místa a jedna věta → co se děje tento týden → jedna velká zpráva a řádky → tři čísla s větou → jak město funguje → všechny přehledy.
+
+- **Nerovná hierarchie.** Jedna věc je velká, ostatní jsou řádky. Mřížka stejných karet se nepoužívá — jedinou mřížkou je rozcestník, protože tam jsou položky opravdu rovnocenné.
+- **Číslo nikdy nestojí samo.** Tři čísla s větou, co znamenají a s čím je srovnat, místo šesti počitadel.
+- **Hledání má příklady.** Prázdné pole neřekne, na co se dá ptát.
+- **Provozní věci nejsou na titulce.** Stav sběru, deník změn a metodika žijí na `/o-prehledu`; titulka z nich nese jednu větu se stavem posledního běhu — zamlčet se nesmí.
+- **Adresáře jsou typografie.** Městské organizace a kluby jsou seznamy s linkami, ne dlaždice s logy.
+
 ### 3.4 Dlaždice nad grafy
 Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se stavovou barvou a **vždy i textovým popiskem**, ne barvou samotnou).
 
@@ -246,7 +261,8 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
 
 | Cesta | Obsah |
 |---|---|
-| `/` | Dashboard: hero s živými počty, rozcestník se znaky sekcí, poslední týdenní vydání, deník změn a tabulka stavu sběru pro všechny sekce (data na disku · data k · poslední běh · odkud) |
+| `/` | Úvod (§3.11): fotka a hledání, pruh „Tento týden", hlavní zpráva, tři čísla, „Jak město funguje" (kdo rozhoduje, co městu patří, sportovní kluby), rozcestník se znaky sekcí, sledovaná témata |
+| `/o-prehledu` | Co web je a kdo za ním stojí, deník změn a tabulka stavu sběru pro všechny sekce (data na disku · data k · poslední běh · odkud) |
 | `/vydani/[id]` | Archiv vydání |
 | `/usneseni` | Usnesení, filtr podle orgánu, roku a tagu |
 | `/hlasovani` | Hlasování, **filtr podle tagu** — výslovné přání zadavatele |
@@ -269,7 +285,7 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
 | `/diagramy` | Schémata z dat (§3.9) |
 | `/historie` | Dějiny po obdobích a datované události |
 | `/zpravodaj` · `/zpravodaj/[id]` | Archiv článků |
-| `/zdroje` | Zdroje a poděkování, živá čísla o pokrytí |
+| `/zdroje` | Zdroje a poděkování, živá čísla o pokrytí, seznam fotografií s autory a licencemi |
 | `/temata/[tema]` | Časové osy témat |
 | `/hledat` | Fulltext přes vše (Pagefind) |
 
