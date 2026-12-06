@@ -45,9 +45,11 @@ jobs:
 
       # Než cokoliv odejde ven, projde to stejnou kontrolou jako týdenní data.
       - name: Kontrola dat
+        id: kontrola
         run: python3 kontrola.py --bez-dom
 
       - name: Uložit vydané
+        id: ulozit
         run: |
           git add data/zpravy data/logy
           if git diff --staged --quiet; then
@@ -67,8 +69,10 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
         run: python3 -m pipeline.vydavani --kanaly
 
+      # Stav kanálů se ukládá i tehdy, když některý kanál selhal — ale jen po
+      # úspěšné kontrole. Jinak by se tudy dostalo ven vydání, které kontrola zastavila.
       - name: Uložit stav kanálů
-        if: always()
+        if: always() && steps.kontrola.outcome == 'success' && steps.ulozit.outcome == 'success'
         run: |
           git add data/zpravy data/logy
           if ! git diff --staged --quiet; then

@@ -153,6 +153,17 @@ Verdikt:
 
 Výhrady piš česky, každou jako jednu konkrétní větu. U verdiktu „ok“ je seznam prázdný."""
 
+POKYN_KOREKTURY_KRATCE = """\
+Jsi korektor faktů občanského webu o Mariánských Lázních. Dostaneš PODKLAD (JSON, jediný zdroj \
+faktů), ZPRÁVU, která už korekturou prošla, a její dvě KRÁTKÉ VERZE: příspěvek na Facebook a větu \
+do e-mailu. Krátké verze psal jiný model a půjdou ven samostatně, bez zprávy. Čísla už strojově prošla.
+
+Ověř u obou krátkých verzí, že zkrácením nevznikla chyba: objednatel a dodavatel nejsou prohozeni, \
+kdo komu platí, je uvedeno jen tam, kde to uvádí i zpráva, plán není podán jako hotová věc, \
+každé číslo patří k téže věci jako ve zprávě a nepřibylo žádné tvrzení, které ve zprávě a podkladu není.
+
+Verdikt „ok“, když obě verze sedí. Jinak „vratit“ a do výhrad přesně, co je špatně. „zamitnout“ nepoužívej."""
+
 POKYN_KRATCE = """\
 Dostaneš hotovou zprávu občanského webu o Mariánských Lázních a číselník témat. Připrav:
 
@@ -548,7 +559,11 @@ def napis(modely: Modely, namet: dict, cfg: dict, log: Log) -> tuple[dict | None
 
 
 def dopln_kratce(modely: Modely, clanek: dict, podklad: dict, tagy: dict[str, str], cfg: dict) -> tuple[dict, list[str]]:
-    """Verze pro Facebook a newsletter a témata. Když Haiku neprojde, vezme se bezpečná náhrada."""
+    """Verze pro Facebook a newsletter a témata.
+
+    Když krátké verze neprojdou strojovou kontrolou nebo korekturou, vezme se
+    náhrada z perexu a titulku — ty už korekturou prošly se zprávou.
+    """
     zadani = ("ZPRÁVA:\n" + json.dumps(clanek, ensure_ascii=False, indent=1)
               + "\n\nČÍSELNÍK TÉMAT (identifikátor — název):\n"
               + "\n".join(f"- {k} — {v}" for k, v in tagy.items())
@@ -563,8 +578,18 @@ def dopln_kratce(modely: Modely, clanek: dict, podklad: dict, tagy: dict[str, st
             # Krátké verze nesmí nic přidat ani nad samotnou zprávu — kontrolují se
             # proti podkladu stejně jako ona.
             zkouska = {**clanek, "kratce": kratce}
-            if (not [v for v in zkontroluj(zkouska, podklad, cfg["text"]) if "slov" not in v]
+            if not (not [v for v in zkontroluj(zkouska, podklad, cfg["text"]) if "slov" not in v]
                     and 0 < len(kratce["facebook"]) <= 400 and 0 < len(kratce["newsletter"]) <= 200):
+                continue
+            # Zkrácení umí obrátit smysl, aniž změní jediné číslo. Krátké verze jdou
+            # ven samy, proto je čte korektor zvlášť; zpráva sama už prošla.
+            posudek = modely.zavolej(
+                "korektura", POKYN_KOREKTURY_KRATCE,
+                "PODKLAD:\n" + json.dumps(podklad, ensure_ascii=False, indent=1)
+                + "\n\nZPRÁVA:\n" + json.dumps(clanek, ensure_ascii=False, indent=1)
+                + "\n\nKRÁTKÉ VERZE:\n" + json.dumps(kratce, ensure_ascii=False, indent=1),
+                Korektura)
+            if posudek.verdikt == "ok":
                 return kratce, ([t for t in k.temata if t in tagy][:3] or temata or ["ruzne"])
     except ModelSelhal:
         pass
