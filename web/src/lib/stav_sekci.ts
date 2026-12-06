@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { KOREN_DAT, nactiConfig, nactiJson, type Nacteno, type Stav } from './data';
 import { datumKratke } from './format';
-import { SEKCE_HLEDAT, SEKCE_UVOD, SKUPINY, type Sekce } from './sekce';
+import { SEKCE_HLEDAT, SEKCE_UVOD, SEKCE_ZPRAVY, SKUPINY, type Sekce } from './sekce';
 import { nactiZnaky, type Znak } from './znaky';
 
 /* ─────────────────────────────  Běh  ────────────────────────────────── */
@@ -165,6 +165,11 @@ const KROKY_SEKCE: Record<string, string[]> = {
     'scrapers.media',
     'pipeline.vydani',
   ],
+  /* Zprávy skládá model z dat ostatních sekcí a vydává je po jedné za den.
+     Vstupní sběrače tu nejsou vyjmenované: zprávy se nepřepočítávají z jedné
+     sekce, ale ze všech, a hlídat je všechny by z řádku udělalo výčet celého
+     běhu. Hlídá se jen vlastní krok. */
+  zpravy: ['pipeline.zpravy'],
   usneseni: ['scrapers.usneseni', 'pipeline.tagovani'],
   hlasovani: ['scrapers.hlasovani', 'pipeline.profily'],
   slibnik: ['scrapers.usneseni', 'pipeline.slibnik'],
@@ -587,6 +592,7 @@ export function prehledStavuSekci(dataK: Record<string, string | null | undefine
 
   const skupiny: SkupinaStavu[] = [
     { nazev: 'Týdenní přehled', radky: [radek(SEKCE_UVOD, 'Týdenní přehled')] },
+    { nazev: 'Zprávy', radky: [radek(SEKCE_ZPRAVY, 'Zprávy')] },
     ...SKUPINY.map((s) => ({ nazev: s.nazev, radky: s.sekce.map((o) => radek(o, s.nazev)) })),
     { nazev: 'Hledání', radky: [radek(SEKCE_HLEDAT, 'Hledání')] },
   ];

@@ -4,6 +4,8 @@ import StavDat from '../components/StavDat.astro';
 import VydaniKarta from '../components/Vydani.astro';
 import Sledovat from '../components/Sledovat.astro';
 import Rozcestnik from '../components/Rozcestnik.astro';
+import PolozkaZpravy from '../components/PolozkaZpravy.astro';
+import ZpravyStav from '../components/ZpravyStav.astro';
 import Hero from '../components/Hero.astro';
 import type { PolozkaHero } from '../components/Hero.astro';
 import { nactiConfig, nactiJson } from '../lib/data';
@@ -18,7 +20,8 @@ import {
   nactiVydani,
 } from '../lib/data';
 import JakPocitame from '../components/JakPocitame.astro';
-import { zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
+import { nactiZpravy } from '../lib/zpravy';
+import { mapaTagu, zplostiHlasovani, zplostiUsneseni } from '../lib/prehledy';
 import { bezCest, duvodPreskoceni, prehledStavuSekci, souhrnBehu, type StavBehuSekce } from '../lib/stav_sekci';
 import type { Uroven } from '../components/Dlazdice.astro';
 import {
@@ -44,6 +47,9 @@ const zPenez = nactiProtistrany();
 const zLidi = nactiLidi();
 const zCisel = nactiCisla();
 const zClanku = nactiClanky();
+
+const zZprav = nactiZpravy();
+const nejnovejsiZpravy = zZprav.data.slice(0, 3);
 
 const usneseni = zplostiUsneseni(zUsneseni.data ?? []);
 const hlasovani = zplostiHlasovani(zHlasovani.data ?? []);
@@ -98,6 +104,7 @@ const stav = prehledStavuSekci({
     return d ? `jednání ${datumKratke(d)}` : null;
   })(),
   zpravodaj: posledniCislo,
+  zpravy: zZprav.data[0] ? `vydáno ${datumKratke(zZprav.data[0].den)}` : null,
 });
 
 const beh = stav.beh.data;
@@ -146,6 +153,7 @@ const novinkyDalsi = novinky.slice(NOVINEK_ROVNOU);
 
 const zTagu = nactiCiselnikTagu();
 const tagy = [...(zTagu.data?.tagy ?? [])].sort((a, b) => orderCs(a.nazev, b.nazev));
+const ciselnikTagu = mapaTagu(zTagu.data?.tagy ?? []);
 
 interface UdalostTematu {
   /** ISO datum — jen pro řazení. */
@@ -256,6 +264,29 @@ const denikJson = JSON.stringify(denikProKlienta).replace(/</g, '\\u003c');
       <a href="/zdroje">Víc o tom, kdo za tím stojí a odkud data jsou.</a>
     </p>
   </section>
+
+  {/* Nejnovější zprávy. Bez jediné vydané se neukáže nic — první zprávy teprve
+      vyjdou a prázdný nadpis by jen zabíral místo. Porucha (rejstřík nejde
+      přečíst) se ale ukáže vždy. */}
+  {
+    (zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />
+  }
+  {
+    nejnovejsiZpravy.length > 0 && (
+      <section class="zpravy-uvod" id="zpravy" data-pagefind-ignore>
+        <h2>Nejnovější zprávy</h2>
+        <ul class="seznam">
+          {nejnovejsiZpravy.map((z) => (
+            <PolozkaZpravy zprava={z} ciselnik={ciselnikTagu} uroven="h3" />
+          ))}
+        </ul>
+        <p class="zpravy-uvod__odkazy">
+          <a href="/zpravy">Všechny zprávy</a>
+          <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
+        </p>
+      </section>
+    )
+  }
 
   {
     posledni ? (

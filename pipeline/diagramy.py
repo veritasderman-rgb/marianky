@@ -542,7 +542,8 @@ def diagram_zdroje() -> dict:
     # Tytéž názvy jako web/src/lib/sekce.ts. Sekce, která tu chybí, se
     # v diagramu ukáže pod svým klíčem — je to vidět, ne zamlčené.
     nazvy = {
-        "vydani": "Týdenní přehled", "usneseni": "Usnesení", "hlasovani": "Hlasování",
+        "vydani": "Týdenní přehled", "zpravy": "Zprávy",
+        "usneseni": "Usnesení", "hlasovani": "Hlasování",
         "slibnik": "Slibník", "vysvedceni": "Jak koalice plní sliby",
         "ucet-obdobi": "Účet volebního období", "komise": "Komise a výbory",
         "informace": "Žádosti o informace",

@@ -122,6 +122,10 @@ python3 run_tyden.py --jen usneseni hlasovani
 
 Návratový kód **1** znamená, že selhal povinný zdroj. Log každého běhu je v `data/logy/{datum}/`.
 
+### Zprávy z dat a denní vydání
+
+Poslední krok týdenního běhu (`pipeline.zpravy`) píše z nových dat krátké zprávy a řadí je do fronty. Ven je po jedné denně pouští samostatný workflow `denni-vydani.yml`, který je také posílá na Facebook a do týdenního e-mailu. Bez `ANTHROPIC_API_KEY` se krok přeskočí a zbytek běhu tím netrpí. Všechno podstatné je v [`ZPRAVY.md`](ZPRAVY.md).
+
 ### Co se rozlišuje a proč na tom záleží
 
 Každá sekce vydání nese stav:

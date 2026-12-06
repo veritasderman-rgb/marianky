@@ -1,0 +1,111 @@
+# Zprávy z dat
+
+Krátké zprávy, které z nasbíraných dat píše jazykový model a které vycházejí po jedné denně — na webu, na Facebooku a v týdenním e-mailu podle témat. Web tak má nový obsah každý den, i když se sbírá jen jednou týdně.
+
+Tohle je „fáze 2" ze [`ZADANI.md`](../ZADANI.md): **scraping dělá kód, porozumění dělá Claude.**
+
+---
+
+## Jak to běží
+
+```
+neděle  týdenní běh ──► pipeline.zpravy ──► data/zpravy/clanky/*.json   (fronta, každá zpráva má svůj den)
+každý den  denní vydání ──► pipeline.vydavani --uvolnit ──► data/zpravy/vydano.json ──► commit ──► web se přestaví
+                        └─► pipeline.vydavani --kanaly  ──► Facebook, v pondělí souhrn přes Brevo
+```
+
+Web ukazuje **jen** zprávy zapsané ve `vydano.json`. Soubor zprávy ve frontě sám o sobě nic nezveřejní.
+
+### Kdo co dělá
+
+| Krok | Kdo | Co |
+|---|---|---|
+| Náměty | kód | Nová smlouva nad 100 tisíc Kč, bod usnesení nad 500 tisíc Kč, článek zpravodaje ze zpravodajské rubriky. Vynechává smlouvy bez ceny, protistrany bez IČO, nájmy s neprůkazným směrem peněz a záznamy, kde je na obou stranách totéž IČO. |
+| Třídění | Haiku | Ohodnotí zajímavost 1–5. Rutina (energie, pojištění, licence, bankovní účty) pod trojku se nepíše. |
+| Psaní | Sonnet | Z balíčku faktů napíše titulek, perex a 2–4 odstavce. |
+| Strojová kontrola | kód | Každé číslo v textu musí být v podkladu nebo být jeho zaokrouhlením. Co je v uvozovkách, musí být v podkladu doslova. Text nesmí převzít souvislý kus článku zpravodaje. |
+| Korektura | Opus | Nezávislé čtení smyslu: kdo komu platí, co se schválilo a co se jen plánuje, není v textu nic navíc. |
+| Krátké verze | Haiku | Příspěvek na Facebook, věta do newsletteru, 1–3 témata z číselníku. |
+
+Když text neprojde, vrátí se pisateli s výhradami (nejvýš dvakrát). Když neprojde ani pak, **nevyjde** a uloží se s důvodem do `data/zpravy/zamitnute/`.
+
+Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
+
+### Co hlídá útratu
+
+- Fronta má strop 14 dní dopředu. Když je plná, nic se nepíše.
+- Nejvýš 8 nových zpráv za běh.
+- Námět se zpracuje jednou; `data/zpravy/index.json` (`pouzite`) drží, co už bylo použito, zamítnuto nebo vyhodnoceno jako nezajímavé.
+- Spotřebu tokenů po činnostech zapisuje log `data/logy/<den>/zpravy.json`.
+
+### Hluché týdny
+
+Když je čerstvých námětů míň než pět, frontu doplní **archiv**: starší smlouvy nad milion s doloženým usnesením (řetěz s vysokou jistotou). Zpráva to v perexu přizná rokem smlouvy.
+
+---
+
+## Co je potřeba nastavit
+
+Všechno jsou *secrets* repozitáře na GitHubu (Settings → Secrets and variables → Actions). Do konfigurace ani do kódu nepatří.
+
+| Secret | K čemu | Bez něj |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | psaní zpráv | krok se přeskočí, fronta se nedoplňuje |
+| `FB_PAGE_ID`, `FB_PAGE_TOKEN` | příspěvky na stránku | kanál se zapisuje jako „nenastaveno" |
+| `BREVO_API_KEY` | týdenní souhrn | souhrn se neposílá |
+
+### Facebook
+
+Potřebný je **token stránky** (ne osobní) s oprávněním `pages_manage_posts`, nejlépe dlouhodobý. Příspěvek tvoří krátký text a odkaz na zprávu; náhled si Facebook bere z Open Graph značek stránky.
+
+Příspěvek odchází až ve chvíli, kdy nasazený web zprávu opravdu vrací. Kdyby odešel dřív, Facebook by si jako náhled uložil stránku 404.
+
+### Brevo — odběr podle témat
+
+Jeden seznam odběratelů, u kontaktu zaškrtávací atributy `TEMA_<TÉMA>` (např. `TEMA_DOPRAVA`) a `TEMA_VSE`. Souhrn je jedna kampaň pro celý seznam; každá zpráva je v ní obalená podmínkou nad atributy, takže odběratel vidí jen svá témata a dostane jeden e-mail, ne tři.
+
+Postup napojení:
+
+1. Do secrets přidat `BREVO_API_KEY`.
+2. V Brevu založit seznam a ověřit odesílatele; ID seznamu a e-mail odesílatele vyplnit v `config/zpravy.json` (`brevo.seznam_id`, `brevo.odesilatel.email`).
+3. Jednorázově založit atributy témat: `BREVO_API_KEY=… python3 -m pipeline.vydavani --brevo-atributy`
+4. Přihlašovací formulář udělat v Brevu se zaškrtávacími poli pro tytéž atributy a vložit ho na web.
+
+`brevo.rezim` je zpočátku `koncept`: kampaň se v Brevu založí a čeká na ruční odeslání. Až bude první souhrn vypadat dobře, přepnout na `odeslat`.
+
+Než přihlašování vznikne, slouží odběru RSS: `/zpravy/rss.xml` a pro každé téma `/zpravy/tema/<téma>/rss.xml`.
+
+---
+
+## Ruční práce
+
+```bash
+python3 -m pipeline.zpravy --nasucho     # jaké náměty by se teď psaly; model se nevolá
+python3 -m pipeline.zpravy               # napsat a zařadit (potřebuje ANTHROPIC_API_KEY)
+python3 -m pipeline.vydavani --uvolnit   # pustit ven, co má dnes vyjít
+python3 kontrola.py --bez-dom            # znovu ověří čísla všech zpráv proti podkladům
+```
+
+- **Stáhnout vydanou zprávu:** smazat její záznam z `data/zpravy/vydano.json` a commitnout. Soubor zprávy smazat taky, jinak vyjde znovu.
+- **Posunout nebo zrušit zprávu ve frontě:** změnit `zverejnit` v jejím souboru, nebo soubor smazat. Klíč v `index.json` (`pouzite`) nechat, aby se nenapsala znovu.
+- **Opravit text ručně:** jde to, ale `kontrola.py` ho ověří proti uloženému podkladu stejně jako text od modelu.
+
+---
+
+## Co je v datech
+
+`data/zpravy/clanky/<id>.json` — zpráva: `titulek`, `perex`, `odstavce`, `fakta` a `zdroje` (sestavené z dat, ne modelem), `temata`, `zverejnit`, `kratce` (Facebook, newsletter), `kontrola`, `modely` a celý `podklad`, ze kterého vznikla.
+
+`data/zpravy/vydano.json` — co už vyšlo, kdy, a jak dopadl který kanál; `souhrny` drží odeslané týdenní e-maily.
+
+`data/zpravy/index.json` — fronta a použité náměty.
+
+---
+
+## Co to neumí
+
+- **Číslo napsané slovem** („tři roky") strojová kontrola nevidí. Pisatel má proto pokyn psát čísla číslicemi a smysl hlídá korektura.
+- **Směr peněz** registr u části smluv plete (viz `scrapers/hlidac_api.py`). Kde není spolehlivý, zpráva neříká, kdo komu platí.
+- **Spojení usnesení se smlouvou** je odhad. Při střední jistotě to zpráva výslovně píše; nízká jistota se do zpráv nedostane vůbec.
+- **Úřední deska** náměty nedává — má jen názvy dokumentů, ne obsah.
+- **Fotky** zprávy nemají. Zpravodaj je autorské dílo města; přebírají se fakta, ne snímky ani formulace.

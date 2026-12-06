@@ -1,0 +1,59 @@
+---
+import Zaklad from '../../../layouts/Zaklad.astro';
+import CastiPoCastech from '../../../components/CastiPoCastech.astro';
+import { nactiCiselnikTagu, type Tag } from '../../../lib/data';
+import { mapaTagu } from '../../../lib/prehledy';
+import { cislo, datum, sklonuj } from '../../../lib/format';
+import { mesicniCasti, nactiZpravy, pocetPoTematech, type Zprava } from '../../../lib/zpravy';
+
+/* Stránka vznikne jen pro téma, ve kterém vyšla aspoň jedna zpráva. Prázdná
+   stránka tématu by tvrdila, že se k němu nic neděje, přitom zprávy se
+   teprve začínají vydávat. */
+export async function getStaticPaths() {
+  const zpravy = nactiZpravy().data;
+  const poctyTemat = pocetPoTematech(zpravy);
+  return (nactiCiselnikTagu().data?.tagy ?? [])
+    .filter((t) => (poctyTemat.get(t.id) ?? 0) > 0)
+    .map((t) => ({
+      params: { tema: t.id },
+      props: { tag: t, zpravy: zpravy.filter((z) => z.temata.includes(t.id)) },
+    }));
+}
+
+interface Props {
+  tag: Tag;
+  zpravy: Zprava[];
+}
+
+const { tag, zpravy } = Astro.props as Props;
+const ciselnik = mapaTagu(nactiCiselnikTagu().data?.tagy ?? []);
+const casti = mesicniCasti(zpravy, ciselnik);
+const kanal = `/zpravy/tema/${tag.id}/rss.xml`;
+---
+
+<Zaklad
+  titulek={`Zprávy: ${tag.nazev}`}
+  aktivni="zpravy"
+  bezZnaku
+  nadpis={`Zprávy: ${tag.nazev}`}
+  uvod={tag.popis ? `Zprávy k tématu ${tag.nazev}. ${tag.popis}.` : `Zprávy k tématu ${tag.nazev}.`}
+  rss={[
+    { titulek: `Zprávy: ${tag.nazev} — Naše Mariánky v přehledech`, cesta: kanal },
+    { titulek: 'Všechny zprávy — Naše Mariánky v přehledech', cesta: '/zpravy/rss.xml' },
+  ]}
+>
+  <p class="pocet-vysledku">
+    {cislo(zpravy.length)} {sklonuj(zpravy.length, 'zpráva', 'zprávy', 'zpráv')}
+    {zpravy[0] && ` · poslední z ${datum(zpravy[0].den)}`}
+    {' · '}
+    <a href={kanal}>RSS tohoto tématu</a>
+    {' · '}
+    <a href={`/temata/${tag.id}`}>Časová osa tématu</a>
+  </p>
+
+  <div data-pagefind-ignore>
+    <CastiPoCastech casti={casti} id={`zpravy-tema-${tag.id}`} poCastech={3} jednotka="měsíců" />
+  </div>
+
+  <p><a href="/zpravy">← Všechny zprávy</a> · <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a></p>
+</Zaklad>

@@ -98,6 +98,10 @@ NAVAZNE: list[tuple[str, str, bool]] = [
     ("pipeline.firmy_prehled",  "Přehled firem ve městě",       False),
     ("pipeline.podnikatele_prehled", "Přehled podnikatelů",     False),
     ("pipeline.vydani",         "Sestavení týdenního vydání",   True),
+    # Zprávy psané modelem z toho, co se tento týden nasbíralo. Nepovinné:
+    # bez klíče k API se krok přeskočí a dřív napsaná fronta vychází dál.
+    # Ven je po jedné denně pouští `pipeline.vydavani` z vlastního workflow.
+    ("pipeline.zpravy",         "Zprávy z dat (píše model)",    False),
     # Schémata čtou hotové výstupy ostatních modulů i seznam kroků z tohohle
     # souboru. Nejsou povinná: bez nich web funguje, jen stránka /diagramy
     # napíše, že se je nepodařilo spočítat.

@@ -1,0 +1,69 @@
+{
+  "_comment": "Nastavení zpráv psaných modelem z dat. Popis je v docs/ZPRAVY.md. Tajné údaje (klíče, tokeny) sem NEPATŘÍ — čtou se z proměnných prostředí.",
+
+  "web": "https://marianky.vercel.app",
+
+  "modely": {
+    "_comment": "Každá činnost má model, který na ni stačí. Třídění a krátké texty jsou levná rutina, psaní potřebuje sloh, korektura úsudek.",
+    "trideni":   { "model": "claude-haiku-5-5",  "effort": "low" },
+    "psani":     { "model": "claude-sonnet-5-5", "effort": "medium" },
+    "korektura": { "model": "claude-opus-5-5",   "effort": "high" },
+    "kratce":    { "model": "claude-haiku-5-5",  "effort": "low" }
+  },
+
+  "vydavani": {
+    "_comment": "Kolik zpráv denně vyjde a na kolik dní dopředu smí být fronta. Když je fronta plná, nové zprávy se nepíšou — strop zároveň hlídá útratu za model.",
+    "denne": 1,
+    "horizont_dni": 14,
+    "nejvys_novych_za_beh": 8,
+    "nejmene_za_beh": 5
+  },
+
+  "namety": {
+    "smlouva": {
+      "okno_dni": 45,
+      "nejmene_czk": 100000
+    },
+    "usneseni": {
+      "okno_dni": 21,
+      "nejmene_czk": 500000
+    },
+    "zpravodaj": {
+      "_comment": "Jen rubriky se zpravodajským obsahem. Rozhovory, názory, historie, křížovky a firemní rubriky se nepřepisují.",
+      "rubriky": ["Dění ve městě", "Z radnice", "Radnice", "Ze škol", "Prevence", "Z regionu", "Slavkovský les", "Sport", "Kultura"],
+      "nejmene_znaku": 500,
+      "nejvys_z_cisla": 12
+    },
+    "archiv": {
+      "_comment": "Doplňuje frontu v týdnech, kdy je čerstvých námětů málo. Jen řetězy usnesení → smlouva s vysokou jistotou.",
+      "nejmene_czk": 1000000
+    },
+    "nejmene_zajimavost": 3
+  },
+
+  "text": {
+    "nejmene_slov": 110,
+    "nejvys_slov": 420,
+    "nejvys_titulek_znaku": 110,
+    "nejvys_perex_znaku": 380,
+    "nejvys_pokusu": 2
+  },
+
+  "facebook": {
+    "_comment": "Zapne se samo, jakmile běh uvidí FB_PAGE_ID a FB_PAGE_TOKEN. Do té doby se kanál zapisuje jako nenastavený.",
+    "zapnuto": true,
+    "cekat_na_web_min": 12
+  },
+
+  "brevo": {
+    "_comment": "Týdenní souhrn podle témat. Zapne se, jakmile běh uvidí BREVO_API_KEY a je vyplněný seznam i odesílatel. Odběratel má u kontaktu zaškrtávací atributy TEMA_<TÉMA>; zprávu dostane, když má zaškrtnuté aspoň jedno její téma nebo TEMA_VSE.",
+    "zapnuto": true,
+    "rezim": "koncept",
+    "_rezim": "koncept = kampaň se v Brevu jen založí a čeká na ruční odeslání; odeslat = odejde hned.",
+    "seznam_id": null,
+    "odesilatel": { "jmeno": "Naše Mariánky v přehledech", "email": null },
+    "den_v_tydnu": 0,
+    "_den_v_tydnu": "0 = pondělí … 6 = neděle",
+    "prefix_atributu": "TEMA_"
+  }
+}
