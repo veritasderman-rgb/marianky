@@ -95,6 +95,10 @@ NAVAZNE: list[tuple[str, str, bool]] = [
     ("pipeline.prepis",         "Přepisy jednání",              False),
     # Osa čte výstup řetězu i propojení, proto stojí až za nimi.
     ("pipeline.casova_osa",     "Jednotná časová osa",          False),
+    # Web města vrací texty se slepenými slovy („hodinTěšíme“) a sběr je
+    # každý týden přinese znovu. Stojí za osou, protože ta texty opisuje,
+    # a před vydáním a zprávami, které je čtou.
+    ("pipeline.oprav_texty",    "Oprava slepených a zkomolených textů", False),
     ("pipeline.firmy_prehled",  "Přehled firem ve městě",       False),
     ("pipeline.podnikatele_prehled", "Přehled podnikatelů",     False),
     ("pipeline.vydani",         "Sestavení týdenního vydání",   True),
