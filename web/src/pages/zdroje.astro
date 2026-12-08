@@ -269,18 +269,24 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
   <section class="karta" id="fotografie">
     <h2 class="karta__nadpis">Fotografie</h2>
     <p>
-      Fotky města na úvodní stránce a u zpráv jsou z{' '}
-      <a href="https://commons.wikimedia.org/wiki/Category:Mari%C3%A1nsk%C3%A9_L%C3%A1zn%C4%9B" rel="noopener">Wikimedia Commons</a>.
-      Autoři je uvolnili pod svobodnou licencí. Ta dovoluje fotku použít,
+      Většinu fotek města nafotila redakce. Další jsou z{' '}
+      <a href="https://commons.wikimedia.org/wiki/Category:Mari%C3%A1nsk%C3%A9_L%C3%A1zn%C4%9B" rel="noopener">Wikimedia Commons</a>:
+      autoři je uvolnili pod svobodnou licencí, která dovoluje fotku použít,
       když se uvede autor a licence. Tady je úplný seznam. Fotky jsou
       zmenšené a ořezané na jednotný poměr stran, jinak neupravené.
     </p>
     <ul class="fotky-zdroje">
       {VSECHNY_FOTKY.map((f) => (
         <li>
-          <a href={adresaOriginalu(f)} rel="noopener">{f.misto}</a>
+          {adresaOriginalu(f) ? <a href={adresaOriginalu(f)} rel="noopener">{f.misto}</a> : <span>{f.misto}</span>}
           <span>
-            foto {f.autor}, {f.rok} · <a href={adresaLicence(f)} rel="noopener license">{f.licence}</a>
+            foto {f.autor}, {f.rok}
+            {adresaLicence(f) && (
+              <>
+                {' · '}
+                <a href={adresaLicence(f)} rel="noopener license">{f.licence}</a>
+              </>
+            )}
           </span>
         </li>
       ))}

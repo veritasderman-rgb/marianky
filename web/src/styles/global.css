@@ -18,12 +18,12 @@
 :root {
   color-scheme: light dark;
 
-  /* Identita — sdílená s lepsiml.cz (BRAND-TOKENS.md tamtéž):
-     pirátská čerň + tyrkysová, krémový papír, zlato-okrový lokální akcent.
-     Oba weby mluví jednou vizuální řečí, aby bylo vidět, že patří k sobě. */
+  /* Identita ML! (prosinec 2026) — sdílená s lepsiml.cz a FB stránkou
+     „Mariánky – víte, co se děje“: krémový papír, čerň a tyrkysová.
+     Oba weby i FB mluví jednou vizuální řečí, aby bylo vidět, že patří k sobě. */
   --paper: #faf8f3;
   --surface: #ffffff;
-  --surface-2: #f5efe0;
+  --surface-2: #eaf5f3;
   --ink: #1a1a1a;
   --ink-soft: #6b6b6b;
   --ink-faint: #767676;
@@ -32,10 +32,11 @@
   --accent: #008078;
   --accent-kontrast: #ffffff;
 
-  /* Zlatá (spa-gold) je druhý akcent. NIKDY nenese text — na světlém papíru
-     má kontrast pod 3:1. Smí být linka, podtržení a plocha. */
-  --zlata: #d4a24c;
-  --zlata-svetla: #ead7ae;
+  /* Token se jmenuje --zlata z historických důvodů (dřív spa-gold), od
+     prosince 2026 nese jasnou tyrkysovou značky ML!. NIKDY nenese text —
+     na světlém papíru má kontrast pod 3:1. Smí být linka, pruh a plocha. */
+  --zlata: #00b2a8;
+  --zlata-svetla: #b9e9e5;
   --modra-svetla: #c6f0ec;
 
   /* Kategorie grafů — ověřeno validátorem, neměnit (web/DESIGN.md §2) */
@@ -72,7 +73,7 @@
      (vždy uppercase), Inter na text, JetBrains Mono na čísla a metadata.
      `--font-serif` je historické jméno proměnné; dnes nese display font,
      aby se nemusely přepisovat všechny komponenty, které na ní stojí. */
-  --font-display: "Bebas Neue", Impact, "Arial Black", sans-serif;
+  --font-display: "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: var(--font-display);
   --font-sans: "Inter", Roboto, "Helvetica Neue", Arial, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -80,17 +81,18 @@
   --stin: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 4%);
   /* Vysunutá nabídka leží nad obsahem a potřebuje výraznější stín než karta. */
   --stin-nabidka: 0 8px 24px rgb(0 0 0 / 14%);
-  /* Pirátská strohost — ostré hrany jako na lepsiml.cz. */
-  --radius: 0;
+  /* Brand ML! (prosinec 2026): měkké rohy jako na kartách a videích stránky
+     Mariánky na Facebooku. Malé prvky (tlačítka, štítky) mají menší poloměr. */
+  --radius: 14px;
+  --radius-maly: 8px;
 }
 
 /* ══════════════════  Tokeny — tmavý režim, deklarace 1/2 (system)  ═════════ */
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* Zlatá se v tmavém motivu ztlumí — na tmavém podkladu by svítila. */
-    --zlata: #b98c17;
-    --zlata-svetla: #3a3520;
+    --zlata: #00b2a8;
+    --zlata-svetla: #143733;
     --modra-svetla: #143733;
     --paper: #0a0a0a;
     --surface: #141414;
@@ -138,8 +140,8 @@
 
 :root[data-theme="dark"] {
   /* Zlatá se v tmavém motivu ztlumí — na tmavém podkladu by svítila. */
-  --zlata: #b98c17;
-  --zlata-svetla: #3a3520;
+  --zlata: #00b2a8;
+  --zlata-svetla: #143733;
   --modra-svetla: #143733;
   --paper: #0a0a0a;
   --surface: #141414;
@@ -196,18 +198,132 @@
  * validátorem a přebarvit je kvůli sladění by tu validaci zahodilo.
  */
 
-/* Hlavička je VŽDY černá — ve světlém i tmavém motivu, stejně jako na
-   lepsiml.cz. Proto má vlastní lokální tokeny a nebere je z motivu:
-   černý pruh nahoře je poznávací znamení obou webů. */
+/* Hlavička (brand ML!, prosinec 2026): bílá s logem ML! ve světlém motivu,
+   tmavá v tmavém. Lokální tokeny, aby se nemusely přepisovat všechny prvky. */
 .hlavicka-webu {
-  --h-pozadi: #000000;
-  --h-povrch: #101010;
-  --h-text: #ffffff;
-  --h-text-tlumeny: rgba(255, 255, 255, 0.72);
+  --h-pozadi: #ffffff;
+  --h-povrch: #ffffff;
+  --h-text: #111111;
+  --h-text-tlumeny: rgba(17, 17, 17, 0.78);
+  --h-hover: rgba(0, 0, 0, 0.05);
+  --h-rule: rgba(0, 0, 0, 0.1);
+  --h-akcent: #008078;
+  --h-akcent-svetly: #00807a;
+  border-bottom: 1px solid var(--rule);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hlavicka-webu {
+    --h-pozadi: #0a0a0a;
+    --h-povrch: #141414;
+    --h-text: #f2f2ef;
+    --h-text-tlumeny: rgba(242, 242, 239, 0.75);
+    --h-hover: rgba(255, 255, 255, 0.08);
+    --h-rule: rgba(255, 255, 255, 0.14);
+    --h-akcent: #00b2a8;
+    --h-akcent-svetly: #7fe0d9;
+  }
+}
+:root[data-theme="dark"] .hlavicka-webu {
+  --h-pozadi: #0a0a0a;
+  --h-povrch: #141414;
+  --h-text: #f2f2ef;
+  --h-text-tlumeny: rgba(242, 242, 239, 0.75);
   --h-hover: rgba(255, 255, 255, 0.08);
-  --h-rule: rgba(255, 255, 255, 0.16);
+  --h-rule: rgba(255, 255, 255, 0.14);
   --h-akcent: #00b2a8;
   --h-akcent-svetly: #7fe0d9;
+}
+
+/* Logo ML! — tyrkysové pole s černým písmem, stejné jako na Facebooku. */
+.logo-ml {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.1rem;
+  height: 2.3rem;
+  padding: 0 0.45rem;
+  border-radius: 0.55rem;
+  background: #00b2a8;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-weight: 900;
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  flex: none;
+}
+.znacka-webu__nazev {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.znacka-webu__nazev strong {
+  font-weight: 900;
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+}
+.znacka-webu__nazev span {
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--h-akcent);
+  letter-spacing: 0;
+}
+
+/* Tyrkysový pás nad patičkou: sledujte nás a odebírejte novinky. Stejný
+   motiv jako spodní pás na kartách a ve videích na Facebooku. */
+.pas-sledujte {
+  background: #00b2a8;
+  color: #111111;
+  margin-top: 3rem;
+}
+.pas-sledujte__obal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 2.5rem;
+  padding-block: 2.25rem;
+}
+.pas-sledujte__text {
+  flex: 1 1 22rem;
+}
+.pas-sledujte h2 {
+  color: #111111;
+  margin: 0 0 0.35rem;
+  border: 0;
+  padding: 0;
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.2rem);
+  font-weight: 900;
+}
+.pas-sledujte p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.pas-sledujte__formular {
+  flex: 1 1 20rem;
+}
+.pas-sledujte .odber label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pas-sledujte .odber__radek input {
+  border: 2px solid #111111;
+  background: #ffffff;
+  color: #111111;
+}
+.pas-sledujte .odber__radek button {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+}
+.pas-sledujte .odber__hlaska {
+  color: #111111;
+}
+.pas-sledujte a {
+  color: #111111;
+  font-weight: 700;
 }
 
 .uvod {
@@ -285,17 +401,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Nadpisy po vzoru lepsiml.cz: Bebas Neue, VŽDY uppercase, váha 400
-   (Bebas jinou nemá). Čtvrtá úroveň už je Inter — display font na malé
-   velikosti přestává být čitelný. */
+/* Nadpisy (brand ML!, prosinec 2026): Inter Black/ExtraBold, normální velká
+   a malá písmena, jako karty a videa stránky Mariánky na Facebooku. */
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  line-height: 1.1;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--ink);
   margin: 0 0 0.5em;
   text-wrap: balance;
@@ -311,7 +426,8 @@ h4 {
 }
 
 h1 {
-  font-size: clamp(2.2rem, 1.4rem + 3vw, 3.4rem);
+  font-size: clamp(1.9rem, 1.35rem + 2.2vw, 2.9rem);
+  font-weight: 900;
   /* Dlouhé slovo v názvu (protistrana, firma) jinak na telefonu roztáhne
      celou stránku do strany. Dělení slov má přednost, zalomení je pojistka. */
   overflow-wrap: anywhere;
@@ -323,11 +439,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 h2 {
-  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.8rem);
   margin-top: 2rem;
 }
 h3 {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   margin-top: 1.5rem;
 }
 
@@ -347,7 +463,7 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
 }
 
 code,
@@ -422,9 +538,9 @@ kbd,
   gap: 0.55rem;
   font-family: var(--font-display);
   font-size: 1.2rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--h-text);
   text-decoration: none;
   white-space: nowrap;
@@ -458,13 +574,13 @@ kbd,
   align-items: center;
   gap: 0.35rem;
   padding: 0.4rem 0.65rem;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   color: var(--h-text-tlumeny);
   text-decoration: none;
   font-family: var(--font-display);
   font-size: 1rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -514,14 +630,14 @@ kbd,
   flex-direction: column;
   gap: 0.1rem;
   border: 1px solid var(--h-rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   background: var(--h-povrch);
 }
 
 .navigace__nabidka a {
   display: block;
   padding: 0.4rem 0.55rem;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   color: var(--h-text-tlumeny);
   text-decoration: none;
   font-size: 0.92rem;
@@ -631,7 +747,7 @@ kbd,
   width: 13.5rem;
   min-width: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   background: transparent;
   color: var(--h-text);
   font: inherit;
@@ -650,7 +766,7 @@ kbd,
   display: inline-flex;
   align-items: center;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   background: transparent;
   color: var(--h-text-tlumeny);
   padding: 0.3rem 0.55rem;
@@ -685,7 +801,7 @@ kbd,
   border: 1px solid var(--h-rule);
   background: transparent;
   color: var(--h-text-tlumeny);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.3rem 0.55rem;
   font: inherit;
   font-size: 1rem;
@@ -746,7 +862,7 @@ main {
   display: block;
   height: 6px;
   margin-bottom: 1.5rem;
-  background: linear-gradient(90deg, #00b2a8 0% 60%, #d4a24c 60% 100%);
+  background: #00b2a8;
 }
 .paticka-webu a {
   color: rgba(255, 255, 255, 0.85);
@@ -860,7 +976,7 @@ main {
   padding: 0.25rem;
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
 }
 
 .hlava-sekce__text {
@@ -1122,7 +1238,7 @@ main {
   border: 1px solid var(--rule);
   border-inline-start: 3px solid var(--ink-faint);
   background: var(--surface-2);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.85rem 1rem;
   color: var(--ink-soft);
   font-size: 0.92rem;
@@ -1181,7 +1297,7 @@ a.znacka:hover {
 .tabulka-obal {
   overflow-x: auto;
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   background: var(--surface);
 }
 
@@ -1391,7 +1507,7 @@ th.cislo {
 .legenda__vzorek {
   width: 0.85rem;
   height: 0.85rem;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   flex: none;
 }
 .legenda__vzorek--prazdno {
@@ -1489,7 +1605,7 @@ th.cislo {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.4rem 0.55rem;
   min-height: 2.25rem;
   width: 100%;
@@ -1507,7 +1623,7 @@ th.cislo {
   border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--ink-soft);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.42rem 0.85rem;
   min-height: 2.25rem;
   cursor: pointer;
@@ -1529,12 +1645,12 @@ th.cislo {
 .prepinac {
   display: inline-flex;
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   overflow: hidden;
 }
 .prepinac .tlacitko {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
 }
 .prepinac .tlacitko + .tlacitko {
   border-inline-start: 1px solid var(--rule);
@@ -1982,7 +2098,7 @@ th.cislo {
   gap: 0.15rem;
   background: var(--surface-2);
   border: 1px solid var(--rule-soft);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.6rem 0.75rem;
   font-size: 0.88rem;
 }
@@ -2026,7 +2142,7 @@ th.cislo {
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   box-shadow: var(--stin);
   padding: 0.5rem 0.7rem;
   font-size: 0.85rem;
@@ -2077,7 +2193,7 @@ th.cislo {
   --pagefind-ui-border: var(--rule);
   --pagefind-ui-tag: var(--surface-2);
   --pagefind-ui-border-width: 1px;
-  --pagefind-ui-border-radius: 0;
+  --pagefind-ui-border-radius: var(--radius-maly);
   --pagefind-ui-font: var(--font-sans);
 }
 
@@ -2165,7 +2281,7 @@ th.cislo {
   flex-wrap: wrap;
   gap: 0.25rem 1.25rem;
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   padding: 0.5rem 0.9rem 0.75rem;
   margin: 0 0 1rem;
 }
@@ -2188,7 +2304,7 @@ th.cislo {
 
 .mapa-doprovod {
   border: 1px solid var(--rule-soft);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   background: var(--surface-2);
   padding: 0.9rem 1rem;
   min-width: 0;
@@ -2523,7 +2639,7 @@ th.cislo {
 .diagram-plocha:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
 }
 
 .diagram__kresba {
@@ -2682,7 +2798,7 @@ th.cislo {
   padding: 0.7rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   color: var(--ink);
   text-decoration: none;
 }
@@ -2722,7 +2838,7 @@ th.cislo {
   border-left: 3px solid var(--accent);
   background: var(--surface);
   padding: 0.85rem 1.1rem;
-  border-radius: 0;
+  border-radius: var(--radius-maly);
   color: var(--ink);
 }
 
@@ -2971,8 +3087,8 @@ th.cislo {
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 1.25rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
   padding: 0 1.4rem;
   cursor: pointer;
 }
@@ -3034,11 +3150,11 @@ main h2.tyden-pruh__nadpis {
 }
 .tyden-pruh__bunky strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 800;
   font-size: 1.7rem;
   line-height: 1.05;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--ink);
 }
 .tyden-pruh__stitek,
@@ -3198,10 +3314,10 @@ main h2.tyden-pruh__nadpis {
 .cisla__seznam strong {
   display: block;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 800;
   font-size: clamp(3.2rem, 2.2rem + 3vw, 4.6rem);
   line-height: 0.95;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
 }
 .cisla__seznam a:hover strong,
 .cisla__seznam a:focus-visible strong {
@@ -3283,11 +3399,11 @@ main h2.tyden-pruh__nadpis {
 .organigram__uzel > strong,
 .organigram__uzel > a > strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 800;
   font-size: 1.45rem;
   line-height: 1.1;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
 }
 .organigram__uzel > a {
   color: var(--ink);
@@ -3476,8 +3592,8 @@ main h2.tyden-pruh__nadpis {
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 1.25rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
   padding: 0 1.4rem;
   cursor: pointer;
 }
@@ -3521,4 +3637,146 @@ main h2.tyden-pruh__nadpis {
 .odber-pruh > p {
   max-width: 38rem;
   margin: 0 0 1rem;
+}
+
+/* ═══════════════  Brand ML! (prosinec 2026) — doplňky  ═══════════════ */
+
+/* Fotka sekce: úzký pás pod hlavičkou s vlastní fotkou redakce. */
+.fotka-sekce {
+  max-width: 68rem;
+  margin: 1.25rem auto 0;
+  padding: 0 1.25rem;
+}
+.fotka-sekce .fotka--pruh img {
+  border-radius: var(--radius);
+}
+
+/* Fotky v zaoblených rozích, jako karty na Facebooku. */
+.fotka--hlavni img {
+  border-radius: var(--radius);
+}
+
+/* Karty a dlaždice dostanou společné zaoblení i tam, kde dřív měly ostré hrany. */
+.karta,
+.dlazdice,
+.tabulka-obal,
+.graf-karta {
+  border-radius: var(--radius);
+}
+
+/* „Na první pohled“: blok s jedním nebo třemi čísly hned pod nadpisem
+   stránky, aby čtenář bez scrollování viděl, co je na stránce zajímavé. */
+.prvni-pohled {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.85rem;
+  margin: 1.25rem 0 2rem;
+}
+.prvni-pohled__polozka {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-top: 4px solid #00b2a8;
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.prvni-pohled__polozka:hover {
+  border-color: var(--accent);
+}
+.prvni-pohled__stitek {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.prvni-pohled__cislo {
+  font-weight: 900;
+  font-size: clamp(1.6rem, 1.3rem + 1vw, 2.2rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.prvni-pohled__popis {
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+
+/* Karty zpráv s ilustrační fotkou (úvodní stránka, seznam zpráv). */
+.karty-zprav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.25rem;
+}
+.karta-zpravy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+  padding: 0 0 1rem;
+}
+.karta-zpravy > time {
+  padding: 0 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.karta-zpravy > a:not(.karta-zpravy__fotka) {
+  padding: 0 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration: none;
+}
+.karta-zpravy > a:not(.karta-zpravy__fotka):hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.karta-zpravy__fotka .fotka--hlavni img {
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}
+.karta-zpravy__fotka .fotka__popisek {
+  padding: 0.3rem 1rem 0;
+}
+
+/* Volby: blok o soudním přezkumu komunálních voleb 2026. */
+.volby-soud {
+  border-left: 4px solid var(--zlata);
+  margin-block: 1.5rem;
+}
+.volby-soud p {
+  max-width: 46rem;
+}
+.volby-soud__pozn {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.volby-soud__odkazy {
+  margin: 0.75rem 0;
+  padding-left: 1.1rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.volby-soud .zdroj-stav {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+section:has(> .karty-zprav) {
+  margin-block: 1rem 1.75rem;
 }

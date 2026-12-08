@@ -6,7 +6,9 @@ import { nactiCiselnikTagu } from '../../lib/data';
 import { mapaTagu } from '../../lib/prehledy';
 import { cislo, datum, sklonuj } from '../../lib/format';
 import { popisZDat } from '../../lib/seo';
-import { mesicniCasti, nactiZpravy, pocetPoTematech } from '../../lib/zpravy';
+import { datumVydani, mesicniCasti, nactiZpravy, pocetPoTematech } from '../../lib/zpravy';
+import Fotka from '../../components/Fotka.astro';
+import { fotkaProZpravu } from '../../lib/fotky';
 
 const zZprav = nactiZpravy();
 const zpravy = zZprav.data;
@@ -53,6 +55,22 @@ const popis = zadnaZprava
           {' · '}
           <a href="#jak-vznikaji">Jak zprávy vznikají</a>
         </p>
+
+        {/* Na první pohled: tři nejnovější zprávy jako karty s fotkou. */}
+        <section aria-labelledby="zpravy-nove-nadpis" data-pagefind-ignore>
+          <h2 id="zpravy-nove-nadpis" class="vizualne-skryto">Nejnovější zprávy</h2>
+          <ol class="karty-zprav">
+            {zpravy.slice(0, 3).map((z, i) => (
+              <li class="karta-zpravy">
+                <a class="karta-zpravy__fotka" href={`/zpravy/${z.id}`} tabindex="-1" aria-hidden="true">
+                  <Fotka fotka={fotkaProZpravu(z.id, z.temata)} orez="hlavni" ilustracni hned={i === 0} />
+                </a>
+                <time datetime={z.vydano}>{datumVydani(z)}</time>
+                <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
+              </li>
+            ))}
+          </ol>
+        </section>
 
         {
           temata.length > 0 && (

@@ -17,7 +17,6 @@
 import Zaklad from '../layouts/Zaklad.astro';
 import Sledovat from '../components/Sledovat.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
-import OdberFormular from '../components/OdberFormular.astro';
 import Fotka from '../components/Fotka.astro';
 import JakMestoFunguje from '../components/JakMestoFunguje.astro';
 import { nactiJson } from '../lib/data';
@@ -514,9 +513,12 @@ if (zpravy.length > 0) {
       {dalsiZpravy.length > 0 && (
         <div class="titulni__dalsi" id="zpravy">
           <h3 class="titulni__rubrika">Další zprávy</h3>
-          <ol>
+          <ol class="karty-zprav">
             {dalsiZpravy.map((z) => (
-              <li>
+              <li class="karta-zpravy">
+                <a class="karta-zpravy__fotka" href={`/zpravy/${z.id}`} tabindex="-1" aria-hidden="true">
+                  <Fotka fotka={fotkaProZpravu(z.id, z.temata)} orez="hlavni" ilustracni />
+                </a>
                 <time datetime={z.vydano}>{datumVydani(z)}</time>
                 <a href={`/zpravy/${z.id}`}>{z.titulek}</a>
               </li>
@@ -656,15 +658,6 @@ if (zpravy.length > 0) {
     )
   }
 
-  <section class="odber-pruh" id="odber" aria-labelledby="odber-nadpis" data-pagefind-ignore>
-    <h2 id="odber-nadpis">Novinky e-mailem</h2>
-    <p>
-      Jednou týdně vám pošleme, co na webu přibylo. Odhlásíte se jedním kliknutím.{' '}
-      <a href="/odber">Jak to funguje</a>
-    </p>
-    <OdberFormular kratky />
-  </section>
-
   <section class="sledovana" id="sledovana">
     <h2>Témata, která sledujete</h2>
     <p class="uvod">
@@ -733,6 +726,11 @@ if (zpravy.length > 0) {
 </Zaklad>
 
 <style>
+  /* Karty dalších zpráv mají styl v global.css (.karty-zprav), tady jen přebíjí starší mřížku. */
+  .titulni__dalsi ol.karty-zprav {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1.25rem;
+  }
   /* ── Za týden ── */
   .za-tyden {
     margin: 0 0 3rem;
@@ -981,8 +979,9 @@ if (zpravy.length > 0) {
     margin: 0 0 0.6rem;
     padding: 0;
     border: 0;
-    font-size: clamp(2rem, 1.3rem + 2.4vw, 3.1rem);
-    line-height: 1;
+    font-size: clamp(1.7rem, 1.2rem + 1.7vw, 2.5rem);
+    font-weight: 900;
+    line-height: 1.1;
   }
   .titulni__vedlejsi article + article {
     margin-top: 1.25rem;
@@ -991,8 +990,8 @@ if (zpravy.length > 0) {
   }
   .titulni__vedlejsi h3 {
     margin: 0 0 0.45rem;
-    font-size: 1.5rem;
-    line-height: 1.05;
+    font-size: 1.15rem;
+    line-height: 1.25;
   }
   .titulni h2 a,
   .titulni h3 a,
