@@ -10,9 +10,11 @@
 export interface Props {
   /** Kratší podoba bez vysvětlující věty, pro úvodní stránku. */
   kratky?: boolean;
+  /** Předpona id polí, když je na stránce formulářů víc (pás nad patičkou). */
+  idPrefix?: string;
 }
-const { kratky = false } = Astro.props;
-const id = kratky ? 'odber-uvod' : 'odber-stranka';
+const { kratky = false, idPrefix } = Astro.props;
+const id = idPrefix ?? (kratky ? 'odber-uvod' : 'odber-stranka');
 ---
 
 <form class="odber" data-odber novalidate>

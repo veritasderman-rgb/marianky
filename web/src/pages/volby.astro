@@ -532,6 +532,40 @@ const popis = popisZDat(vetaVolby ? `${vetaVolby} Výsledky po okrscích, účas
 
         <Dlazdice polozky={dlazdice} />
 
+        {/* Ručně psaný blok: soudní přezkum komunálních voleb 2026. Fakta jsou
+            z usnesení Krajského soudu v Plzni, jak o něm psala média (odkazy níže). */}
+        <section class="karta volby-soud" aria-labelledby="volby-soud-nadpis">
+          <h2 id="volby-soud-nadpis" class="karta__nadpis">Komunální volby 2026 u soudu</h2>
+          <p>
+            <strong>Výsledky voleb do zastupitelstva z 9. a 10. října 2026 platí.</strong> Krajský soud v Plzni
+            návrh na jejich neplatnost zamítl, usnesení zveřejnil 10. listopadu 2026 na své úřední desce.
+          </p>
+          <p>
+            Soud v usnesení zároveň uvedl, že volby provázelo kupčení s hlasy („Vůle zkorumpovaného voliče
+            není nezávislá“). Neplatné je ale neprohlásil, protože podle něj nebylo jednoznačně prokázáno,
+            že kupčení změnilo rozdělení mandátů. Modelový výpočet sice ukázal teoretickou možnost, že jeden
+            mandát mohl připadnout jinak, ale samotná matematická možnost bez důkazu o konkrétních
+            hlasovacích lístcích podle soudu k neplatnosti voleb nestačí.
+          </p>
+          <p>
+            Policie kvůli kupování hlasů obvinila z maření přípravy a průběhu voleb ženu z Mariánských Lázní.
+            Podle zpráv měla nabízet peníze za hlas pro hnutí Naše Česko, lídr jeho kandidátky jakoukoli
+            spojitost s kauzou odmítá. Do pravomocného rozsudku se na obviněnou hledí jako na nevinnou.
+          </p>
+          <p class="volby-soud__pozn">
+            Návrh k soudu podal Josef Pavlovic z kandidátky Za lepší Mariánské Lázně, se kterou je tento web
+            propojený (viz <a href="/o-prehledu">O přehledu</a>).
+          </p>
+          <ul class="volby-soud__odkazy">
+            <li><a href="https://www.seznamzpravy.cz/clanek/320211" rel="noopener">Seznam Zprávy: Volby v Mariánských Lázních platí i přes kupčení s hlasy, rozhodl soud</a> (10. 11. 2026)</li>
+            <li><a href="https://www.irozhlas.cz/zpravy-domov/vysledky-voleb-v-marianskych-laznich-plati-i-pres-kupceni-s-hlasy-rozhodl-o-tom_2611101601_elv" rel="noopener">iRozhlas: Výsledky voleb v Mariánských Lázních platí i přes kupčení s hlasy</a> (10. 11. 2026)</li>
+            <li><a href="https://chebsky.denik.cz/komunalni-volby/vysledky-komunalnich-voleb-v-marianskych-laznich-plati-rozhodl-krajsky-soud/" rel="noopener">Chebský deník: Výsledky komunálních voleb v Mariánských Lázních platí, rozhodl krajský soud</a> (10. 11. 2026)</li>
+            <li><a href="https://www.seznamzpravy.cz/clanek/319695" rel="noopener">Seznam Zprávy: Policie obvinila ženu z maření voleb v Mariánských Lázních kvůli kupování hlasů</a></li>
+            <li><a href="https://chebsky.denik.cz/komunalni-volby/policie-setri-kupceni-s-hlasy-v-marianskych-laznich-stopy-vedou-k-nasemu-cesku/" rel="noopener">Chebský deník: Policie šetří kupčení s hlasy v Mariánských Lázních</a></li>
+          </ul>
+          <p class="zdroj-stav">Stav k 8. prosinci 2026 · Krajský soud v Plzni, podle zpráv uvedených médií</p>
+        </section>
+
         <p class="graf-poznamka">
           Máme tu {cislo(cykly.length)}{' '}
           {sklonuj(cykly.length, 'volby', 'volby', 'voleb')}

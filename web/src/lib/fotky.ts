@@ -11,8 +11,9 @@
  * PRAVIDLA (web/DESIGN.md §3.8)
  *   · jen skutečné fotografie skutečných míst v Mariánských Lázních;
  *     žádné fotobankové ilustrace „radnice obecně“, nic generovaného;
- *   · jen fotky s jasnou licencí: Wikimedia Commons, CC BY nebo CC BY-SA.
- *     Firemní ani převzaté fotky bez licence sem nepatří;
+ *   · jen fotky s jasnou licencí: vlastní fotky redakce (autor „Redakce“)
+ *     nebo Wikimedia Commons pod CC BY či CC BY-SA. Firemní ani převzaté
+ *     fotky bez licence sem nepatří;
  *   · každá fotka má pod sebou místo, autora a licenci a na stránce
  *     „Zdroje" odkaz na originál — to licence vyžaduje;
  *   · u zprávy je fotka ILUSTRAČNÍ a je to u ní napsané — zprávy vznikají
@@ -27,6 +28,27 @@ import karolina from '../assets/fotky/karolina.jpg';
 import park from '../assets/fotky/park.jpg';
 import kasna from '../assets/fotky/kasna.jpg';
 import sport from '../assets/fotky/sport.jpg';
+import r_zimaKolonadaVanoce from '../assets/fotky/redakce-zima-kolonada-vanoce.jpg';
+import r_zimaPavilon from '../assets/fotky/redakce-zima-pavilon.jpg';
+import r_vanocniStrom from '../assets/fotky/redakce-vanocni-strom.jpg';
+import r_fontanaVanoce from '../assets/fotky/redakce-fontana-vanoce.jpg';
+import r_promenadaZima from '../assets/fotky/redakce-promenada-zima.jpg';
+import r_ferdinandZima from '../assets/fotky/redakce-ferdinand-zima.jpg';
+import r_fontanaPodzim from '../assets/fotky/redakce-fontana-podzim.jpg';
+import r_krizovyPodzim from '../assets/fotky/redakce-krizovy-podzim.jpg';
+import r_krizovySchody from '../assets/fotky/redakce-krizovy-schody.jpg';
+import r_parkLeto from '../assets/fotky/redakce-park-leto.jpg';
+import r_fontanaNoc from '../assets/fotky/redakce-fontana-noc.jpg';
+import r_kolonadaInterier from '../assets/fotky/redakce-kolonada-interier.jpg';
+import r_kolonadaJaro from '../assets/fotky/redakce-kolonada-jaro.jpg';
+import r_ferdinandJaro from '../assets/fotky/redakce-ferdinand-jaro.jpg';
+import r_stadion from '../assets/fotky/redakce-stadion.jpg';
+import r_hriste from '../assets/fotky/redakce-hriste.jpg';
+import r_tunPark from '../assets/fotky/redakce-tun-park.jpg';
+import r_krokusy from '../assets/fotky/redakce-krokusy.jpg';
+import r_ulice from '../assets/fotky/redakce-ulice.jpg';
+import r_jezirko from '../assets/fotky/redakce-jezirko.jpg';
+import r_stanky from '../assets/fotky/redakce-stanky.jpg';
 
 export interface Fotka {
   id: string;
@@ -37,25 +59,25 @@ export interface Fotka {
   misto: string;
   /** Autor tak, jak ho uvádí stránka souboru na Wikimedia Commons. */
   autor: string;
-  /** Licence, pod kterou autor fotku uvolnil. */
-  licence: 'CC BY 4.0' | 'CC BY-SA 4.0' | 'CC BY-SA 3.0';
-  /** Název souboru na Wikimedia Commons — z něj se skládá odkaz na originál. */
-  soubor: string;
+  /** Licence, pod kterou autor fotku uvolnil. „Redakce“ = vlastní fotka redakce. */
+  licence: 'CC BY 4.0' | 'CC BY-SA 4.0' | 'CC BY-SA 3.0' | 'Redakce';
+  /** Název souboru na Wikimedia Commons — z něj se skládá odkaz na originál. U vlastních fotek chybí. */
+  soubor?: string;
   /** Rok pořízení. */
   rok: number;
   /** Kterou část snímku držet při ořezu (CSS `object-position`). */
   teziste?: string;
 }
 
-const ADRESY_LICENCI: Record<Fotka['licence'], string> = {
+const ADRESY_LICENCI: Record<Exclude<Fotka['licence'], 'Redakce'>, string> = {
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/deed.cs',
   'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/deed.cs',
   'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.cs',
 };
 
-export const adresaLicence = (f: Fotka): string => ADRESY_LICENCI[f.licence];
-export const adresaOriginalu = (f: Fotka): string =>
-  `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.soubor.replace(/ /g, '_'))}`;
+export const adresaLicence = (f: Fotka): string | null => (f.licence === 'Redakce' ? null : ADRESY_LICENCI[f.licence]);
+export const adresaOriginalu = (f: Fotka): string | null =>
+  f.soubor ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.soubor.replace(/ /g, '_'))}` : null;
 
 /* Všechny snímky jsou z Wikimedia Commons, zmenšené na šířku 1 600 px
    a na webu ořezané na jednotné poměry stran. Jinak se do nich nezasahuje. */
@@ -143,6 +165,196 @@ export const FOTKY = {
     soubor: 'Mariánské Lázně - 2016 01.jpg',
     rok: 2016,
   },
+  zimaKolonadaVanoce: {
+    id: 'zimaKolonadaVanoce',
+    src: r_zimaKolonadaVanoce,
+    alt: 'Hlavní kolonáda v zimě se sněhem a rozsvíceným vánočním stromem',
+    misto: 'Hlavní kolonáda v zimě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+    teziste: '50% 55%',
+  },
+  zimaPavilon: {
+    id: 'zimaPavilon',
+    src: r_zimaPavilon,
+    alt: 'Žlutý pavilon Hlavní kolonády, zasněžený park a modrá obloha s mraky',
+    misto: 'Hlavní kolonáda v zimě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  vanocniStrom: {
+    id: 'vanocniStrom',
+    src: r_vanocniStrom,
+    alt: 'Modře nasvícený vánoční strom u kolonády, ve stromech zlaté světelné řetězy',
+    misto: 'Vánoční strom u Hlavní kolonády',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  fontanaVanoce: {
+    id: 'fontanaVanoce',
+    src: r_fontanaVanoce,
+    alt: 'Zpívající fontána v noci s vánočním osvětlením, za ní Hlavní kolonáda',
+    misto: 'Zpívající fontána o Vánocích',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  promenadaZima: {
+    id: 'promenadaZima',
+    src: r_promenadaZima,
+    alt: 'Zasněžená promenáda s lampami a lavičkami za soumraku',
+    misto: 'Lázeňský park v zimě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  ferdinandZima: {
+    id: 'ferdinandZima',
+    src: r_ferdinandZima,
+    alt: 'Žlutá kolonáda Ferdinandova pramene ve sněhu za slunečného dne',
+    misto: 'Kolonáda Ferdinandova pramene v zimě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  fontanaPodzim: {
+    id: 'fontanaPodzim',
+    src: r_fontanaPodzim,
+    alt: 'Zpívající fontána a žlutý pavilon Hlavní kolonády, podzimní stromy a modrá obloha',
+    misto: 'Zpívající fontána a Hlavní kolonáda',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2015,
+  },
+  krizovyPodzim: {
+    id: 'krizovyPodzim',
+    src: r_krizovyPodzim,
+    alt: 'Pavilon Křížového pramene mezi podzimními stromy, lidé na schodech',
+    misto: 'Křížový pramen na podzim',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2015,
+  },
+  krizovySchody: {
+    id: 'krizovySchody',
+    src: r_krizovySchody,
+    alt: 'Schodiště ke Křížovému prameni se záhony v létě',
+    misto: 'Schodiště ke Křížovému prameni',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  parkLeto: {
+    id: 'parkLeto',
+    src: r_parkLeto,
+    alt: 'Lázeňský park s cestami a záhony pod letní oblohou',
+    misto: 'Lázeňský park v létě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2017,
+  },
+  fontanaNoc: {
+    id: 'fontanaNoc',
+    src: r_fontanaNoc,
+    alt: 'Zpívající fontána v noci, nasvícené vodotrysky',
+    misto: 'Zpívající fontána v noci',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2019,
+  },
+  kolonadaInterier: {
+    id: 'kolonadaInterier',
+    src: r_kolonadaInterier,
+    alt: 'Dlouhá chodba Hlavní kolonády s litinovými oblouky a odrazy na podlaze',
+    misto: 'Interiér Hlavní kolonády',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  kolonadaJaro: {
+    id: 'kolonadaJaro',
+    src: r_kolonadaJaro,
+    alt: 'Litinová Hlavní kolonáda zvenku, prázdné prostranství a modrá obloha',
+    misto: 'Hlavní kolonáda zjara',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  ferdinandJaro: {
+    id: 'ferdinandJaro',
+    src: r_ferdinandJaro,
+    alt: 'Žlutá klasicistní kolonáda Ferdinandova pramene s pavilonem, trávník v předjaří',
+    misto: 'Kolonáda Ferdinandova pramene',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  stadion: {
+    id: 'stadion',
+    src: r_stadion,
+    alt: 'Atletický ovál s trávníkem, za ním domy',
+    misto: 'Sportovní areál',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  hriste: {
+    id: 'hriste',
+    src: r_hriste,
+    alt: 'Dětské hřiště v parku s dřevěnými prvky a pískovištěm',
+    misto: 'Dětské hřiště v parku',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  tunPark: {
+    id: 'tunPark',
+    src: r_tunPark,
+    alt: 'Rybníček v parku s dřevěnými kůly a lávkou, ve vodě se zrcadlí stromy',
+    misto: 'Rybníček v parku',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  krokusy: {
+    id: 'krokusy',
+    src: r_krokusy,
+    alt: 'Fialové krokusy na záhonu v lázeňském parku',
+    misto: 'Krokusy v lázeňském parku',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  ulice: {
+    id: 'ulice',
+    src: r_ulice,
+    alt: 'Prázdná ulice a chodník v ranním světle',
+    misto: 'Ulice v centru',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  jezirko: {
+    id: 'jezirko',
+    src: r_jezirko,
+    alt: 'Vypuštěné jezírko v lázeňském parku',
+    misto: 'Jezírko v parku při údržbě',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
+  stanky: {
+    id: 'stanky',
+    src: r_stanky,
+    alt: 'Dlážděná cesta se stánky v protisvětle',
+    misto: 'Stánky v parku',
+    autor: 'Redakce',
+    licence: 'Redakce',
+    rok: 2020,
+  },
 } satisfies Record<string, Fotka>;
 
 export type IdFotky = keyof typeof FOTKY;
@@ -151,7 +363,8 @@ export const VSECHNY_FOTKY: Fotka[] = Object.values(FOTKY);
 
 /** Řádek pod fotkou: místo, autor a licence. */
 export function popisekFotky(f: Fotka, ilustracni = false): string {
-  return `${ilustracni ? 'Ilustrační foto: ' : ''}${f.misto} · foto ${f.autor}, ${f.licence}`;
+  const licence = f.licence === 'Redakce' ? '' : `, ${f.licence}`;
+  return `${ilustracni ? 'Ilustrační foto: ' : ''}${f.misto} · foto ${f.autor}${licence}`;
 }
 
 /* ── Fotka ke zprávě ────────────────────────────────────────────────────
@@ -160,18 +373,24 @@ export function popisekFotky(f: Fotka, ilustracni = false): string {
    vždycky stejný, aby se při každém buildu nestřídal. */
 
 const PODLE_TEMATU: Record<string, IdFotky> = {
-  zelen: 'park',
-  'zivotni-prostredi': 'park',
-  sport: 'sport',
-  lazenstvi: 'karolina',
-  'cestovni-ruch': 'fontana',
-  kultura: 'fontana',
-  pamatky: 'ferdinand',
-  unesco: 'ferdinand',
+  zelen: 'tunPark',
+  'zivotni-prostredi': 'krokusy',
+  sport: 'stadion',
+  lazenstvi: 'krizovyPodzim',
+  'cestovni-ruch': 'fontanaPodzim',
+  kultura: 'kolonadaInterier',
+  pamatky: 'ferdinandJaro',
+  unesco: 'kolonadaJaro',
+  doprava: 'ulice',
+  parkovani: 'ulice',
+  skolstvi: 'hriste',
+  socialni: 'parkLeto',
+  investice: 'jezirko',
+  'verejna-zakazka': 'jezirko',
 };
 
 /* Snímek z úvodní fotky (`kolonada`) tu schválně není — neopakuje se. */
-const STRIDANI: IdFotky[] = ['karolina', 'ferdinand', 'kasna', 'park', 'fontana'];
+const STRIDANI: IdFotky[] = ['karolina', 'ferdinandJaro', 'krizovySchody', 'parkLeto', 'fontanaPodzim', 'zimaPavilon', 'kolonadaJaro', 'kasna'];
 
 export function fotkaProZpravu(id: string, temata: string[] = []): Fotka {
   for (const t of temata) {

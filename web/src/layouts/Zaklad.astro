@@ -17,7 +17,8 @@ import {
 import { nactiZpravy } from '../lib/zpravy';
 import { jednou } from '../lib/cache';
 import { kresliZnak, nactiZnaky } from '../lib/znaky';
-import Znacka from '../components/Znacka.astro';
+import OdberFormular from '../components/OdberFormular.astro';
+import Fotka from '../components/Fotka.astro';
 import Analytics from '@vercel/analytics/astro';
 import GoogleAnalytika from '../components/GoogleAnalytika.astro';
 import SouhlasSCookies from '../components/SouhlasSCookies.astro';
@@ -63,6 +64,10 @@ export interface Props {
   kanonicka?: string;
   /** Kdy se článek naposledy změnil (ISO) — `article:modified_time`. Jen u `article`. */
   zmeneno?: string;
+  /** Nevykreslit tyrkysový pás „Sledujte nás“ nad patičkou (stránka odběru ho má sama). */
+  bezPasuSledujte?: boolean;
+  /** Fotka v úzkém pásu nad obsahem stránky (rejstřík `lib/fotky.ts`). */
+  fotka?: import('../lib/fotky').Fotka;
 }
 
 const {
@@ -82,6 +87,8 @@ const {
   drobecky = [],
   kanonicka,
   zmeneno,
+  bezPasuSledujte = false,
+  fotka,
 } = Astro.props;
 
 /* Popis pro vyhledávače a náhledy při sdílení. Přednost má `popis`
@@ -183,19 +190,18 @@ const svgZnaku =
     {rss.map((r) => <link rel="alternate" type="application/rss+xml" title={r.titulek} href={absolutniUrl(r.cesta)} />)}
     {strukturovana.map((d) => <script is:inline type="application/ld+json" set:html={jsonLdText(d)} />)}
 
-    <!-- Google Fonts — stejný stack jako lepsiml.cz (Bebas Neue, Inter,
-         JetBrains Mono), aby oba weby mluvily jednou vizuální řečí. -->
+    <!-- Google Fonts — Inter (text i nadpisy, brand ML!) a JetBrains Mono (čísla). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap"
       rel="stylesheet"
     />
 
     <!--
-      Motiv má tři stavy: "dark", "light" a výchozí "system" (bez stampu).
-      Skript běží před vykreslením, aby nebliklo špatné pozadí. Když uživatel
-      nic nezvolil, ŽÁDNÝ atribut se nenastaví a rozhodne prefers-color-scheme.
+      Motiv: výchozí je světlý (brand ML!, prosinec 2026), tmavý jen na
+      výslovnou volbu. Skript běží před vykreslením, aby nebliklo špatné pozadí.
+      CSS dál umí i stav bez stampu („system“), ale web ho sám nenastavuje.
     -->
     <script is:inline>
       (function () {
@@ -215,11 +221,10 @@ const svgZnaku =
               /* privátní režim — překlopí se znovu při příští návštěvě */
             }
           }
-          if (m === 'dark' || m === 'light') {
-            document.documentElement.setAttribute('data-theme', m);
-          }
+          document.documentElement.setAttribute('data-theme', m === 'dark' ? 'dark' : 'light');
         } catch (e) {
-          /* privátní režim — zůstane "system" */
+          /* privátní režim — světlý motiv */
+          document.documentElement.setAttribute('data-theme', 'light');
         }
       })();
     </script>
@@ -233,9 +238,9 @@ const svgZnaku =
 
     <header class="hlavicka-webu">
       <div class="obal hlavicka-webu__radek">
-        <a href="/" class="znacka-webu">
-          <Znacka trida="znacka-webu__znak" />
-          <span class="znacka-webu__slova">Naše Mariánky <span>v přehledech</span></span>
+        <a href="/" class="znacka-webu" aria-label="Mariánky – víte, co se děje (Naše Mariánky v přehledech), úvodní stránka">
+          <span class="logo-ml" aria-hidden="true">ML!</span>
+          <span class="znacka-webu__nazev" aria-hidden="true"><strong>MARIÁNKY</strong><span>víte, co se děje</span></span>
         </a>
         <nav class="navigace" aria-label="Hlavní navigace">
           {
@@ -282,16 +287,21 @@ const svgZnaku =
           class="prepinac-motivu"
           id="prepinac-motivu"
           aria-live="polite"
-          title="Motiv: podle systému"
+          title="Motiv: světlý"
         >
           <span aria-hidden="true">◐</span>
-          <span id="prepinac-motivu-popisek" class="vizualne-skryto">Motiv: podle systému</span>
+          <span id="prepinac-motivu-popisek" class="vizualne-skryto">Motiv: světlý</span>
         </button>
       </div>
     </header>
 
     {/* Blok přes celou šířku nad obsahem — úvodní stránka sem dává fotku. */}
     <slot name="nad" />
+    {fotka && (
+      <div class="fotka-sekce">
+        <Fotka fotka={fotka} orez="pruh" hned />
+      </div>
+    )}
 
     <main id="obsah" class="obal" data-pagefind-body>
       {
@@ -333,6 +343,25 @@ const svgZnaku =
           sdílení — vytisknout ho ještě jednou by text zdvojilo. */}
       <slot />
     </main>
+
+    {
+      !bezPasuSledujte && (
+        <section class="pas-sledujte" aria-labelledby="pas-sledujte-nadpis" data-pagefind-ignore>
+          <div class="obal pas-sledujte__obal">
+            <div class="pas-sledujte__text">
+              <h2 id="pas-sledujte-nadpis">Sledujte nás, ať to víte první</h2>
+              <p>
+                Jednou týdně vám pošleme přehled toho, co ve městě přibylo. Nebo nás sledujte na{' '}
+                <a href="https://www.facebook.com/profile.php?id=61597387016571" rel="noopener">Facebooku: Mariánky – víte, co se děje</a>.
+              </p>
+            </div>
+            <div class="pas-sledujte__formular">
+              <OdberFormular kratky idPrefix="odber-pas" />
+            </div>
+          </div>
+        </section>
+      )
+    }
 
     <footer class="paticka-webu">
       <div class="obal">
@@ -461,9 +490,9 @@ const svgZnaku =
           dark: 'Motiv: tmavý',
         };
         const dalsiStav: Record<string, string> = {
-          system: 'light',
+          system: 'dark',
           light: 'dark',
-          dark: 'system',
+          dark: 'light',
         };
 
         function precti(): string {

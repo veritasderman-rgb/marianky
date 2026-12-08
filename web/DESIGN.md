@@ -6,48 +6,54 @@ Kdo staví web, drží se tohohle. Barvy grafů **nejsou věc vkusu** — byly o
 
 ## 1. Identita
 
-**Od srpna 2026 web sdílí vizuální identitu s lepsiml.cz** (viz `BRAND-TOKENS.md`
-v repozitáři lepsiml): pirátská čerň + tyrkysová, krémový papír, zlato-okrový
-lokální akcent, Bebas Neue na titulky (vždy uppercase), Inter na text,
-JetBrains Mono na metadata, ostré hrany (`--radius: 0`), vždy černá hlavička
-a patička. Oba weby jsou prolinkované a mají vypadat jako jeden projekt.
-Platné hodnoty tokenů žijí v `src/styles/global.css` — tam je jediný zdroj
-pravdy; ukázky níže jsou orientační.
+**Od prosince 2026 web nese značku ML!** a sdílí ji s FB stránkou „Mariánky – víte,
+co se děje“ (repo marianky-fb) i s lepsiml.cz: krémový papír, čerň a tyrkysová,
+Inter na titulky i text, JetBrains Mono na metadata, mírně zaoblené rohy, bílá
+hlavička a tyrkysový pás „Sledujte nás“ nad černou patičkou. Výchozí motiv je
+světlý, tmavý si čtenář zapne přepínačem. Platné hodnoty tokenů žijí v
+`src/styles/global.css` — tam je jediný zdroj pravdy; ukázky níže jsou orientační.
 
 ```css
 :root {
   --paper:      #FAF8F3;   /* plocha stránky (cream) */
   --surface:    #FFFFFF;   /* karty, povrch grafů */
-  --surface-2:  #F5EFE0;   /* spa-stone */
+  --surface-2:  #EAF5F3;   /* světle tyrkysová plocha */
   --ink:        #1A1A1A;
   --ink-soft:   #6B6B6B;
   --ink-faint:  #767676;
   --rule:       #E8E8E8;
   --rule-soft:  #F0EFE9;
-  --accent:     #008078;   /* pirate-dark — tyrkys s kontrastem AA na světlé */
-  --zlata:      #D4A24C;   /* spa-gold — jen linky a plochy, nikdy text */
+  --accent:     #008078;   /* tmavší tyrkys s kontrastem AA na světlé — odkazy, text */
+  --zlata:      #00B2A8;   /* jasná tyrkysová značky — jen linky, pruhy a plochy, nikdy text */
+  --radius:      14px;     /* karty, fotky */
+  --radius-maly: 8px;      /* tlačítka, štítky, pole */
 }
 ```
+
+Token `--zlata` se jmenuje podle dřívější zlaté; přejmenovat ho by znamenalo sáhnout do stovek pravidel, proto zůstal a nese tyrkysovou.
 
 Tmavý režim (deklarovat pod `@media (prefers-color-scheme: dark)` s guardem `:root:not([data-theme="light"])` **i** pod `:root[data-theme="dark"]`):
 
 ```css
 --paper: #0A0A0A;  --surface: #141414;  --surface-2: #1C1C1C;
 --ink: #F2F2EF;  --ink-soft: #A8A8A8;  --ink-faint: #8A8A8A;
---rule: #2A2A2A;  --rule-soft: #222222;  --accent: #00B2A8;  --zlata: #B98C17;
+--rule: #2A2A2A;  --rule-soft: #222222;  --accent: #00B2A8;  --zlata: #00B2A8;
 ```
 
 **Pravidlo:** žádná barva nesmí být definovaná jen uvnitř media query nebo `[data-theme]` bloku. Vše přes tokeny, jinak se stránka rozbije ve výchozím „system" režimu.
 
-### Značka
+### Logo ML!
 
-Kolonáda: klenutý oblouk s kupolí, dva krajní pilíře a mezi nimi pět sloupů. Čte se dvojím způsobem naráz — sloupy kolonády a sloupce grafu. Výšky drží poměr smluv města v registru za roky 2022–2026 (634, 608, 786, 792, 445).
+V hlavičce stojí tyrkysový čtverec s bílým **ML!** (`.logo-ml`) a vedle něj jméno MARIÁNKY se slabším „víte, co se děje“. Totéž logo je favicon (`public/favicon.svg`, barvy natvrdo — favicon nemá odkud barvu zdědit) i profilovka FB stránky. Název webu pro vyhledávače zůstává „Naše Mariánky v přehledech“.
 
-**Je to značka, ne graf.** Poměr pochází z dat, ale zůstává pevný. Logo, které se mění každý týden, není logo.
+- **Favicon musí být platné XML.** Ověřit `python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('web/public/favicon.svg')"`.
+- Logo se nepřebarvuje a nekreslí se na fotku.
 
-**Zlatá je rytmus, ne údaj.** Druhý a čtvrtý sloup mají jinou barvu jen proto, aby se pětice nečetla jako jeden blok. Nic to neznamená a nesmí se to tak vykládat — význam nesou výšky. Kdyby zlatá měla někdy znamenat kategorii, musí to říct legenda, ne logo.
+### Znak kolonády
 
-Konstrukce ve `viewBox 0 0 64 64` (obě kopie ji sdílejí):
+Kolonáda (klenutý oblouk s kupolí, dva krajní pilíře a mezi nimi pět sloupů) zůstává jako grafický prvek sekcí a předělů, logem už není. Výšky sloupů drží poměr smluv města v registru za roky 2022–2026 (634, 608, 786, 792, 445). **Je to značka, ne graf** — poměr zůstává pevný.
+
+Konstrukce ve `viewBox 0 0 64 64` (`src/components/Znacka.astro`):
 
 | díl | geometrie |
 | --- | --- |
@@ -57,25 +63,23 @@ Konstrukce ve `viewBox 0 0 64 64` (obě kopie ji sdílejí):
 | pilíře | dřík `x 6.8 / 52.0, š 5.2, y 30.5–53.5`; hlavice a patka `x 5.4 / 50.6, š 8.0, v 1.9` |
 | sloupy | `x 15.8` s krokem `6.8`, šířka `5.2`, patka na `y 56`, nejvyšší 26 jednotek |
 
-- Kreslí se přes `currentColor` (`src/components/Znacka.astro`), takže bere barvu z místa, kde stojí, a funguje ve všech třech paletách i v tmavém motivu bez druhé varianty. Zlatá jde přes `var(--zlata, currentColor)` — kdyby token chyběl, značka zůstane celá, jen jednobarevná.
-- `public/favicon.svg` má tentýž tvar s natvrdo zapsanými barvami — favicon nemá odkud barvu zdědit. **Když se změní jedno, musí se i druhé.**
-- **Favicon musí být platné XML.** Komentář v SVG nesmí obsahovat `--`, takže se v něm názvy tokenů píšou bez prefixu (`zlata`, ne `--zlata`). Předchozí verze byla kvůli tomu měsíce nevalidní a prohlížeč ji vůbec nevykreslil; chyba je tichá. Ověřit `python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('web/public/favicon.svg')"`.
-- V hlavičce stojí značka vlevo od jména; jméno se dál sází serifem („Naše Mariánky" plus slabší „v přehledech"). Značka jméno nenahrazuje.
-- Držet čitelnost v 16 px. Kdo přidá detail, který se v této velikosti slije, značku zhorší. Proto jsou hlavice sloupů schválně tlusté (1.8 jednotky) — cokoliv jemnějšího zmizí.
+- Kreslí se přes `currentColor`, druhý a čtvrtý sloup přes `var(--zlata, currentColor)` — rytmus, ne údaj.
+- Držet čitelnost v 16 px.
 
-### Lázeňský detail
+### Detail
 
-Identitu dělá detail, ne jen barva: zlatý pruh pod hlavičkou, zlatá linka u úvodního odstavce, zlatý vlas pod nadpisem sekce a **arkáda kolonády jako předěl** (`.kolonada-predel`). Arkáda se kreslí maskou nad `--zlata`, takže barvu bere z palety a funguje i v tmavém motivu.
+Identitu dělá detail, ne jen barva: tyrkysová linka u úvodního odstavce, tyrkysový vlas pod nadpisem sekce, arkáda kolonády jako předěl (`.kolonada-predel`), zaoblené karty a fotky. Pod každou datovou stránkou je pás „Sledujte nás, ať to víte první“ s odkazem na FB a formulářem newsletteru (na `/odber` se nekreslí, `bezPasuSledujte`).
 
 - **Barvy grafů se nemění.** `--g1…--g6` a `--r1…--r8` jsou ověřené validátorem; přebarvit je kvůli sladění s tyrkysovou by tu validaci zahodilo.
-- **Zlatá nikdy nenese text.** Na světlém papíru má kontrast pod 3:1. Smí být linka, podtržení a plocha — ne písmo.
-- **V tmavém motivu se zlatá ztlumí** na `#b98c17`. Na tmavém podkladu by jinak svítila víc než obsah.
+- **Jasná tyrkysová (`--zlata`) nikdy nenese text.** Text a odkazy jdou přes `--accent`.
 
-(Dřívější modrá „lázeňská paleta" a zelená paleta „kolonáda" zanikly s přechodem na společnou identitu s lepsiml.cz; uložená volba se migruje na světlý motiv.)
+### Na první pohled
+
+U každé stránky platí otázka: **vidí čtenář hned nahoře něco zajímavého?** Proto stránka začíná větou s odpovědí (`<Odpoved>`) a dlaždicemi s čísly (`<Dlazdice>` nebo `.prvni-pohled`). Čísla v nich se počítají z dat stránky, nikdy se nepíšou ručně. Seznam zpráv začíná třemi nejnovějšími zprávami jako kartami s ilustrační fotkou (`.karty-zprav`).
 
 ### Typografie
 
-- Nadpisy H1–H3: `"Bebas Neue"`, vždy uppercase, váha 400.
+- Nadpisy H1–H3: `"Inter"`, váha 800–900, bez verzálek, mírně stažené proložení.
 - Text a UI: `"Inter"`.
 - Data, IČO, částky, datum, štítky: `"JetBrains Mono"`.
 - **Grafy používají výhradně sans**, i pro velká čísla.
@@ -234,11 +238,11 @@ Od prosince 2026 web používá fotografie. Důvod: bez nich nebylo z úvodní s
 Nepřekročitelná pravidla:
 
 - **Jen skutečné fotografie skutečných míst ve městě.** Žádná fotobanka („radnice obecně", „lidé u počítače"), nic vytvořeného umělou inteligencí.
-- **Jen s jasnou licencí.** Zdroj je Wikimedia Commons, licence CC BY nebo CC BY-SA. Firemní fotky, fotky z webu města ani z novin sem nepatří, dokud k nim není písemný souhlas.
-- **Každá fotka má pod sebou místo, autora a licenci.** Úplný seznam s odkazem na originál je na `/zdroje#fotografie`. Obojí se píše z jednoho rejstříku `src/lib/fotky.ts` — fotka, která v něm není, se na web nedostane.
+- **Jen s jasnou licencí.** Většinu fotek nafotila redakce (autor „Redakce“), zbytek je z Wikimedia Commons pod CC BY nebo CC BY-SA. Firemní fotky, fotky z webu města ani z novin sem nepatří, dokud k nim není písemný souhlas.
+- **Každá fotka má pod sebou místo a autora** (u Commons i licenci). Úplný seznam s odkazem na originál je na `/zdroje#fotografie`. Obojí se píše z jednoho rejstříku `src/lib/fotky.ts` — fotka, která v něm není, se na web nedostane.
 - **U zprávy je fotka ilustrační a je to u ní napsané.** Zprávy vznikají z dokumentů, ne z reportáže; snímek nesmí předstírat, že dokumentuje popisovanou událost.
 - **Tři pevné ořezy** (`components/Fotka.astro`): `hero` přes celou šířku, `hlavni` 4 : 3 u hlavní zprávy, `pruh` nad blokem. Jiný poměr stran se nepřidává — jednotné ořezy dělají z různorodých snímků jednu řadu.
-- **Fotek je málo.** Jedna v hero, jedna u hlavní zprávy, jedna jako předěl. Datové stránky (peníze, hlasování, usnesení) fotky nemají; tam nese obraz graf.
+- **Fotek je málo.** Jedna v hero, ilustrační u karet zpráv, jedna jako předěl. Datové stránky (peníze, hlasování, usnesení) fotky nemají; tam nese obraz graf.
 - **Na fotce nikdy neleží text**, kromě popisku s autorem na úvodní fotce. Nadpis stojí na papíře vedle ní nebo pod ní.
 - Soubory leží v `src/assets/fotky/` v šířce nejvýš 1 920 px; AVIF a WebP v potřebných šířkách vyrábí build.
 
