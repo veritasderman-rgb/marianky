@@ -33,15 +33,15 @@ const html = `<!doctype html><meta charset="utf-8"><style>
         letter-spacing: -0.03em; display: flex; align-items: center; justify-content: center }
   .jmeno b { display: block; font-size: 40px; font-weight: 900; letter-spacing: 0.01em }
   .jmeno span { font-size: 26px; color: #008078; font-weight: 700 }
-  h1 { font-size: 60px; line-height: 1.05; font-weight: 900; letter-spacing: -0.025em; margin-bottom: 22px }
+  h1 { font-size: 64px; line-height: 1.05; font-weight: 900; letter-spacing: -0.025em; margin-bottom: 22px }
   p { font-size: 25px; line-height: 1.35; color: #444 }
   .male { margin-top: 22px; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-size: 17px; color: #008078 }
 </style>
 <div class="fotka"></div>
 <div class="obal">
   <div class="logo"><div class="ml">ML!</div><div class="jmeno"><b>MARIÁNKY</b><span>víte, co se děje</span></div></div>
-  <h1>Naše Mariánky v&nbsp;přehledech</h1>
-  <p>Co radnice rozhodla, kolik to stojí a odkud to víme.</p>
+  <h1>S námi to víte dřív.</h1>
+  <p>Co se děje na radnici a v Mariánkách, každý den na jednom místě.</p>
   <p class="male">usnesení · hlasování · smlouvy · rozpočet · zprávy</p>
 </div>
 <div class="pruh"></div>`;
