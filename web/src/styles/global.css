@@ -784,11 +784,17 @@ kbd,
   .hledani-hlavicka input {
     display: none;
   }
-  .hledani-hlavicka + .prepinac-motivu {
-    margin-inline-start: 0;
+  .odkaz-fb-hlavicka {
+    order: 2;
+  }
+  /* Tři ikony vpravo (hledat, Facebook, motiv) drží u sebe, jinak se na
+     úzkém telefonu poslední z nich nevejde. */
+  .hledani-hlavicka ~ .odkaz-fb-hlavicka,
+  .hledani-hlavicka ~ .prepinac-motivu {
+    margin-inline-start: -0.4rem;
   }
 }
-@media (min-width: 52rem) and (max-width: 74rem) {
+@media (min-width: 52rem) and (max-width: 84rem) {
   .hledani-hlavicka input {
     width: 9rem;
   }
@@ -811,6 +817,35 @@ kbd,
 .prepinac-motivu:hover {
   background: var(--h-hover);
   color: var(--h-text);
+}
+
+/* Odkaz na FB stránku v hlavičce. Stejná váha jako přepínač motivu, ať
+   nekřičí víc než navigace; barvu značky Facebooku schválně nebere. */
+.odkaz-fb-hlavicka {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--h-rule);
+  border-radius: var(--radius-maly);
+  color: var(--h-text-tlumeny);
+  padding: 0.3rem 0.5rem;
+  min-height: 2rem;
+  line-height: 1;
+  text-decoration: none;
+}
+.odkaz-fb-hlavicka:hover {
+  background: var(--h-hover);
+  color: var(--h-akcent);
+}
+/* Facebook a přepínač motivu tvoří jednu skupinu ikon. */
+@media (min-width: 52rem) {
+  .odkaz-fb-hlavicka + .prepinac-motivu {
+    margin-inline-start: -0.7rem;
+  }
+}
+.odkaz-fb-hlavicka:focus-visible {
+  outline: 2px solid var(--h-akcent);
+  outline-offset: 2px;
 }
 
 main {
