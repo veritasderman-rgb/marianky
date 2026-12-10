@@ -15,6 +15,7 @@
  * i v patičce. Každé číslo na stránce se počítá z dat při buildu.
  */
 import Zaklad from '../layouts/Zaklad.astro';
+import FacebookFeed from '../components/FacebookFeed.astro';
 import Sledovat from '../components/Sledovat.astro';
 import ZpravyStav from '../components/ZpravyStav.astro';
 import Fotka from '../components/Fotka.astro';
@@ -588,6 +589,9 @@ if (zpravy.length > 0) {
       )}
     </ul>
   </section>
+
+  {/* ── Facebook: odkaz a feed stránky ──────────────────────────────── */}
+  <FacebookFeed />
 
   {/* ── Tisícovka a sliby ───────────────────────────────────────────── */}
   {

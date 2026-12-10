@@ -32,6 +32,17 @@ export const JAK_VZNIKA_OBSAH =
 /** Tým, který web dělá. Jde do JSON-LD jako vydavatel. */
 export const VYDAVATEL = { nazev: 'Za lepší Mariánské Lázně', url: 'https://lepsiml.cz' };
 
+/**
+ * FB stránka, která k webu patří (sdílí s ním značku ML!). Jediné místo, kde
+ * adresa žije — hlavička, patička, pás „Sledujte nás“, feed i JSON-LD
+ * (`sameAs`) ji berou odsud. Až stránka dostane vlastní uživatelské jméno,
+ * stačí ho přepsat tady.
+ */
+export const FACEBOOK_STRANKA = {
+  nazev: 'Mariánky – víte, co se děje',
+  url: 'https://www.facebook.com/profile.php?id=61597387016571',
+};
+
 /** Kořen webu, např. `https://zpravy.lepsiml.cz`. Bez lomítka na konci. */
 export const ADRESA_WEBU: string = String(import.meta.env.SITE ?? '').replace(/\/+$/, '');
 
@@ -125,6 +136,7 @@ export function jsonLdOrganizace(): JsonLd {
     url: absolutniUrl('/'),
     logo: absolutniUrl('/og-obrazek.png'),
     parentOrganization: { '@type': 'Organization', name: VYDAVATEL.nazev, url: VYDAVATEL.url },
+    sameAs: [FACEBOOK_STRANKA.url],
   };
 }
 

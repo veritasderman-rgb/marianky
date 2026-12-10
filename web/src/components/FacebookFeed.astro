@@ -1,0 +1,231 @@
+---
+/**
+ * Příspěvky z FB stránky „Mariánky – víte, co se děje“ přímo na webu.
+ *
+ * Feed je oficiální Page Plugin Facebooku v iframu. Načítá se až na klepnutí:
+ * iframe Facebooku si ukládá cookies a dává Facebooku vědět, kdo stránku
+ * otevřel. Web jinak bez souhlasu žádné cookies neukládá (viz SouhlasSCookies),
+ * tak by to tady bylo pokrytecké. Kdo feed jednou zapne, tomu se příště
+ * načte rovnou (localStorage), a jedním odkazem to jde vrátit.
+ *
+ * Bez JavaScriptu zůstane obyčejný odkaz na stránku.
+ */
+import { FACEBOOK_STRANKA } from '../lib/seo';
+
+export interface Props {
+  /** Prefix id, kdyby komponenta byla na jedné stránce dvakrát. */
+  idPrefix?: string;
+}
+
+const { idPrefix = 'fb-feed' } = Astro.props;
+const idNadpisu = `${idPrefix}-nadpis`;
+---
+
+<section class="fb-feed" aria-labelledby={idNadpisu} data-pagefind-ignore>
+  <div class="fb-feed__text">
+    <p class="fb-feed__stitek">Na Facebooku</p>
+    <h2 id={idNadpisu}>{FACEBOOK_STRANKA.nazev}</h2>
+    <p>
+      Každý den krátce, co se děje na radnici a ve městě: zprávy z tohoto webu, usnesení rady,
+      akce a krátká videa. Sledujte nás, ať jste to vy, kdo to ví jako první.
+    </p>
+    <p class="fb-feed__akce">
+      <a class="tlacitko tlacitko--hlavni" href={FACEBOOK_STRANKA.url} rel="noopener">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
+          <path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07" />
+        </svg>
+        Sledovat na Facebooku
+      </a>
+    </p>
+  </div>
+
+  <div class="fb-feed__okno" data-fb-feed data-href={FACEBOOK_STRANKA.url} data-nazev={FACEBOOK_STRANKA.nazev}>
+    <div class="fb-feed__nahled" data-fb-feed-nahled>
+      <div class="fb-feed__hlavicka">
+        <span class="logo-ml" aria-hidden="true">ML!</span>
+        <span><strong>MARIÁNKY</strong> víte, co se děje</span>
+      </div>
+      <p class="fb-feed__vysvetleni">
+        Příspěvky se načítají z Facebooku. Facebook si při tom může uložit cookies a uvidí, že jste
+        stránku otevřeli, proto je načteme až na vaše klepnutí.
+      </p>
+      <button type="button" class="tlacitko tlacitko--hlavni" data-fb-feed-nacist hidden>
+        Zobrazit příspěvky z Facebooku
+      </button>
+      <noscript>
+        <p><a href={FACEBOOK_STRANKA.url} rel="noopener">Příspěvky najdete přímo na Facebooku.</a></p>
+      </noscript>
+    </div>
+    <p class="fb-feed__pata" data-fb-feed-pata hidden>
+      Příspěvky se vám budou načítat rovnou.
+      <button type="button" class="odkaz-jako-text" data-fb-feed-vypnout>Příště se zeptat</button>
+    </p>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    var KLIC = 'marianky.fbFeed.v1';
+
+    function precti() {
+      try {
+        return localStorage.getItem(KLIC);
+      } catch (e) {
+        return null;
+      }
+    }
+    function uloz(hodnota) {
+      try {
+        if (hodnota === null) localStorage.removeItem(KLIC);
+        else localStorage.setItem(KLIC, hodnota);
+      } catch (e) {
+        /* privátní režim — volba platí jen teď */
+      }
+    }
+
+    document.querySelectorAll('[data-fb-feed]').forEach(function (okno) {
+      var nahled = okno.querySelector('[data-fb-feed-nahled]');
+      var tlacitko = okno.querySelector('[data-fb-feed-nacist]');
+      var pata = okno.querySelector('[data-fb-feed-pata]');
+      var vypnout = okno.querySelector('[data-fb-feed-vypnout]');
+      if (!nahled || !tlacitko) return;
+      tlacitko.hidden = false;
+
+      function nacti() {
+        /* Page Plugin bere šířku 180–500 px a sám se do ní přizpůsobí. */
+        var sirka = Math.max(180, Math.min(500, Math.floor(okno.clientWidth || 500)));
+        var vyska = window.innerWidth < 600 ? 560 : 680;
+        var parametry = new URLSearchParams({
+          href: okno.getAttribute('data-href'),
+          tabs: 'timeline',
+          width: String(sirka),
+          height: String(vyska),
+          small_header: 'false',
+          adapt_container_width: 'true',
+          hide_cover: 'false',
+          show_facepile: 'false',
+          locale: 'cs_CZ',
+        });
+        var iframe = document.createElement('iframe');
+        iframe.src = 'https://www.facebook.com/plugins/page.php?' + parametry.toString();
+        iframe.width = String(sirka);
+        iframe.height = String(vyska);
+        iframe.title = 'Příspěvky z Facebooku: ' + okno.getAttribute('data-nazev');
+        iframe.setAttribute('scrolling', 'no');
+        iframe.setAttribute('frameborder', '0');
+        iframe.setAttribute('allow', 'encrypted-media; clipboard-write; web-share');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.className = 'fb-feed__iframe';
+        nahled.replaceWith(iframe);
+        if (pata) pata.hidden = false;
+      }
+
+      tlacitko.addEventListener('click', function () {
+        uloz('ano');
+        nacti();
+      });
+
+      vypnout &&
+        vypnout.addEventListener('click', function () {
+          uloz(null);
+          vypnout.parentElement.textContent = 'Dobře, příště se zeptáme.';
+        });
+
+      if (precti() === 'ano') nacti();
+    });
+  })();
+</script>
+
+<style>
+  .fb-feed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+    margin: 0 0 3.5rem;
+    padding: 1.75rem;
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    border-top: 3px solid var(--zlata);
+  }
+  @media (max-width: 51.99rem) {
+    .fb-feed {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1.25rem;
+    }
+  }
+
+  .fb-feed__stitek {
+    margin: 0 0 0.35rem;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .fb-feed h2 {
+    margin: 0 0 0.6rem;
+    border: 0;
+    padding: 0;
+    font-size: clamp(1.4rem, 1.15rem + 1vw, 2rem);
+    font-weight: 900;
+  }
+  .fb-feed__text p {
+    max-width: 46ch;
+  }
+  .fb-feed__akce {
+    margin-top: 1.25rem;
+  }
+  .fb-feed__akce .tlacitko {
+    gap: 0.5rem;
+    font-weight: 700;
+  }
+
+  .fb-feed__okno {
+    width: 100%;
+    max-width: 500px;
+    justify-self: center;
+  }
+  .fb-feed__nahled {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+    min-height: 14rem;
+    padding: 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    box-shadow: var(--stin);
+  }
+  .fb-feed__hlavicka {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+  }
+  .fb-feed__hlavicka strong {
+    color: var(--ink);
+    font-weight: 900;
+  }
+  .fb-feed__vysvetleni {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+  .fb-feed :global(.fb-feed__iframe) {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    border: 0;
+    border-radius: var(--radius);
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .fb-feed__pata {
+    margin: 0.6rem 0 0;
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+  }
+</style>
