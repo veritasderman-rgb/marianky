@@ -20,7 +20,7 @@ import { nactiAdresar, nactiJson } from '../lib/data';
 import { GA_ID } from '../lib/souhlas';
 import { cislo, sklonuj } from '../lib/format';
 import { VSECHNY_FOTKY, adresaLicence, adresaOriginalu } from '../lib/fotky';
-import { JAK_VZNIKA_OBSAH } from '../lib/seo';
+import { JAK_VZNIKA_OBSAH, LICENCE_DAT } from '../lib/seo';
 
 /* ── Čísla z dat ──────────────────────────────────────────────────────────
    Každé číslo níž má vlastní pojistku: když zdroj chybí, je `null` a věta
@@ -264,6 +264,11 @@ const zadosti = kladne(z106.data?.souhrn?.v_rejstriku);
         <strong>Městský zpravodaj</strong>: archiv čísel a článků.
       </li>
     </ul>
+    <p>
+      Naše přehledy a tabulky můžete převzít, když uvedete zdroj. Platí pro ně licence
+      <a href={LICENCE_DAT.url} rel="noopener license">{LICENCE_DAT.nazev}</a>.
+      Fotky a mapové podklady mají licenci uvedenou u sebe.
+    </p>
   </section>
 
   <section class="karta" id="fotografie">

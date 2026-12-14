@@ -29,6 +29,16 @@ export const JAK_VZNIKA_OBSAH =
   'Přehledy, tabulky a grafy jsou přímo z dat. ' +
   'Výjimkou je vysvědčení koalice, to hodnotíme ručně.';
 
+/**
+ * Licence, pod kterou dáváme dál vlastní přehledy a tabulky (ne fotky a mapové
+ * podklady, ty mají licenci uvedenou u sebe). Jde do JSON-LD datových stránek
+ * (`license`) a na stránku „Zdroje“. Jediné místo, kde licence žije.
+ */
+export const LICENCE_DAT = {
+  nazev: 'CC BY 4.0',
+  url: 'https://creativecommons.org/licenses/by/4.0/',
+};
+
 /** Tým, který web dělá. Jde do JSON-LD jako vydavatel. */
 export const VYDAVATEL = { nazev: 'Za lepší Mariánské Lázně', url: 'https://lepsiml.cz' };
 
@@ -239,6 +249,7 @@ export function jsonLdDataset({ nazev, popis, url, zdroj, stavK, klicovaSlova }:
     url: absolutniUrl(url),
     inLanguage: 'cs',
     isAccessibleForFree: true,
+    license: LICENCE_DAT.url,
     creator: { '@id': `${ADRESA_WEBU}/#organizace` },
     spatialCoverage: { '@type': 'Place', name: 'Mariánské Lázně' },
     ...(stavK ? { dateModified: stavK } : {}),
