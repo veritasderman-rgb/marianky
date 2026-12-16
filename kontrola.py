@@ -671,6 +671,7 @@ def kontrola_zprav(v: Vysledek) -> None:
 
     vadne: list[str] = []
     znama_id: set[str] = set()
+    v_redakci = 0
     for f in soubory:
         z = json.loads(Path(f).read_text(encoding="utf-8"))
         znama_id.add(z.get("id"))
@@ -681,7 +682,12 @@ def kontrola_zprav(v: Vysledek) -> None:
             problemy.append("nemá žádný odkaz na zdroj")
         if not z.get("temata") or set(z["temata"]) - platne:
             problemy.append("témata chybí nebo nejsou z číselníku")
-        if (z.get("kontrola") or {}).get("korektura") != "ok":
+        korektura = (z.get("kontrola") or {}).get("korektura")
+        if korektura == "ceka":
+            # Čeká na schválení na stránce /redakce. Ven se nedostane (viz
+            # pipeline.vydavani.uvolnit), takže to není chyba dat.
+            v_redakci += 1
+        elif korektura != "ok":
             problemy.append("neprošla korekturou")
         try:
             date.fromisoformat(z.get("zverejnit") or "")
@@ -700,7 +706,9 @@ def kontrola_zprav(v: Vysledek) -> None:
     if vadne:
         v.chyba(f"{len(vadne)} zpráv z dat neprošlo kontrolou — např. {vadne[0]}")
         return
-    ceka = len(soubory) - len(vydano)
+    if v_redakci:
+        v.varuj(f"{v_redakci} zpráv čeká na schválení v redakci (/redakce) — do té doby nevyjdou")
+    ceka = len(soubory) - len(vydano) - v_redakci
     if ceka == 0:
         v.varuj(f"fronta zpráv je prázdná ({len(vydano)} vydaných) — zítra nevyjde nic, "
                 f"dokud týdenní běh nenapíše další")

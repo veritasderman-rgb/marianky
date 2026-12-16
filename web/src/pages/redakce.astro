@@ -1,0 +1,154 @@
+---
+/**
+ * Redakce: zprávy, které čekají na schválení.
+ *
+ * Zpráva s `kontrola.korektura: "ceka"` nevyjde, dokud ji tady někdo neschválí.
+ * Schválení posílá funkce /api/redakce-schvalit (Vercel): ověří heslo, v souboru
+ * zprávy přepne korekturu na „ok“ a pustí denní vydání.
+ *
+ * Stránka není tajná, jen se nenabízí: nevede na ni žádný odkaz, není v sitemapě
+ * ani ve vyhledávání na webu a vyhledávačům se zakazuje (noindex). Kdo zná adresu,
+ * texty si přečte. Vydat je ale bez hesla nejde.
+ */
+import Zaklad from '../layouts/Zaklad.astro';
+import { datum as fmtDatum } from '../lib/format';
+import { bezpecnyOdkaz, nactiCekajici } from '../lib/zpravy';
+
+const cekajici = nactiCekajici();
+---
+
+<Zaklad
+  noindex
+  bezPasuSledujte
+  titulek="Redakce"
+  nadpis="Redakce"
+  uvod="Zprávy, které čekají na schválení. Dokud je neschválíte, nevyjdou na webu, na Facebooku ani v e-mailu."
+>
+  <div data-pagefind-ignore="all">
+    {
+      cekajici.length === 0 ? (
+        <p class="stav-dat">Na schválení teď nic nečeká.</p>
+      ) : (
+        <form id="redakce" class="redakce">
+          {cekajici.map((z) => (
+            <article class="karta redakce__zprava" data-id={z.id}>
+              <p class="redakce__kdy">Naplánováno na {fmtDatum(z.zverejnit)}</p>
+              <h2>{z.titulek}</h2>
+              <p><strong>{z.perex}</strong></p>
+              {z.odstavce.map((o) => (
+                <>
+                  {o.mezititulek && <h3>{o.mezititulek}</h3>}
+                  <p>{o.text}</p>
+                </>
+              ))}
+              {z.facebook && (
+                <p class="redakce__kratce"><strong>Na Facebook:</strong> {z.facebook}</p>
+              )}
+              {z.zdroje.length > 0 && (
+                <p class="redakce__kratce">
+                  <strong>Zdroj:</strong>{' '}
+                  {z.zdroje.map((s) => (
+                    <a href={bezpecnyOdkaz(s.url)?.href ?? '#'} rel="noopener">{s.nazev || s.url}</a>
+                  ))}
+                </p>
+              )}
+              <label class="redakce__souhlas">
+                <input type="checkbox" name="id" value={z.id} /> Schváleno
+              </label>
+              <p class="redakce__stav" role="status" hidden></p>
+            </article>
+          ))}
+
+          <div class="karta redakce__odeslat">
+            <label>
+              Heslo redakce
+              <input type="password" name="heslo" autocomplete="current-password" required />
+            </label>
+            <button type="submit">Vydat schválené</button>
+            <p id="redakce-stav" role="status" hidden></p>
+          </div>
+        </form>
+      )
+    }
+  </div>
+</Zaklad>
+
+<style>
+  .redakce__kdy,
+  .redakce__kratce {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+  }
+  .redakce__souhlas {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    margin-top: 1rem;
+  }
+  .redakce__souhlas input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .redakce__odeslat label {
+    display: block;
+    margin-bottom: 0.75rem;
+  }
+  .redakce__odeslat input {
+    display: block;
+    margin-top: 0.25rem;
+    width: 100%;
+    max-width: 20rem;
+  }
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#redakce');
+  const celkem = document.querySelector<HTMLElement>('#redakce-stav');
+
+  function napis(kam: HTMLElement | null, co: string) {
+    if (!kam) return;
+    kam.textContent = co;
+    kam.hidden = false;
+  }
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const heslo = String(new FormData(form).get('heslo') || '');
+    const vybrane = [...form.querySelectorAll<HTMLInputElement>('input[name="id"]:checked')];
+    if (vybrane.length === 0) {
+      napis(celkem, 'Nejdřív u některé zprávy zaškrtněte „Schváleno“.');
+      return;
+    }
+    const tlacitko = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (tlacitko) tlacitko.disabled = true;
+    napis(celkem, 'Odesílám…');
+
+    let hotovo = 0;
+    // Po jedné: každé schválení je commit a dva naráz by se srazily.
+    for (const pole of vybrane) {
+      const karta = pole.closest<HTMLElement>('.redakce__zprava');
+      const stav = karta?.querySelector<HTMLElement>('.redakce__stav') ?? null;
+      try {
+        const r = await fetch('/api/redakce-schvalit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: pole.value, heslo }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          hotovo += 1;
+          pole.disabled = true;
+          napis(stav, d.zprava || 'Schváleno.');
+        } else {
+          napis(stav, d.zprava || 'Nepodařilo se schválit.');
+          if (r.status === 401 || r.status === 503) break;
+        }
+      } catch {
+        napis(stav, 'Spojení selhalo. Zkuste to znovu.');
+      }
+    }
+    napis(celkem, `Schváleno ${hotovo} z ${vybrane.length}. Na webu se objeví do několika minut.`);
+    if (tlacitko) tlacitko.disabled = false;
+  });
+</script>

@@ -19,7 +19,9 @@
  * Neznámá pole se ignorují. Vadný článek shodí jen sám sebe: skončí
  * v `nenactene` a stránky o tom řeknou nahlas, ostatní zprávy vyjdou.
  */
-import { nactiJson, type Nacteno, type Tag } from './data';
+import fs from 'node:fs';
+import path from 'node:path';
+import { KOREN_DAT, nactiJson, type Nacteno, type Tag } from './data';
 import { datum as fmtDatum, datumVolne } from './format';
 import { esc } from './polozka_hlasovani';
 
@@ -332,4 +334,43 @@ export function slozRss(k: KanalRss): string {
   ]
     .filter((r) => r !== '')
     .join('\n');
+}
+
+/** Zpráva, která čeká na schválení v redakci (stránka `/redakce`). */
+export interface CekajiciZprava extends Zprava {
+  /** Den, na který je zpráva naplánovaná (`RRRR-MM-DD`). */
+  zverejnit: string;
+  /** Krátká verze pro Facebook, jak půjde ven. */
+  facebook: string;
+}
+
+/**
+ * Zprávy s `kontrola.korektura: "ceka"`, které ještě nevyšly. Vydávání je
+ * nepustí ven, dokud je někdo na stránce `/redakce` neschválí.
+ */
+export function nactiCekajici(): CekajiciZprava[] {
+  const rejstrik = nactiJson<{ vydano?: unknown }>('zpravy/vydano.json', {});
+  const venku = new Set(pole(rejstrik.data?.vydano).map((v) => text(v.id)));
+  const adresar = path.join(KOREN_DAT, 'zpravy', 'clanky');
+  let soubory: string[] = [];
+  try {
+    soubory = fs.readdirSync(adresar).filter((f) => f.endsWith('.json'));
+  } catch {
+    return [];
+  }
+  const ven: CekajiciZprava[] = [];
+  for (const f of soubory) {
+    const id = f.slice(0, -'.json'.length);
+    if (!PLATNE_ID.test(id) || venku.has(id)) continue;
+    const n = nactiJson<Record<string, unknown> | null>(`zpravy/clanky/${f}`, null);
+    if (n.stav !== 'ok' || !n.data) continue;
+    const kontrola = (n.data.kontrola ?? {}) as Record<string, unknown>;
+    if (kontrola.korektura !== 'ceka') continue;
+    const zverejnit = text(n.data.zverejnit);
+    const z = zeSouboru(id, zverejnit, zverejnit, n.data);
+    if (!z) continue;
+    const kratce = (n.data.kratce ?? {}) as Record<string, unknown>;
+    ven.push({ ...z, zverejnit, facebook: text(kratce.facebook) });
+  }
+  return ven.sort((a, b) => a.zverejnit.localeCompare(b.zverejnit) || a.id.localeCompare(b.id));
 }

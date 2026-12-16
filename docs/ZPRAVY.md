@@ -43,6 +43,23 @@ Modely, prahy a tempo se mění v [`config/zpravy.json`](../config/zpravy.json).
 
 Vedle týdenního běhu existuje naplánovaná úloha v Claude ([`RUTINA.md`](RUTINA.md)). Každý den zkontroluje frontu a chybějící zprávy napíše sama — `ANTHROPIC_API_KEY` k tomu nepotřebuje. Kód jí text ověří stejně (`pipeline.zpravy --prijmout`), korekturu smyslu dělá ona. Výsledek pošle jako pull request, který mění jen `data/zpravy/`. Takový pull request slučuje workflow `zpravy-prijeti.yml` sám, pokud projde kontrola dat; cokoliv, co sahá jinam, nechává člověku.
 
+### Redakce: zprávy, které čekají na schválení
+
+Zpráva s `kontrola.korektura: "ceka"` je ve frontě, ale ven nejde: `pipeline.vydavani --uvolnit` ji přeskočí, i když už její den přišel, a `kontrola.py` ji hlásí jen jako upozornění. Takhle se zakládají ručně psané zprávy (např. ze záznamu zastupitelstva), které má před vydáním někdo přečíst.
+
+Čekající zprávy jsou vidět na stránce `/redakce`. Nevede na ni žádný odkaz, není v sitemapě ani ve vyhledávání a vyhledávačům se zakazuje (`noindex`). **Tajná není**: kdo zná adresu, texty si přečte. Vydat je ale bez hesla nejde.
+
+Zaškrtnutí „Schváleno“ a heslo pošle stránka funkci `api/redakce-schvalit.js`. Ta v souboru zprávy přepne korekturu na `ok` (commit do `main`) a pustí workflow Denní vydání, takže zpráva naplánovaná na dnešek nebo dřív vyjde do pár minut včetně Facebooku. Zpráva s pozdějším datem vyjde ve svůj den.
+
+V nastavení projektu na Vercelu musí být:
+
+| Proměnná | Hodnota |
+|---|---|
+| `REDAKCE_HESLO` | dlouhé náhodné heslo, např. `openssl rand -base64 24` |
+| `REDAKCE_GITHUB` | token GitHubu (fine-grained) jen pro tento repozitář: Contents a Actions, obojí read and write |
+
+Bez nich stránka odpoví, že schvalování zatím není zapnuté. Schválit jde i ručně: přepsat v souboru `"ceka"` na `"ok"` a commitnout.
+
 ### Zpětný běh
 
 První naplnění webu nebo díra po výpadku se dá dopsat zpětně: `--podklady N --k-datu 2026-09-15` vypíše náměty tak, jak vypadaly ten den, a `--prijmout SOUBOR --k-datu 2026-09-15` zprávu zařadí na nejbližší volný den od tohoto data. Je-li ten den už za námi, zapíše se zpráva rovnou mezi vydané se svým datem a na Facebook se neposílá. Strop fronty se na zpětný běh nevztahuje. Přepínač `--overit` zprávu jen zkontroluje a nic neuloží.

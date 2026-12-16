@@ -56,7 +56,10 @@ def uvolnit(log: Log) -> int:
     v = _nacti_vydano()
     venku = {x["id"] for x in v["vydano"]}
     nove = [c for c in sorted(nacti_clanky(), key=lambda c: (c["zverejnit"], c["id"]))
-            if c["id"] not in venku and c["zverejnit"] <= dnes]
+            if c["id"] not in venku and c["zverejnit"] <= dnes
+            # Zpráva, která čeká na schválení v redakci (/redakce), ven nesmí,
+            # ani když už její den přišel.
+            and (c.get("kontrola") or {}).get("korektura") == "ok"]
     for c in nove:
         v["vydano"].append({"id": c["id"], "vydano": _ted(), "kanaly": {"web": {"stav": "ok"}}})
         log.info("vydáno", id=c["id"])
