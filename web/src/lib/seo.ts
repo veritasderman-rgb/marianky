@@ -10,7 +10,7 @@
  * (počet, datum, jméno). Žádné číslo se tu nevymýšlí.
  */
 
-export const NAZEV_WEBU = 'Naše Mariánky v přehledech';
+export const NAZEV_WEBU = 'Mariánky';
 
 /** Výchozí popis, když ho stránka nepředá. Lepší obecný než prázdný. */
 export const POPIS_WEBU =

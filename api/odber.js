@@ -35,19 +35,19 @@ module.exports = async (req, res) => {
     subject: 'Potvrďte odběr novinek z Našich Mariánek',
     text:
       'Dobrý den,\n\n' +
-      'někdo (snad vy) zadal tuhle adresu k odběru novinek z webu Naše Mariánky v přehledech.\n' +
+      'někdo (snad vy) zadal tuhle adresu k odběru novinek z webu Mariánky.\n' +
       'Odběr potvrdíte kliknutím na odkaz:\n\n' +
       `${odkaz}\n\n` +
       `Odkaz platí ${PLATNOST_ODKAZU_H} hodin. Jednou týdně pak dostanete e-mail s tím, co na webu přibylo.\n` +
       'Když to nebyli vy, nic nedělejte. Bez potvrzení vám nic dalšího nepošleme.\n\n' +
-      `Naše Mariánky v přehledech\n${WEB}\n`,
+      `Mariánky\n${WEB}\n`,
     html:
       '<p>Dobrý den,</p>' +
-      '<p>někdo (snad vy) zadal tuhle adresu k odběru novinek z webu Naše Mariánky v přehledech.</p>' +
+      '<p>někdo (snad vy) zadal tuhle adresu k odběru novinek z webu Mariánky.</p>' +
       `<p><a href="${odkaz}" style="font-weight:bold">Potvrdit odběr</a></p>` +
       `<p>Odkaz platí ${PLATNOST_ODKAZU_H} hodin. Jednou týdně pak dostanete e-mail s tím, co na webu přibylo.</p>` +
       '<p>Když to nebyli vy, nic nedělejte. Bez potvrzení vám nic dalšího nepošleme.</p>' +
-      `<p style="color:#666">Naše Mariánky v přehledech · <a href="${WEB}" style="color:#666">${WEB.replace(/^https?:\/\//, '')}</a></p>`,
+      `<p style="color:#666">Mariánky · <a href="${WEB}" style="color:#666">${WEB.replace(/^https?:\/\//, '')}</a></p>`,
   });
   if (!odpoved.ok) {
     console.error('odber: Resend vrátil', odpoved.status, odpoved.data && odpoved.data.name);

@@ -2,13 +2,13 @@
 /**
  * Úvodní stránka.
  *
- * HIERARCHIE (mobil napřed, shora dolů):
- *   1. hero s hledáním,
- *   2. pruh „Tento týden“: zasedání, největší smlouva, akce,
- *   3. „Za týden“: tři až pět vět z dat (kdo, co, za kolik, odkaz),
- *   4. zprávy z radnice, pokud nějaké vyšly,
- *   5. dva velké bloky: Kam šla moje tisícovka a Jak koalice plní sliby,
- *   6. odběr, sledovaná témata, průvodce městem (sbalený), stav sběru.
+ * HIERARCHIE (mobil napřed, shora dolů, manuál Mariánky str. 16):
+ *   1. jedna hlavní zpráva, pod ní tři další s datem,
+ *   2. uzavřený týden s obdobím a odkazem na vydání, starší zprávy,
+ *   3. pruh „Tento týden“: zasedání, největší smlouva, akce,
+ *   4. dva velké bloky: Kam šla moje tisícovka a Jak koalice plní sliby,
+ *   5. odběr, sledovaná témata, Facebook (až po vlastním obsahu),
+ *      průvodce městem (sbalený), stav sběru.
  *
  * Počty po sekcích („úřední deska (15)“), město v číslech a rozcestník
  * všech sekcí tu nejsou: počty nic neříkají a všechny sekce jsou v nabídce
@@ -449,22 +449,16 @@ if (zpravy.length > 0) {
   aktivni="vydani"
   bezZnaku
   bezNadpisu
-  nadpis="Naše Mariánky v přehledech"
+  nadpis="Mariánky"
   uvod="Co rada a zastupitelstvo Mariánských Lázní schválily, kdo jak hlasoval a komu město platí."
   popis={popis}
   jsonLd={jsonLd}
 >
   {/* ── Titulní strana: zprávy týdne ────────────────────────────────── */}
   <section class="titulni" aria-labelledby="titulni-nadpis" data-pagefind-ignore>
-    <header class="titulni__hlava">
-      <h1 id="titulni-nadpis">Co se stalo na radnici</h1>
-      <p class="titulni__obdobi">
-        Mariánské Lázně
-        {posledni && (
-          <span>{pevneMezery(obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum))}</span>
-        )}
-      </p>
-    </header>
+    {/* Nad hlavní zprávou nestojí další velký nadpis ani datum týdne
+        (manuál, str. 2 a 16): datum zprávy a období týdne se dřív pletly. */}
+    <h1 id="titulni-nadpis" class="vizualne-skryto">Mariánky: zprávy z Mariánských Lázní</h1>
     {(zZprav.stav === 'chyba' || zZprav.nenactene.length > 0) && <ZpravyStav nactene={zZprav} />}
     <div class:list={['titulni__mriz', { 'titulni__mriz--bez-zprav': !hlavniZprava }]}>
       {hlavniZprava && (
@@ -472,26 +466,35 @@ if (zpravy.length > 0) {
           <a class="titulni__fotka" href={`/zpravy/${hlavniZprava.id}`} tabindex="-1" aria-hidden="true">
             <Fotka fotka={fotkaProZpravu(hlavniZprava.id, hlavniZprava.temata)} orez="hlavni" ilustracni hned />
           </a>
-          <p class="titulni__datum"><time datetime={hlavniZprava.vydano}>{datumVydani(hlavniZprava)}</time></p>
-          <h2><a href={`/zpravy/${hlavniZprava.id}`}>{hlavniZprava.titulek}</a></h2>
-          {hlavniZprava.perex && <p class="titulni__perex">{hlavniZprava.perex}</p>}
-          <a class="titulni__cist" href={`/zpravy/${hlavniZprava.id}`}>Číst celou zprávu</a>
+          <div class="titulni__hlavni-text">
+            <p class="titulni__datum">Zpráva <span aria-hidden="true">/</span> <time datetime={hlavniZprava.vydano}>{datumVydani(hlavniZprava)}</time></p>
+            <h2><a href={`/zpravy/${hlavniZprava.id}`}>{hlavniZprava.titulek}</a></h2>
+            {hlavniZprava.perex && <p class="titulni__perex">{hlavniZprava.perex}</p>}
+            <a class="titulni__cist" href={`/zpravy/${hlavniZprava.id}`}>Číst celou zprávu</a>
+          </div>
         </article>
       )}
       {vedlejsiZpravy.length > 0 && (
         <div class="titulni__vedlejsi">
-          {vedlejsiZpravy.map((z) => (
-            <article>
-              <p class="titulni__datum"><time datetime={z.vydano}>{datumVydani(z)}</time></p>
-              <h3><a href={`/zpravy/${z.id}`}>{z.titulek}</a></h3>
-              {z.perex && <p class="titulni__perex">{z.perex}</p>}
-            </article>
-          ))}
+          <h2 class="titulni__rubrika">Další zprávy</h2>
+          <ol>
+            {vedlejsiZpravy.map((z) => (
+              <li>
+                <p class="titulni__datum"><time datetime={z.vydano}>{datumVydani(z)}</time></p>
+                <h3><a href={`/zpravy/${z.id}`}>{z.titulek}</a></h3>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
       {vetyTydne.length > 0 && (
         <aside class="titulni__kratce" aria-labelledby="kratce-nadpis">
-          <h3 id="kratce-nadpis" class="titulni__rubrika">Krátce z týdne</h3>
+          <h2 id="kratce-nadpis" class="titulni__rubrika">
+            Uzavřený týden
+            {posledni && (
+              <span>{pevneMezery(obdobiText(posledni.obdobi_od ?? null, posledni.obdobi_do ?? null) ?? datum(posledni.datum))}</span>
+            )}
+          </h2>
           <ol>
             {vetyTydne.map((v) => (
               <li>
@@ -513,7 +516,7 @@ if (zpravy.length > 0) {
       )}
       {dalsiZpravy.length > 0 && (
         <div class="titulni__dalsi" id="zpravy">
-          <h3 class="titulni__rubrika">Další zprávy</h3>
+          <h2 class="titulni__rubrika">Starší zprávy</h2>
           <ol class="karty-zprav">
             {dalsiZpravy.map((z) => (
               <li class="karta-zpravy">
@@ -589,9 +592,6 @@ if (zpravy.length > 0) {
       )}
     </ul>
   </section>
-
-  {/* ── Facebook: odkaz a feed stránky ──────────────────────────────── */}
-  <FacebookFeed />
 
   {/* ── Tisícovka a sliby ───────────────────────────────────────────── */}
   {
@@ -701,6 +701,9 @@ if (zpravy.length > 0) {
     {/* Datový blok, ne kód — proto is:inline: nemá se bundlovat ani zpracovávat. */}
     <script is:inline type="application/json" id="denik-temat" set:html={denikJson} />
   </section>
+
+  {/* ── Facebook až po vlastním obsahu (manuál, str. 16) ─────────────── */}
+  <FacebookFeed />
 
   <details class="pruvodce" id="jak-mesto">
     <summary>
@@ -869,133 +872,57 @@ if (zpravy.length > 0) {
     }
   }
 
-  /* ── Titulní strana: novinová sazba ─────────────────────────────────
-     Hlavní zpráva vlevo přes půl šířky, vedle dvě menší, vpravo sloupek
-     „Krátce z týdne“. Sloupce dělí linka, pod nimi běží další titulky. */
+  /* ── Titulní strana (manuál Mariánky, str. 8 a 16) ─────────────────
+     Jedna hlavní zpráva: fotka a souvislý text vedle sebe. Pod ní tři
+     zprávy s datem, jen titulky (žádné useknuté perexy). Pak uzavřený
+     týden s obdobím a odkazem na vydání, nakonec starší zprávy. */
   .titulni {
-    margin: 1.25rem 0 2.5rem;
-  }
-  .titulni__hlava {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.2rem 1.5rem;
-    padding-bottom: 0.55rem;
-    margin-bottom: 1.4rem;
-    border-bottom: 3px double var(--ink);
-  }
-  .titulni__hlava h1 {
-    margin: 0;
-    font-size: clamp(1.7rem, 1.2rem + 1.8vw, 2.5rem);
-  }
-  .titulni__obdobi {
-    margin: 0;
-    display: flex;
-    gap: 0.9rem;
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  .titulni__obdobi span {
-    color: var(--accent);
+    margin: 1.5rem 0 2.5rem;
   }
   .titulni__mriz {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.75rem;
+    gap: 2rem;
   }
-  @media (min-width: 44rem) {
-    .titulni__mriz {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0 2rem;
-    }
-    .titulni__hlavni {
-      grid-column: 1 / -1;
-      padding-bottom: 1.5rem;
-      margin-bottom: 1.5rem;
-      border-bottom: 1px solid var(--rule);
-    }
-    .titulni__kratce {
-      padding-left: 2rem;
-      border-left: 1px solid var(--rule);
-    }
+  .titulni__hlavni {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 2rem;
+    border-bottom: 2px solid var(--ink);
   }
-  @media (min-width: 68rem) {
-    .titulni__mriz {
-      grid-template-columns: minmax(0, 6fr) minmax(0, 3.2fr) minmax(0, 3.2fr);
-      grid-template-areas:
-        'hlavni vedlejsi kratce'
-        'dalsi dalsi kratce';
-      grid-template-rows: auto 1fr;
-    }
+  @media (min-width: 52rem) {
     .titulni__hlavni {
-      grid-area: hlavni;
-    }
-    .titulni__vedlejsi {
-      grid-area: vedlejsi;
-    }
-    .titulni__kratce {
-      grid-area: kratce;
-    }
-    .titulni__dalsi {
-      grid-area: dalsi;
-    }
-    .titulni__hlavni {
-      grid-column: auto;
-      padding-bottom: 0;
-      margin-bottom: 0;
-      border-bottom: 0;
-    }
-    .titulni__vedlejsi {
-      padding-left: 2rem;
-      border-left: 1px solid var(--rule);
-    }
-    .titulni__mriz--bez-zprav {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'kratce';
-    }
-    .titulni__mriz--bez-zprav .titulni__kratce {
-      padding-left: 0;
-      border-left: 0;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 2.25rem;
+      align-items: start;
     }
   }
   .titulni__fotka {
     display: block;
   }
   .titulni__fotka :global(.fotka--hlavni img) {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 3 / 2;
   }
   .titulni__datum {
-    margin: 0 0 0.3rem;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
+    margin: 0 0 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink-soft);
+    color: var(--accent);
   }
-  .titulni__hlavni .titulni__datum {
-    margin-top: 0.9rem;
+  .titulni__datum span {
+    margin-inline: 0.5rem;
   }
   .titulni__hlavni h2 {
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.85rem;
     padding: 0;
     border: 0;
-    font-size: clamp(1.7rem, 1.2rem + 1.7vw, 2.5rem);
+    font-size: clamp(1.8rem, 1.25rem + 1.6vw, 2.6rem);
     font-weight: 900;
-    line-height: 1.1;
-  }
-  .titulni__vedlejsi article + article {
-    margin-top: 1.25rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--rule);
-  }
-  .titulni__vedlejsi h3 {
-    margin: 0 0 0.45rem;
-    font-size: 1.15rem;
-    line-height: 1.25;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
   }
   .titulni h2 a,
   .titulni h3 a,
@@ -1016,77 +943,34 @@ if (zpravy.length > 0) {
   }
   .titulni__perex {
     margin: 0;
-    font-size: 1.05rem;
-    line-height: 1.55;
-  }
-  .titulni__vedlejsi .titulni__perex {
-    font-size: 0.95rem;
-    line-height: 1.5;
-    color: var(--ink-soft);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
-    overflow: hidden;
+    font-size: 1.1rem;
+    line-height: 1.6;
   }
   .titulni__cist {
     display: inline-block;
-    margin-top: 0.8rem;
-    font-weight: 600;
-    font-size: 0.95rem;
+    margin-top: 1rem;
+    font-weight: 700;
+    font-size: 1rem;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
   .titulni__rubrika {
-    margin: 0 0 0.2rem;
-    padding-bottom: 0.45rem;
-    border-bottom: 2px solid var(--ink);
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    margin: 0 0 0.4rem;
+    padding: 0 0 0.45rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0;
     color: var(--ink);
   }
-  .titulni__kratce ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .titulni__kratce li {
-    padding: 0.75rem 0 0.8rem;
-    border-bottom: 1px solid var(--rule);
-  }
-  .titulni__kratce li a {
-    font-size: 0.88rem;
+  .titulni__rubrika span {
+    margin-inline-start: 0.6rem;
     font-weight: 600;
-  }
-  .titulni__stitek {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.1rem 0.6rem;
-    margin: 0 0 0.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
     color: var(--accent);
   }
-  .titulni__stitek time {
-    color: var(--ink-soft);
-    letter-spacing: 0.02em;
-  }
-  .titulni__veta {
-    margin: 0 0 0.25rem;
-    font-size: 0.95rem;
-    line-height: 1.45;
-  }
-  .titulni__dalsi {
-    margin-top: 2rem;
-  }
-  @media (min-width: 44rem) {
-    .titulni__dalsi {
-      grid-column: 1 / -1;
-    }
-  }
+  .titulni__vedlejsi ol,
+  .titulni__kratce ol,
   .titulni__dalsi ol {
     list-style: none;
     margin: 0;
@@ -1096,18 +980,53 @@ if (zpravy.length > 0) {
     gap: 0 2rem;
   }
   @media (min-width: 44rem) {
+    .titulni__vedlejsi ol,
+    .titulni__kratce ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .titulni__dalsi ol {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (min-width: 68rem) {
-    .titulni__dalsi {
-      grid-column: 1 / 3;
-      align-self: end;
-    }
     .titulni__dalsi ol {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+  }
+  .titulni__vedlejsi li,
+  .titulni__kratce li {
+    padding: 0.8rem 0 0.9rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .titulni__vedlejsi h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .titulni__kratce li a {
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  .titulni__stitek {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    margin: 0 0 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .titulni__stitek time {
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+  }
+  .titulni__veta {
+    margin: 0 0 0.3rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
   }
   .titulni__dalsi li {
     display: flex;
@@ -1122,7 +1041,7 @@ if (zpravy.length > 0) {
     color: var(--ink-soft);
   }
   .titulni__dalsi a {
-    font-weight: 600;
+    font-weight: 700;
     font-size: 1.02rem;
     line-height: 1.3;
   }
@@ -1147,12 +1066,6 @@ if (zpravy.length > 0) {
     .titulni {
       margin-top: 0.75rem;
     }
-    .titulni__vedlejsi,
-    .titulni__kratce {
-      padding-top: 1.5rem;
-      border-top: 1px solid var(--rule);
-    }
-    .titulni__vedlejsi article:nth-child(n + 3),
     .titulni__kratce li:nth-child(n + 4),
     .titulni__dalsi li:nth-child(n + 5) {
       display: none;

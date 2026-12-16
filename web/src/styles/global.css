@@ -1,5 +1,5 @@
 /*
- * Naše Mariánky v přehledech — globální styl.
+ * Mariánky — globální styl.
  *
  * TŘI STAVY MOTIVU, ne dva:
  *   1. data-theme="light"  — uživatel zvolil světlý
@@ -18,18 +18,18 @@
 :root {
   color-scheme: light dark;
 
-  /* Identita ML! (prosinec 2026) — sdílená s lepsiml.cz a FB stránkou
-     „Mariánky – víte, co se děje“: krémový papír, čerň a tyrkysová.
-     Oba weby i FB mluví jednou vizuální řečí, aby bylo vidět, že patří k sobě. */
+  /* Identita Mariánky, směr „Hlas“ (prosinec 2026, manuál str. 3 a 15):
+     krémový papír, zelenočerná sazba, tmavá tyrkysová na odkazy a jasná
+     tyrkysová jen na plochy, linky a vykřičník ve znaku. */
   --paper: #faf8f3;
   --surface: #ffffff;
   --surface-2: #eaf5f3;
-  --ink: #1a1a1a;
-  --ink-soft: #6b6b6b;
+  --ink: #101f21;
+  --ink-soft: #5c6869;
   --ink-faint: #767676;
   --rule: #e8e8e8;
   --rule-soft: #f0efe9;
-  --accent: #008078;
+  --accent: #00655e;
   --accent-kontrast: #ffffff;
 
   /* Token se jmenuje --zlata z historických důvodů (dřív spa-gold), od
@@ -69,13 +69,13 @@
   --stav-vazne: #eb6834;
   --stav-neznamo: #78837b;
 
-  /* Typografie — stejný stack jako lepsiml.cz: Bebas Neue na titulky
-     (vždy uppercase), Inter na text, JetBrains Mono na čísla a metadata.
+  /* Typografie (manuál, str. 3): Be Vietnam Pro na titulky i text,
+     JetBrains Mono na čísla a metadata.
      `--font-serif` je historické jméno proměnné; dnes nese display font,
      aby se nemusely přepisovat všechny komponenty, které na ní stojí. */
-  --font-display: "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Be Vietnam Pro", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: var(--font-display);
-  --font-sans: "Inter", Roboto, "Helvetica Neue", Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", Roboto, "Helvetica Neue", Arial, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --stin: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 4%);
@@ -94,16 +94,16 @@
     --zlata: #00b2a8;
     --zlata-svetla: #143733;
     --modra-svetla: #143733;
-    --paper: #0a0a0a;
-    --surface: #141414;
-    --surface-2: #1c1c1c;
+    --paper: #0c1c1c;
+    --surface: #132628;
+    --surface-2: #1a2f31;
     --ink: #f2f2ef;
-    --ink-soft: #a8a8a8;
-    --ink-faint: #8a8a8a;
-    --rule: #2a2a2a;
-    --rule-soft: #222222;
-    --accent: #00b2a8;
-    --accent-kontrast: #0a0a0a;
+    --ink-soft: #aab6b6;
+    --ink-faint: #8d9a9a;
+    --rule: #26393b;
+    --rule-soft: #1d3032;
+    --accent: #6ddfcf;
+    --accent-kontrast: #0c1c1c;
 
     --g1: #3987e5;
     --g2: #d95926;
@@ -143,16 +143,16 @@
   --zlata: #00b2a8;
   --zlata-svetla: #143733;
   --modra-svetla: #143733;
-  --paper: #0a0a0a;
-  --surface: #141414;
-  --surface-2: #1c1c1c;
+  --paper: #0c1c1c;
+  --surface: #132628;
+  --surface-2: #1a2f31;
   --ink: #f2f2ef;
-  --ink-soft: #a8a8a8;
-  --ink-faint: #8a8a8a;
-  --rule: #2a2a2a;
-  --rule-soft: #222222;
-  --accent: #00b2a8;
-  --accent-kontrast: #0a0a0a;
+  --ink-soft: #aab6b6;
+  --ink-faint: #8d9a9a;
+  --rule: #26393b;
+  --rule-soft: #1d3032;
+  --accent: #6ddfcf;
+  --accent-kontrast: #0c1c1c;
 
   --g1: #3987e5;
   --g2: #d95926;
@@ -201,70 +201,72 @@
 /* Hlavička (brand ML!, prosinec 2026): bílá s logem ML! ve světlém motivu,
    tmavá v tmavém. Lokální tokeny, aby se nemusely přepisovat všechny prvky. */
 .hlavicka-webu {
-  --h-pozadi: #ffffff;
+  --h-pozadi: #faf8f3;
   --h-povrch: #ffffff;
-  --h-text: #111111;
-  --h-text-tlumeny: rgba(17, 17, 17, 0.78);
-  --h-hover: rgba(0, 0, 0, 0.05);
-  --h-rule: rgba(0, 0, 0, 0.1);
-  --h-akcent: #008078;
-  --h-akcent-svetly: #00807a;
-  border-bottom: 1px solid var(--rule);
+  --h-text: #101f21;
+  --h-text-tlumeny: rgba(16, 31, 33, 0.8);
+  --h-hover: rgba(16, 31, 33, 0.06);
+  --h-rule: rgba(16, 31, 33, 0.16);
+  --h-akcent: #00655e;
+  --h-akcent-svetly: #00655e;
+  --logo-bublina: #101f21;
+  --logo-pismo: #ffffff;
+  --logo-vykricnik: #00b2a8;
+  /* Silná linka pod hlavičkou jako pod hlavou novin (manuál, str. 4). */
+  border-bottom: 2px solid var(--ink);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .hlavicka-webu {
-    --h-pozadi: #0a0a0a;
-    --h-povrch: #141414;
+    --h-pozadi: #0c1c1c;
+    --h-povrch: #132628;
     --h-text: #f2f2ef;
-    --h-text-tlumeny: rgba(242, 242, 239, 0.75);
+    --h-text-tlumeny: rgba(242, 242, 239, 0.78);
     --h-hover: rgba(255, 255, 255, 0.08);
-    --h-rule: rgba(255, 255, 255, 0.14);
-    --h-akcent: #00b2a8;
-    --h-akcent-svetly: #7fe0d9;
+    --h-rule: rgba(255, 255, 255, 0.16);
+    --h-akcent: #6ddfcf;
+    --h-akcent-svetly: #6ddfcf;
+    /* V noci se bublina obrací: světlá na tmavém papíru. */
+    --logo-bublina: #faf8f3;
+    --logo-pismo: #101f21;
+    --logo-vykricnik: #00b2a8;
   }
 }
 :root[data-theme="dark"] .hlavicka-webu {
-  --h-pozadi: #0a0a0a;
-  --h-povrch: #141414;
+  --h-pozadi: #0c1c1c;
+  --h-povrch: #132628;
   --h-text: #f2f2ef;
-  --h-text-tlumeny: rgba(242, 242, 239, 0.75);
+  --h-text-tlumeny: rgba(242, 242, 239, 0.78);
   --h-hover: rgba(255, 255, 255, 0.08);
-  --h-rule: rgba(255, 255, 255, 0.14);
-  --h-akcent: #00b2a8;
-  --h-akcent-svetly: #7fe0d9;
+  --h-rule: rgba(255, 255, 255, 0.16);
+  --h-akcent: #6ddfcf;
+  --h-akcent-svetly: #6ddfcf;
+  /* V noci se bublina obrací: světlá na tmavém papíru. */
+  --logo-bublina: #faf8f3;
+  --logo-pismo: #101f21;
+  --logo-vykricnik: #00b2a8;
 }
 
-/* Logo ML! — tyrkysové pole s černým písmem, stejné jako na Facebooku. */
-.logo-ml {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 3.1rem;
-  height: 2.3rem;
-  padding: 0 0.45rem;
-  border-radius: 0.55rem;
-  background: #00b2a8;
-  color: #111111;
-  font-family: var(--font-sans);
-  font-weight: 900;
-  font-size: 1.15rem;
-  letter-spacing: -0.03em;
-  line-height: 1;
+/* Znak „Hlas“ (components/LogoHlas.astro) a slovo MARIÁNKY vedle něj.
+   Barvy znaku jdou přes --logo-*, v noci se bublina obrací. */
+.logo-hlas {
+  display: block;
+  height: 2.75rem;
+  width: auto;
   flex: none;
 }
 .znacka-webu__nazev {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 .znacka-webu__nazev strong {
   font-weight: 900;
-  font-size: 1.02rem;
-  letter-spacing: 0.04em;
+  font-size: 1.45rem;
+  letter-spacing: 0.005em;
 }
 .znacka-webu__nazev span {
-  font-weight: 700;
-  font-size: 0.82rem;
+  font-weight: 600;
+  font-size: 0.8rem;
   color: var(--h-akcent);
   letter-spacing: 0;
 }
@@ -273,7 +275,7 @@
    motiv jako spodní pás na kartách a ve videích na Facebooku. */
 .pas-sledujte {
   background: #00b2a8;
-  color: #111111;
+  color: #101f21;
   margin-top: 3rem;
 }
 .pas-sledujte__obal {
@@ -287,7 +289,7 @@
   flex: 1 1 22rem;
 }
 .pas-sledujte h2 {
-  color: #111111;
+  color: #101f21;
   margin: 0 0 0.35rem;
   border: 0;
   padding: 0;
@@ -300,6 +302,7 @@
 }
 .pas-sledujte__formular {
   flex: 1 1 20rem;
+  min-width: 0;
 }
 .pas-sledujte .odber label {
   position: absolute;
@@ -309,20 +312,20 @@
   clip-path: inset(50%);
 }
 .pas-sledujte .odber__radek input {
-  border: 2px solid #111111;
+  border: 2px solid #101f21;
   background: #ffffff;
-  color: #111111;
+  color: #101f21;
 }
 .pas-sledujte .odber__radek button {
-  background: #111111;
+  background: #101f21;
   color: #ffffff;
-  border-color: #111111;
+  border-color: #101f21;
 }
 .pas-sledujte .odber__hlaska {
-  color: #111111;
+  color: #101f21;
 }
 .pas-sledujte a {
-  color: #111111;
+  color: #101f21;
   font-weight: 700;
 }
 
@@ -401,7 +404,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Nadpisy (brand ML!, prosinec 2026): Inter Black/ExtraBold, normální velká
+/* Nadpisy (značka Mariánky, prosinec 2026): Be Vietnam Pro Black/ExtraBold, normální velká
    a malá písmena, jako karty a videa stránky Mariánky na Facebooku. */
 h1,
 h2,
@@ -527,7 +530,7 @@ kbd,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
-  padding: 0.85rem 0;
+  padding-block: 0.85rem;
 }
 
 /* Značka webu: kolonáda + jméno v display fontu, bíle na černé —
@@ -651,17 +654,7 @@ kbd,
   color: var(--h-akcent);
 }
 
-/* Skupina „Pro pokročilé“: menší a tlumenější než tři hlavní otázky.
-   Čtenář, který přišel poprvé, ji nemusí řešit. */
-.navigace__skupina--vedlejsi > summary {
-  font-size: 0.85rem;
-  opacity: 0.75;
-}
-.navigace__skupina--vedlejsi[open] > summary,
-.navigace__skupina--vedlejsi > summary:hover,
-.navigace__skupina--vedlejsi[data-aktivni] > summary {
-  opacity: 1;
-}
+/* Skupina „Archiv“ je poslední; má stejnou váhu jako ostatní (manuál, str. 2). */
 @media (min-width: 52rem) {
   /* Poslední položka hlavičky: nabídka se vysouvá doleva, ať nepřeteče okraj. */
   .navigace__skupina--vedlejsi .navigace__nabidka {
@@ -678,7 +671,8 @@ kbd,
 }
 .navigace__polozka-popis {
   display: block;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--h-text-tlumeny);
+  opacity: 0.8;
   font-size: 0.8rem;
   line-height: 1.3;
 }
@@ -699,22 +693,24 @@ kbd,
    zabere celý řádek a její odkazy se rozbalí pod ní. Žádné skryté menu —
    všechno je dosažitelné palcem i klávesnicí. */
 @media (max-width: 51.99rem) {
-  /* Kompaktní hlavička: značka a přepínač motivu v prvním řádku,
+  /* Kompaktní hlavička: značka, lupa a Menu v prvním řádku, otevřená
      navigace pod nimi. Pořadí řeší CSS, HTML zůstává stejné. */
   .hlavicka-webu__radek {
     gap: 0.45rem 0.75rem;
-    padding: 0.6rem 0;
+    padding-block: 0.6rem;
   }
   .znacka-webu {
     min-width: 0;
     font-size: 1.1rem;
   }
-  .prepinac-motivu {
-    order: 2;
-    margin-inline-start: auto;
+  .logo-hlas {
+    height: 2.3rem;
+  }
+  .znacka-webu__nazev strong {
+    font-size: 1.2rem;
   }
   .navigace {
-    order: 3;
+    order: 4;
     width: 100%;
     margin-inline-start: -0.4rem;
     gap: 0.1rem;
@@ -725,9 +721,6 @@ kbd,
     gap: 0.3rem;
     font-size: 0.95rem;
     letter-spacing: 0.03em;
-  }
-  .navigace__skupina--vedlejsi > summary {
-    font-size: 0.85rem;
   }
   .navigace__skupina[open] {
     flex: 1 1 100%;
@@ -784,14 +777,10 @@ kbd,
   .hledani-hlavicka input {
     display: none;
   }
-  .odkaz-fb-hlavicka {
-    order: 2;
-  }
-  /* Tři ikony vpravo (hledat, Facebook, motiv) drží u sebe, jinak se na
-     úzkém telefonu poslední z nich nevejde. */
-  .hledani-hlavicka ~ .odkaz-fb-hlavicka,
-  .hledani-hlavicka ~ .prepinac-motivu {
-    margin-inline-start: -0.4rem;
+  .hledani-hlavicka button {
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 }
 @media (min-width: 52rem) and (max-width: 84rem) {
@@ -800,52 +789,63 @@ kbd,
   }
 }
 
+.tlacitko-menu {
+  display: none;
+}
+@media (max-width: 51.99rem) {
+  .tlacitko-menu {
+    display: inline-flex;
+    align-items: center;
+    order: 3;
+    min-height: 2.75rem;
+    padding: 0 0.85rem;
+    border: 1px solid var(--h-rule);
+    border-radius: var(--radius-maly);
+    background: transparent;
+    color: var(--h-text);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tlacitko-menu[aria-expanded="true"] {
+    background: var(--h-text);
+    color: var(--h-pozadi);
+  }
+  /* S JavaScriptem je navigace za tlačítkem Menu, bez něj zůstává vidět. */
+  .js-menu:not(.menu-otevrene) .navigace {
+    display: none;
+  }
+  .js-menu.menu-otevrene .navigace {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 0.5rem;
+  }
+}
+
+/* Přepínač motivu a odkaz na Facebook bydlí v patičce (manuál, str. 2):
+   v hlavičce ubíraly místo hledání a navigaci. */
 .prepinac-motivu {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--h-rule);
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   background: transparent;
-  color: var(--h-text-tlumeny);
+  color: rgba(255, 255, 255, 0.85);
   border-radius: var(--radius-maly);
-  padding: 0.3rem 0.55rem;
+  padding: 0 0.8rem;
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9rem;
   line-height: 1;
   cursor: pointer;
 }
 .prepinac-motivu:hover {
-  background: var(--h-hover);
-  color: var(--h-text);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
-
-/* Odkaz na FB stránku v hlavičce. Stejná váha jako přepínač motivu, ať
-   nekřičí víc než navigace; barvu značky Facebooku schválně nebere. */
-.odkaz-fb-hlavicka {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--h-rule);
-  border-radius: var(--radius-maly);
-  color: var(--h-text-tlumeny);
-  padding: 0.3rem 0.5rem;
-  min-height: 2rem;
-  line-height: 1;
-  text-decoration: none;
-}
-.odkaz-fb-hlavicka:hover {
-  background: var(--h-hover);
-  color: var(--h-akcent);
-}
-/* Facebook a přepínač motivu tvoří jednu skupinu ikon. */
-@media (min-width: 52rem) {
-  .odkaz-fb-hlavicka + .prepinac-motivu {
-    margin-inline-start: -0.7rem;
-  }
-}
-.odkaz-fb-hlavicka:focus-visible {
-  outline: 2px solid var(--h-akcent);
-  outline-offset: 2px;
+.prepinac-motivu:focus-visible {
+  outline: 3px solid #6ddfcf;
+  outline-offset: 3px;
 }
 
 main {
@@ -882,12 +882,15 @@ main {
   color: var(--ink);
 }
 
-/* Patička je VŽDY černá jako na lepsiml.cz, s týmž barevným pruhem
-   nahoře (tyrkys 60 % / zlatá 40 %). Vlastní tokeny ze stejného důvodu
-   jako hlavička — nesmí se překlopit s motivem. */
+/* Patička je VŽDY v barvě „Noc“ (#0c1c1c) s tyrkysovým pruhem nahoře.
+   Vlastní barvy ze stejného důvodu jako hlavička — nesmí se překlopit
+   s motivem. Nese světlou verzi znaku, přepínač motivu a Facebook. */
 .paticka-webu {
+  --logo-bublina: #faf8f3;
+  --logo-pismo: #101f21;
+  --logo-vykricnik: #00b2a8;
   border-top: 0;
-  background: #000000;
+  background: #0c1c1c;
   color: rgba(255, 255, 255, 0.62);
   font-size: 0.87rem;
   padding: 0 0 2.5rem;
@@ -904,6 +907,49 @@ main {
 }
 .paticka-webu a:hover {
   color: #ffffff;
+}
+
+.paticka-webu__znacka {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.paticka-webu__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem;
+}
+.paticka-webu__logo strong {
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 900;
+  margin-inline-end: 0.35rem;
+}
+.paticka-webu__logo .logo-hlas {
+  height: 2.4rem;
+}
+.paticka-webu__volby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.paticka-webu__fb {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--radius-maly);
+  text-decoration: none;
+  font-size: 0.9rem;
 }
 
 /* Tlačítko, které má v textu vypadat jako odkaz — otevírá lištu se souhlasem.
@@ -929,7 +975,7 @@ main {
 }
 .paticka-webu__odkazy strong {
   display: block;
-  color: #7fe0d9;
+  color: #6ddfcf;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.14em;
@@ -3609,6 +3655,7 @@ main h2.tyden-pruh__nadpis {
 }
 .odber__radek input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   border: 0;
   background: transparent;

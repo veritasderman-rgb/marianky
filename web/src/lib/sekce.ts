@@ -169,7 +169,7 @@ export const NABIDKA: SkupinaSekci[] = [
   },
   { nazev: 'Kam jdou peníze', sekce: [S.penize, S.tisicovka, S.hospodareni, S.firmy, S.propojeni] },
   {
-    nazev: 'Pro pokročilé',
+    nazev: 'Archiv',
     vedlejsi: true,
     sekce: [S.retez, S.diagramy, S.mapa, S.statistika, S.historie, S.volby, S.ucetObdobi, S.zdroje, S.oPrehledu],
   },
