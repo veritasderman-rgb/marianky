@@ -31,6 +31,7 @@ const DRUHY: Record<string, string> = {
   zpravodaj: 'Ze zpravodaje',
   usneseni: 'Z usnesení',
   archiv: 'Z archivu',
+  zastupitelstvo: 'Ze zastupitelstva',
 };
 
 /* Zdroj bez názvu se jmenuje svou adresou — odkaz bez textu by čtečka přečetla
@@ -69,10 +70,20 @@ function jmenoZdroje(nazev: string, url: string): string {
       {DRUHY[z.typ] && <span>{DRUHY[z.typ]}</span>}
     </p>
 
-    <p class="zprava__puvod">
-      <strong>Sestavil jazykový model</strong> z veřejných zdrojů uvedených níže. Čísla jsme
-      před vydáním zkontrolovali proti zdroji. <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
-    </p>
+    {
+      z.typ === 'zastupitelstvo' ? (
+        <p class="zprava__puvod">
+          <strong>Sestaveno ze záznamu jednání zastupitelstva.</strong> Výběr témat a důraz je
+          pohled sdružení Za lepší Mariánské Lázně, které tento web provozuje. Čísla a citace
+          vycházejí z videozáznamu uvedeného níže.
+        </p>
+      ) : (
+        <p class="zprava__puvod">
+          <strong>Sestavil jazykový model</strong> z veřejných zdrojů uvedených níže. Čísla jsme
+          před vydáním zkontrolovali proti zdroji. <a href="/zpravy#jak-vznikaji">Jak zprávy vznikají</a>
+        </p>
+      )
+    }
 
     {
       z.fakta.length > 0 && (
