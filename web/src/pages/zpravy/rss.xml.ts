@@ -7,7 +7,7 @@ import { nactiZpravy, slozRss } from '../../lib/zpravy';
 export const GET: APIRoute = ({ site }) => {
   const nazvy = new Map((nactiCiselnikTagu().data?.tagy ?? []).map((t) => [t.id, t.nazev]));
   const telo = slozRss({
-    titulek: 'Zprávy — Naše Mariánky v přehledech',
+    titulek: 'Zprávy — Mariánky',
     popis: 'Krátké zprávy ze smluv, usnesení a zpravodaje Mariánských Lázní. Text sestavuje jazykový model z veřejných dat.',
     odkaz: '/zpravy',
     adresa: '/zpravy/rss.xml',

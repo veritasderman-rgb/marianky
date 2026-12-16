@@ -20,6 +20,7 @@ import { jednou } from '../lib/cache';
 import { kresliZnak, nactiZnaky } from '../lib/znaky';
 import OdberFormular from '../components/OdberFormular.astro';
 import Fotka from '../components/Fotka.astro';
+import LogoHlas from '../components/LogoHlas.astro';
 import Analytics from '@vercel/analytics/astro';
 import GoogleAnalytika from '../components/GoogleAnalytika.astro';
 import SouhlasSCookies from '../components/SouhlasSCookies.astro';
@@ -99,7 +100,7 @@ const {
 const popisStranky = popisZDat(popis ?? uvod ?? POPIS_WEBU) || POPIS_WEBU;
 
 /* Na úvodní stránce je nadpis rovnou jméno webu; přilepit ho podruhé by
-   dalo „Naše Mariánky v přehledech — Naše Mariánky v přehledech". */
+   dalo „Mariánky — Mariánky". */
 const ogNadpis = nadpis ?? titulek;
 const ogTitulek = ogNadpis === NAZEV_WEBU ? ogNadpis : `${ogNadpis} — ${NAZEV_WEBU}`;
 const titulekStranky = titulek === NAZEV_WEBU ? titulek : `${titulek} — ${NAZEV_WEBU}`;
@@ -180,7 +181,7 @@ const svgZnaku =
     <meta property="og:image" content={ogObrazekUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Naše Mariánky v přehledech — veřejný přehled dění v Mariánských Lázních" />
+    <meta property="og:image:alt" content="Mariánky – zprávy a dokumenty z Mariánských Lázní" />
     {ogTyp === 'article' && publikovano && <meta property="article:published_time" content={publikovano} />}
     {ogTyp === 'article' && zmeneno && <meta property="article:modified_time" content={zmeneno} />}
     <meta name="twitter:card" content="summary_large_image" />
@@ -191,11 +192,11 @@ const svgZnaku =
     {rss.map((r) => <link rel="alternate" type="application/rss+xml" title={r.titulek} href={absolutniUrl(r.cesta)} />)}
     {strukturovana.map((d) => <script is:inline type="application/ld+json" set:html={jsonLdText(d)} />)}
 
-    <!-- Google Fonts — Inter (text i nadpisy, brand ML!) a JetBrains Mono (čísla). -->
+    <!-- Google Fonts — Be Vietnam Pro (text i nadpisy, značka Mariánky) a JetBrains Mono (čísla). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap"
       rel="stylesheet"
     />
 
@@ -239,11 +240,17 @@ const svgZnaku =
 
     <header class="hlavicka-webu">
       <div class="obal hlavicka-webu__radek">
-        <a href="/" class="znacka-webu" aria-label="Mariánky – víte, co se děje (Naše Mariánky v přehledech), úvodní stránka">
-          <span class="logo-ml" aria-hidden="true">ML!</span>
+        <a href="/" class="znacka-webu" aria-label="Mariánky – víte, co se děje, úvodní stránka">
+          <LogoHlas class="znacka-webu__znak" />
           <span class="znacka-webu__nazev" aria-hidden="true"><strong>MARIÁNKY</strong><span>víte, co se děje</span></span>
         </a>
-        <nav class="navigace" aria-label="Hlavní navigace">
+        {/* Na úzkém displeji se navigace schová za Menu dřív, než by se
+            zalomila do dvou řádků (manuál, str. 16). Bez JavaScriptu zůstane
+            navigace rozbalená: skrývá se jen pod třídou `js-menu`. */}
+        <button type="button" class="tlacitko-menu" aria-expanded="false" aria-controls="hlavni-navigace" data-tlacitko-menu>
+          Menu
+        </button>
+        <nav class="navigace" id="hlavni-navigace" aria-label="Hlavní navigace">
           {
             polozkyNavigace.map((s) =>
               s === null ? null : (
@@ -283,28 +290,6 @@ const svgZnaku =
             </svg>
           </button>
         </form>
-        <a
-          class="odkaz-fb-hlavicka"
-          href={FACEBOOK_STRANKA.url}
-          rel="noopener"
-          title={`Sledujte nás na Facebooku: ${FACEBOOK_STRANKA.nazev}`}
-          data-pagefind-ignore
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
-            <path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07" />
-          </svg>
-          <span class="vizualne-skryto">Sledujte nás na Facebooku</span>
-        </a>
-        <button
-          type="button"
-          class="prepinac-motivu"
-          id="prepinac-motivu"
-          aria-live="polite"
-          title="Motiv: světlý"
-        >
-          <span aria-hidden="true">◐</span>
-          <span id="prepinac-motivu-popisek" class="vizualne-skryto">Motiv: světlý</span>
-        </button>
       </div>
     </header>
 
@@ -378,8 +363,21 @@ const svgZnaku =
 
     <footer class="paticka-webu">
       <div class="obal">
+        <div class="paticka-webu__znacka">
+          <a href="/" class="paticka-webu__logo" aria-label="Mariánky, úvodní stránka">
+            <LogoHlas />
+            <span><strong>MARIÁNKY</strong> víte, co se děje</span>
+          </a>
+          <div class="paticka-webu__volby">
+            <a class="paticka-webu__fb" href={FACEBOOK_STRANKA.url} rel="noopener">Facebook</a>
+            <button type="button" class="prepinac-motivu" id="prepinac-motivu" aria-live="polite" title="Motiv: světlý">
+              <span aria-hidden="true">◐</span>
+              <span id="prepinac-motivu-popisek">Motiv: světlý</span>
+            </button>
+          </div>
+        </div>
         <p>
-          Naše Mariánky nejsou web města. Vycházíme z toho, co je veřejné:
+          Mariánky nejsou web města. Vycházíme z toho, co je veřejné:
           z portálu usnesení města, Městského zpravodaje, registru smluv, Hlídače
           státu, rejstříku ARES, volebních výsledků a otevřených dat o městě.
           {JAK_VZNIKA_OBSAH}
@@ -454,6 +452,27 @@ const svgZnaku =
     <SouhlasSCookies />
 
     <script>
+      /* ── Menu na úzkém displeji ───────────────────────────────────────
+         Třída `js-menu` na <html> navigaci schová za tlačítko. Bez skriptu
+         třída chybí a navigace zůstane vidět celá. */
+      {
+        const koren = document.documentElement;
+        const tlacitko = document.querySelector<HTMLButtonElement>('[data-tlacitko-menu]');
+        koren.classList.add('js-menu');
+        tlacitko?.addEventListener('click', () => {
+          const otevrit = tlacitko.getAttribute('aria-expanded') !== 'true';
+          tlacitko.setAttribute('aria-expanded', String(otevrit));
+          koren.classList.toggle('menu-otevrene', otevrit);
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && koren.classList.contains('menu-otevrene')) {
+            koren.classList.remove('menu-otevrene');
+            tlacitko?.setAttribute('aria-expanded', 'false');
+            tlacitko?.focus();
+          }
+        });
+      }
+
       /* ── Skupiny v navigaci ───────────────────────────────────────────
          Skupiny jsou <details>, takže fungují i bez JavaScriptu — rozbalí se
          klepnutím i klávesnicí. Skript jen přidává chování, které se od

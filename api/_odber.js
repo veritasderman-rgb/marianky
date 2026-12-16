@@ -8,7 +8,7 @@
  *   ODBER_TAJEMSTVI    náhodný řetězec, kterým se podepisuje potvrzovací odkaz
  * Neveřejné, ale ne tajné:
  *   RESEND_SEGMENT_ID  seznam odběratelů v Resendu
- *   ODBER_ODESILATEL   např. "Naše Mariánky <josef@josefpavlovic.cz>"
+ *   ODBER_ODESILATEL   např. "Mariánky <josef@josefpavlovic.cz>"
  */
 const crypto = require('node:crypto');
 
@@ -30,7 +30,7 @@ function nastaveni() {
     klic: RESEND_API_KEY,
     tajemstvi: ODBER_TAJEMSTVI,
     segment: RESEND_SEGMENT_ID,
-    odesilatel: process.env.ODBER_ODESILATEL || 'Naše Mariánky <josef@josefpavlovic.cz>',
+    odesilatel: process.env.ODBER_ODESILATEL || 'Mariánky <josef@josefpavlovic.cz>',
   };
 }
 

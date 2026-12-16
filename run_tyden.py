@@ -179,7 +179,7 @@ def spust_krok(modul: str, popis: str, povinny: bool) -> dict:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Týdenní běh projektu Naše Mariánky v přehledech")
+    p = argparse.ArgumentParser(description="Týdenní běh projektu Mariánky")
     p.add_argument("--jen", nargs="*", help="Spustit jen vyjmenované moduly")
     p.add_argument("--bez-sberu", action="store_true", help="Přeskočit sběr, jen přepočítat")
     args = p.parse_args()

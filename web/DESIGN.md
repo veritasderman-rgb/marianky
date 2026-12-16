@@ -6,25 +6,25 @@ Kdo staví web, drží se tohohle. Barvy grafů **nejsou věc vkusu** — byly o
 
 ## 1. Identita
 
-**Od prosince 2026 web nese značku ML!** a sdílí ji s FB stránkou „Mariánky – víte,
-co se děje“ (repo marianky-fb) i s lepsiml.cz: krémový papír, čerň a tyrkysová,
-Inter na titulky i text, JetBrains Mono na metadata, mírně zaoblené rohy, bílá
-hlavička a tyrkysový pás „Sledujte nás“ nad černou patičkou. Výchozí motiv je
-světlý, tmavý si čtenář zapne přepínačem. Platné hodnoty tokenů žijí v
+**Od prosince 2026 web nese značku Mariánky ve variantě „Hlas!“** (manuál
+`Marianky-manual.pdf`, paleta A) a sdílí ji s FB stránkou „Mariánky – víte, co se
+děje“ (repo marianky-fb) i s lepsiml.cz: krémový papír, tmavě zelenomodrá čerň
+`#101F21`, tyrkysová jen jako akcent, Be Vietnam Pro na titulky i text, JetBrains
+Mono na metadata, mírně zaoblené rohy. Hlavička je krémová s tmavou linkou dole,
+patička noční `#0C1C1C`. Výchozí motiv je světlý; přepínač motivu (světlý / tmavý /
+podle systému) a odkaz na Facebook bydlí v patičce. Platné hodnoty tokenů žijí v
 `src/styles/global.css` — tam je jediný zdroj pravdy; ukázky níže jsou orientační.
 
 ```css
 :root {
-  --paper:      #FAF8F3;   /* plocha stránky (cream) */
+  --paper:      #FAF8F3;   /* plocha stránky (papír) */
   --surface:    #FFFFFF;   /* karty, povrch grafů */
   --surface-2:  #EAF5F3;   /* světle tyrkysová plocha */
-  --ink:        #1A1A1A;
-  --ink-soft:   #6B6B6B;
-  --ink-faint:  #767676;
+  --ink:        #101F21;   /* text, bublina loga */
+  --ink-soft:   #5C6869;
   --rule:       #E8E8E8;
-  --rule-soft:  #F0EFE9;
-  --accent:     #008078;   /* tmavší tyrkys s kontrastem AA na světlé — odkazy, text */
-  --zlata:      #00B2A8;   /* jasná tyrkysová značky — jen linky, pruhy a plochy, nikdy text */
+  --accent:     #00655E;   /* odkazy a text v tyrkysové, AA na papíře */
+  --zlata:      #00B2A8;   /* jasná tyrkysová, vykřičník v logu — jen linky, pruhy a plochy, nikdy text */
   --radius:      14px;     /* karty, fotky */
   --radius-maly: 8px;      /* tlačítka, štítky, pole */
 }
@@ -32,22 +32,36 @@ světlý, tmavý si čtenář zapne přepínačem. Platné hodnoty tokenů žij�
 
 Token `--zlata` se jmenuje podle dřívější zlaté; přejmenovat ho by znamenalo sáhnout do stovek pravidel, proto zůstal a nese tyrkysovou.
 
-Tmavý režim (deklarovat pod `@media (prefers-color-scheme: dark)` s guardem `:root:not([data-theme="light"])` **i** pod `:root[data-theme="dark"]`):
+Tmavý režim „noc“ (deklarovat pod `@media (prefers-color-scheme: dark)` s guardem `:root:not([data-theme="light"])` **i** pod `:root[data-theme="dark"]`):
 
 ```css
---paper: #0A0A0A;  --surface: #141414;  --surface-2: #1C1C1C;
---ink: #F2F2EF;  --ink-soft: #A8A8A8;  --ink-faint: #8A8A8A;
---rule: #2A2A2A;  --rule-soft: #222222;  --accent: #00B2A8;  --zlata: #00B2A8;
+--paper: #0C1C1C;  --surface: #132628;  --surface-2: #1A2F31;
+--ink-soft: #AAB6B6;  --ink-faint: #8D9A9A;
+--rule: #26393B;  --rule-soft: #1D3032;  --accent: #6DDFCF;  --accent-kontrast: #0C1C1C;
 ```
 
 **Pravidlo:** žádná barva nesmí být definovaná jen uvnitř media query nebo `[data-theme]` bloku. Vše přes tokeny, jinak se stránka rozbije ve výchozím „system" režimu.
 
-### Logo ML!
+### Logo Hlas!
 
-V hlavičce stojí tyrkysový čtverec s bílým **ML!** (`.logo-ml`) a vedle něj jméno MARIÁNKY se slabším „víte, co se děje“. Totéž logo je favicon (`public/favicon.svg`, barvy natvrdo — favicon nemá odkud barvu zdědit) i profilovka FB stránky. Název webu pro vyhledávače zůstává „Naše Mariánky v přehledech“.
+Tmavá řečová bublina s bílým **ML** a tyrkysovým **!** (`src/components/LogoHlas.astro`,
+inline SVG). Vedle ní stojí jméno **MARIÁNKY** a pod ním „víte, co se děje“. Barvy
+bere z proměnných `--logo-bublina`, `--logo-pismo` a `--logo-vykricnik`, takže se
+na noční ploše (tmavý motiv, patička) bublina obrátí na papírovou a písmo na tmavé.
+Pod 24 px se kreslí bez ocásku (`bezOcasku`) — favicon (`public/favicon.svg`, barvy
+natvrdo, favicon nemá odkud barvu zdědit) i malé ikony. Médium se jmenuje
+**Mariánky**, i v titulku stránky, RSS, e-mailech a v `NAZEV_WEBU`.
 
 - **Favicon musí být platné XML.** Ověřit `python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('web/public/favicon.svg')"`.
-- Logo se nepřebarvuje a nekreslí se na fotku.
+- Logo se nepřebarvuje mimo tři proměnné, nekreslí se na fotku a vykřičník nikdy nedostane jinou barvu než tyrkysovou.
+- Obrázek pro sdílení (`public/og-obrazek.png`) dělá `scripts/og-obrazek.mjs`; po změně značky ho spustit znovu.
+
+### Hlavička a patička
+
+- Hlavička: logo, nabídka ve čtyřech skupinách, hledání. Nic dalšího — přepínač motivu a Facebook jsou v patičce.
+- Pod 52rem se nabídka schová za tlačítko **Menu** dřív, než by se zalomila do dvou řádků. Bez JavaScriptu zůstane vidět celá (třída `js-menu` na `<html>`). Escape menu zavře.
+- Lupa i Menu mají na mobilu cíl aspoň 44 px (2.75rem).
+- Patička je noční (`#0C1C1C`): logo, Facebook a přepínač motivu nahoře, pod nimi sloupce odkazů podle nabídky.
 
 ### Znak kolonády
 
@@ -79,8 +93,8 @@ U každé stránky platí otázka: **vidí čtenář hned nahoře něco zajímav
 
 ### Typografie
 
-- Nadpisy H1–H3: `"Inter"`, váha 800–900, bez verzálek, mírně stažené proložení.
-- Text a UI: `"Inter"`.
+- Nadpisy H1–H3: `"Be Vietnam Pro"`, váha 800–900, bez verzálek, mírně stažené proložení.
+- Text a UI: `"Be Vietnam Pro"` 400, zvýraznění 700.
 - Data, IČO, částky, datum, štítky: `"JetBrains Mono"`.
 - **Grafy používají výhradně sans**, i pro velká čísla.
 - Kde se čísla řadí pod sebe (tabulky, osy): `font-variant-numeric: tabular-nums`.
@@ -248,13 +262,13 @@ Nepřekročitelná pravidla:
 
 ### 3.11 Úvodní stránka
 
-Směr „městský magazín": fotka místa a jedna věta → co se děje tento týden → jedna velká zpráva a řádky → tři čísla s větou → jak město funguje → všechny přehledy.
+Podle manuálu (str. 16): **jedna hlavní zpráva** (fotka vlevo, titulek, celý perex a odkaz vpravo; na mobilu pod sebou), pod ní **tři další zprávy jako titulky s datem**, pak **uzavřený týden** s obdobím v nadpisu („Uzavřený týden 29. listopadu až 6. prosince 2026“) a odkazem na celé vydání, potom starší zprávy, pruh „Tento týden“, dva velké bloky (tisícovka, sliby), odběr, sledovaná témata a **Facebook až po vlastním obsahu**.
 
-- **Nerovná hierarchie.** Jedna věc je velká, ostatní jsou řádky. Mřížka stejných karet se nepoužívá — jedinou mřížkou je rozcestník, protože tam jsou položky opravdu rovnocenné.
+- **Nad hlavní zprávou nestojí další velký nadpis ani datum týdne.** H1 je skrytý pro čtečky; datum zprávy a období týdne se dřív pletly.
+- **Žádné useknuté věty.** Vedlejší zprávy nesou jen titulek a datum, ne perex ořezaný na pět řádků.
+- **Nerovná hierarchie.** Jedna věc je velká, ostatní jsou řádky.
 - **Číslo nikdy nestojí samo.** Tři čísla s větou, co znamenají a s čím je srovnat, místo šesti počitadel.
-- **Hledání má příklady.** Prázdné pole neřekne, na co se dá ptát.
 - **Provozní věci nejsou na titulce.** Stav sběru, deník změn a metodika žijí na `/o-prehledu`; titulka z nich nese jednu větu se stavem posledního běhu — zamlčet se nesmí.
-- **Adresáře jsou typografie.** Městské organizace a kluby jsou seznamy s linkami, ne dlaždice s logy.
 
 ### 3.4 Dlaždice nad grafy
 Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se stavovou barvou a **vždy i textovým popiskem**, ne barvou samotnou).
@@ -263,13 +277,13 @@ Celkový objem · počet protistran · kolik z nich je aktivních · K-index (se
 
 ## 4. Struktura webu
 
-**Nabídka** (`lib/sekce.ts`, `NABIDKA`) má tři skupiny podle otázky, kterou si čtenář klade, pak „Hledat“ a nakonec tlumenou skupinu pro pokročilé:
+**Nabídka** (`lib/sekce.ts`, `NABIDKA`) má tři skupiny podle otázky, kterou si čtenář klade, pak „Hledat“ a nakonec Archiv:
 
 - **Co se děje**: týdenní přehled (úvod), zprávy (jen když nějaká vyšla), zpravodaj, témata
 - **Kdo rozhoduje**: usnesení, hlasování, lidé, komise, vysvědčení koalice, slibník, žádosti o informace
 - **Kam jdou peníze**: peníze města, tisícovka, hospodaření, firmy, kdo sedí v jakých firmách
 - **Hledat**
-- **Pro pokročilé**: od usnesení k penězům, schémata, mapa, čísla o městě, historie, volby, účet období, zdroje, o přehledu
+- **Archiv**: od usnesení k penězům, schémata, mapa, čísla o městě, historie, volby, účet období, zdroje, o přehledu
 
 `SKUPINY` a `VSECHNY_SEKCE` jsou z nabídky odvozené a obsahují jen sekce s vlastními daty (rozcestník, tabulka stavu sběru). Novou sekci přidejte do `NABIDKA`, nikam jinam.
 

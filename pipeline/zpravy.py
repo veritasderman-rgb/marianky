@@ -102,7 +102,7 @@ Stupnice zajímavosti:
 Hodnoť jen podle toho, co v námětu je. Vrať hodnocení pro každý klíč přesně jednou; důvod jednou krátkou větou."""
 
 POKYN_PSANI = """\
-Píšeš krátké zprávy pro občanský web „Naše Mariánky v přehledech“ o Mariánských Lázních. \
+Píšeš krátké zprávy pro občanský web „Mariánky“ o Mariánských Lázních. \
 Dostaneš PODKLAD ve formátu JSON — jediný zdroj faktů. Tvým úkolem je napsat z něj věcnou \
 zprávu, které rozumí člověk, jenž nikdy nečetl smlouvu ani usnesení.
 

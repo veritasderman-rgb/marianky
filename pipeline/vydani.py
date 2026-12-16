@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib.core import DATA, Log, nacti, uloz  # noqa: E402
 
-NAZEV = "Naše Mariánky v přehledech"
+NAZEV = "Mariánky"
 
 # Nad touto částkou se bod usnesení zvýrazňuje jako významný.
 VYZNAMNA_CASTKA = 1_000_000

@@ -11,6 +11,7 @@
  * Bez JavaScriptu zůstane obyčejný odkaz na stránku.
  */
 import { FACEBOOK_STRANKA } from '../lib/seo';
+import LogoHlas from './LogoHlas.astro';
 
 export interface Props {
   /** Prefix id, kdyby komponenta byla na jedné stránce dvakrát. */
@@ -42,7 +43,7 @@ const idNadpisu = `${idPrefix}-nadpis`;
   <div class="fb-feed__okno" data-fb-feed data-href={FACEBOOK_STRANKA.url} data-nazev={FACEBOOK_STRANKA.nazev}>
     <div class="fb-feed__nahled" data-fb-feed-nahled>
       <div class="fb-feed__hlavicka">
-        <span class="logo-ml" aria-hidden="true">ML!</span>
+        <LogoHlas class="fb-feed__logo" />
         <span><strong>MARIÁNKY</strong> víte, co se děje</span>
       </div>
       <p class="fb-feed__vysvetleni">
@@ -199,11 +200,19 @@ const idNadpisu = `${idPrefix}-nadpis`;
     box-shadow: var(--stin);
   }
   .fb-feed__hlavicka {
+    /* Bublina z barev stránky: v tmavém motivu se obrátí na světlou. */
+    --logo-bublina: var(--ink);
+    --logo-pismo: var(--paper);
     display: flex;
     align-items: center;
     gap: 0.6rem;
     font-size: 0.95rem;
     color: var(--ink-soft);
+  }
+  .fb-feed__hlavicka :global(.fb-feed__logo) {
+    height: 2.25rem;
+    width: auto;
+    flex: none;
   }
   .fb-feed__hlavicka strong {
     color: var(--ink);

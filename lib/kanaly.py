@@ -157,7 +157,7 @@ def souhrn_html(zpravy: list[dict], web: str, nazvy_temat: dict[str, str], prefi
         '<table role="presentation" width="600" cellpadding="0" cellspacing="0" '
         'style="max-width:600px;width:100%;background:#ffffff;"><tr><td style="padding:28px 30px;">'
         '<p style="margin:0 0 6px 0;font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#1f2933;">'
-        "Naše Mariánky v přehledech</p>"
+        "Mariánky</p>"
         '<p style="margin:0 0 26px 0;font-family:Arial,sans-serif;font-size:14px;color:#616e7c;">'
         "Zprávy z vašich témat za uplynulý týden</p>"
         + "".join(bloky) +
@@ -243,7 +243,7 @@ def resend_html(zpravy: list[dict], vydani: dict | None, web: str) -> str:
         '<table role="presentation" width="600" cellpadding="0" cellspacing="0" '
         'style="max-width:600px;width:100%;background:#ffffff;"><tr><td style="padding:28px 30px;">'
         '<p style="margin:0 0 6px 0;font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#1a1a1a;">'
-        "Naše Mariánky v přehledech</p>"
+        "Mariánky</p>"
         '<p style="margin:0 0 26px 0;font-family:Arial,sans-serif;font-size:14px;color:#616e7c;">'
         "Co je za poslední týden nového</p>"
         + "".join(bloky) + prehled +
@@ -260,10 +260,10 @@ def resend_souhrn(zpravy: list[dict], vydani: dict | None, cfg: dict, oznaceni: 
     odeslat = r.get("rezim") == "odeslat"
     predmet = zpravy[0]["titulek"] if zpravy else "Týdenní přehled je na webu"
     rozesilka = _resend("POST", "/broadcasts", {
-        "name": f"Naše Mariánky {oznaceni}",
+        "name": f"Mariánky {oznaceni}",
         "segment_id": r["segment_id"],
         "from": f"{r['odesilatel']['jmeno']} <{r['odesilatel']['email']}>",
-        "subject": f"Naše Mariánky: {predmet}"[:150],
+        "subject": f"Mariánky: {predmet}"[:150],
         "html": resend_html(zpravy, vydani, cfg["web"]),
         "send": odeslat,
     })

@@ -18,7 +18,7 @@ export const GET: APIRoute = ({ site, params, props }) => {
   const { nazev, popis, zpravy } = props as { nazev: string; popis: string; zpravy: Zprava[] };
   const nazvy = new Map((nactiCiselnikTagu().data?.tagy ?? []).map((t) => [t.id, t.nazev]));
   const telo = slozRss({
-    titulek: `Zprávy: ${nazev} — Naše Mariánky v přehledech`,
+    titulek: `Zprávy: ${nazev} — Mariánky`,
     popis: `Zprávy k tématu ${nazev}.${popis ? ` ${popis}.` : ''} Text sestavuje jazykový model z veřejných dat.`,
     odkaz: `/zpravy/tema/${params.tema}`,
     adresa: `/zpravy/tema/${params.tema}/rss.xml`,

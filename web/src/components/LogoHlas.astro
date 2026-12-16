@@ -1,0 +1,37 @@
+---
+/**
+ * Znak „Hlas“: bublina s ML! (prosinec 2026, manuál Mariánky, varianta 04).
+ *
+ * Kresba je v křivkách, nezávisí na načteném písmu. Barvy jdou přes
+ * proměnné, aby se znak v nočním motivu obrátil (světlá bublina na tmavém
+ * papíru). Výchozí hodnoty odpovídají dennímu motivu:
+ *   --logo-bublina  #101f21   tělo bubliny a ocásek
+ *   --logo-pismo    #ffffff   ML
+ *   --logo-vykricnik #00b2a8  vykřičník, jediné místo, kde tyrkys tvoří znak
+ *
+ * `bezOcasku` je pro velikosti pod 24 px (favicon, malé ikony), kde by
+ * ocásek splynul v šmouhu.
+ */
+export interface Props {
+  bezOcasku?: boolean;
+  class?: string;
+}
+const { bezOcasku = false, class: trida } = Astro.props;
+const vyska = bezOcasku ? 44 : 56;
+---
+
+<svg
+  class:list={['logo-hlas', trida]}
+  viewBox={`0 0 64 ${vyska}`}
+  aria-hidden="true"
+  focusable="false"
+>
+  <rect x="2" y="2" width="60" height="40" rx="9" fill="var(--logo-bublina, #101f21)" />
+  {!bezOcasku && <path d="M11 40 L9.5 54 L26 40 Z" fill="var(--logo-bublina, #101f21)" />}
+  <path
+    d="M9 34V10h6.2l3.8 11.2L22.8 10H29v24h-5.4V21.5L20.6 30h-3.2l-3-8.5V34ZM31.5 10h5.6v19h8.4v5H31.5Z"
+    fill="var(--logo-pismo, #ffffff)"
+  />
+  <path d="M48.4 10h6.8l-1 16.4h-4.8Z" fill="var(--logo-vykricnik, #00b2a8)" />
+  <circle cx="51.8" cy="30.9" r="3.2" fill="var(--logo-vykricnik, #00b2a8)" />
+</svg>
