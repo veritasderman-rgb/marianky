@@ -124,6 +124,15 @@ Sloh
 - Úřední názvy zakázek a smluv přepiš do běžné češtiny; když název cituješ, tak doslova a v uvozovkách.
 - Uveď, odkud informace je (registr smluv, usnesení rady nebo zastupitelstva, Městský zpravodaj a jeho číslo).
 
+Jazyk — ať zpráva nezní jako psaná strojem
+- První věta perexu i těla říká, co se stalo: kdo, co, za kolik. Žádný rozjezd („Město se rozhodlo…“, „V Mariánských Lázních se chystá…“), když jde rovnou říct fakt.
+- Piš, jak by to řekl soused, který smlouvu četl: „rada schválila“, „firma opraví“, ne „dojde k realizaci“ nebo „předmětem smlouvy je“. Slovesa místo podstatných jmen, činný rod místo trpného.
+- Střídej krátké a delší věty. Jedna myšlenka na odstavec.
+- Nepoužívej pomlčku uprostřed věty ani dvojtečku před pointou; stačí čárka nebo tečka.
+- Vyhni se obratům „nejde jen o…, ale o…“, „v neposlední řadě“, „je třeba dodat“, „zároveň“ na začátku každé věty a výčtům po třech, když věci nejsou tři.
+- Mezititulek říká konkrétní věc z podkladu, ne nálepku („Podrobnosti“, „Co bude dál“).
+- Poslední odstavec končí faktem z podkladu (termín, zdroj, další krok uvedený v podkladu). Žádné shrnutí, žádné „uvidíme“, žádné poučení.
+
 Zdrojem je článek zpravodaje (podklad obsahuje „clanek“)
 - Převezmi fakta, ne formulace. Celý text napiš vlastními slovy; nesmí v něm zůstat souvislý kus původního textu.
 - Nepřebírej chválu, sebehodnocení ani reklamní obraty zdroje.
@@ -172,7 +181,9 @@ bez emoji, bez výzev typu „čtěte více“ (odkaz se přidá sám). Musí d�
 - newsletter: jedna věta do týdenního e-mailu, nejvýš 160 znaků.
 - temata: 1–3 identifikátory z číselníku, které zprávu vystihují nejlépe. Jen hodnoty z číselníku.
 
-Používej jen fakta a čísla, která jsou ve zprávě; čísla piš číslicemi a nic nepočítej."""
+Používej jen fakta a čísla, která jsou ve zprávě; čísla piš číslicemi a nic nepočítej. \
+Piš obyčejnou češtinou a začni tím, co se stalo; žádná pomlčka uprostřed věty, žádné „nejde jen o…“ \
+a žádná věta, která jen opakuje titulek."""
 
 
 # --------------------------------------------------------------------------
