@@ -167,7 +167,12 @@ def prevedi(s: dict, ico: str) -> dict:
         #
         # Vazbu na politiky lze doložit jinudy a spolehlivěji: přes angažmá
         # osoby ve firmě (viz pipeline/propojeni.py).
-        "vazba_na_politiky": s.get("sVazbouNaPolitiky"),
+        #
+        # Od 12/2026 API pole vrací (běh 13. 12.: 1 416× true, 5 876× false,
+        # 11× null). Co přesně Hlídač za „vazbu“ považuje a jak spolehlivě,
+        # ověřené není, a převzaté `false` by zase tvrdilo „ověřeno bez vazby“.
+        # Dokud se o použití příznaku nerozhodne, zůstává `null` = nezjištěno.
+        "vazba_na_politiky": None,
         "bez_ceny": _cislo(s.get("calculatedPriceWithVATinCZK")) is None,
     }
 
