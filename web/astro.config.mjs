@@ -22,7 +22,7 @@ export default defineConfig({
     sitemap({
       lastmod: LASTMOD,
       /* Stránky s noindex do sitemapy nepatří. */
-      filter: (stranka) => !/\/404\/?$/.test(stranka),
+      filter: (stranka) => !/\/(404|redakce)\/?$/.test(stranka),
       /* Vercel servíruje adresy bez lomítka na konci (vercel.json:
          trailingSlash false). Sitemapa musí mít stejný tvar jako canonical. */
       serialize: (polozka) => {
