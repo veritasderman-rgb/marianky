@@ -44,6 +44,12 @@ export interface Zdroj {
   url: string;
 }
 
+/** Plné znění dokumentu pod článkem (např. vyjádření úřadu), doslova ze zdroje. */
+export interface Priloha {
+  nadpis: string;
+  odstavce: string[];
+}
+
 export interface Zprava {
   id: string;
   typ: DruhZpravy | string;
@@ -52,6 +58,7 @@ export interface Zprava {
   odstavce: Odstavec[];
   fakta: Fakt[];
   zdroje: Zdroj[];
+  priloha: Priloha | null;
   /** Id tagů z `config/tagy.json`. Neznámé se zahazují až při zobrazení. */
   temata: string[];
   /** Okamžik vydání z rejstříku (ISO). */
@@ -119,6 +126,14 @@ function zeSouboru(id: string, vydano: string, den: string, d: unknown): Zprava 
     .map((p) => ({ nazev: text(p.nazev), url: text(p.url) }))
     .filter((p) => p.url);
 
+  const p = o.priloha && typeof o.priloha === 'object' && !Array.isArray(o.priloha)
+    ? (o.priloha as Record<string, unknown>)
+    : null;
+  const prilohaOdstavce = p && Array.isArray(p.odstavce) ? p.odstavce.map(text).filter(Boolean) : [];
+  const priloha: Priloha | null = p && text(p.nadpis) && prilohaOdstavce.length
+    ? { nadpis: text(p.nadpis), odstavce: prilohaOdstavce }
+    : null;
+
   const temata = Array.isArray(o.temata)
     ? [...new Set(o.temata.filter((t): t is string => typeof t === 'string' && t.length > 0))]
     : [];
@@ -131,6 +146,7 @@ function zeSouboru(id: string, vydano: string, den: string, d: unknown): Zprava 
     odstavce,
     fakta,
     zdroje,
+    priloha,
     temata,
     vydano,
     den,
