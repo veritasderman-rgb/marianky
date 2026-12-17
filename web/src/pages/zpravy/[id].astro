@@ -32,6 +32,7 @@ const DRUHY: Record<string, string> = {
   usneseni: 'Z usnesení',
   archiv: 'Z archivu',
   zastupitelstvo: 'Ze zastupitelstva',
+  redakce: 'Z redakce',
 };
 
 /* Zdroj bez názvu se jmenuje svou adresou — odkaz bez textu by čtečka přečetla
@@ -77,6 +78,11 @@ function jmenoZdroje(nazev: string, url: string): string {
           pohled sdružení Za lepší Mariánské Lázně, které tento web provozuje. Čísla a citace
           vycházejí z videozáznamu uvedeného níže.
         </p>
+      ) : z.typ === 'redakce' ? (
+        <p class="zprava__puvod">
+          <strong>Napsala redakce</strong> z veřejných zdrojů uvedených níže. Výběr témat a důraz je
+          pohled sdružení Za lepší Mariánské Lázně, které tento web provozuje.
+        </p>
       ) : (
         <p class="zprava__puvod">
           <strong>Sestavil jazykový model</strong> z veřejných zdrojů uvedených níže. Čísla jsme
@@ -120,6 +126,17 @@ function jmenoZdroje(nazev: string, url: string): string {
         ))
       }
     </div>
+
+    {
+      z.priloha && (
+        <section class="zprava__priloha" aria-labelledby="zprava-priloha-nadpis">
+          <h2 id="zprava-priloha-nadpis">{z.priloha.nadpis}</h2>
+          <blockquote>
+            {z.priloha.odstavce.map((t) => <p>{t}</p>)}
+          </blockquote>
+        </section>
+      )
+    }
 
     {
       z.zdroje.length > 0 && (

@@ -41,6 +41,12 @@ const cekajici = nactiCekajici();
                   <p>{o.text}</p>
                 </>
               ))}
+              {z.priloha && (
+                <>
+                  <h3>{z.priloha.nadpis}</h3>
+                  <blockquote>{z.priloha.odstavce.map((t) => <p>{t}</p>)}</blockquote>
+                </>
+              )}
               {z.facebook && (
                 <p class="redakce__kratce"><strong>Na Facebook:</strong> {z.facebook}</p>
               )}
