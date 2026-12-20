@@ -2,7 +2,7 @@
   "entita": {
     "typ": "firma",
     "ico": "03275400",
-    "nazev": null
+    "nazev": "Šimánek s.r.o."
   },
   "metodika": {
     "viz": "obecná pravidla viz data/casova_osa/souhrn.json → metodika",
@@ -20,15 +20,18 @@
     "podezrelych_dat": 0
   },
   "pocty": {
-    "celkem": 9,
-    "dolozenych": 9,
-    "odhadu": 0,
+    "celkem": 11,
+    "dolozenych": 10,
+    "odhadu": 1,
     "dle_typu": {
       "firma": 1,
-      "usneseni": 8
+      "usneseni": 8,
+      "retez": 1,
+      "smlouva": 1
     },
     "dle_jistoty": {
-      "fakt": 9
+      "fakt": 10,
+      "stredni": 1
     }
   },
   "udalosti": [
@@ -70,6 +73,46 @@
       "zdroj_soubor": "data/usneseni/rada/2017/106.json",
       "role": {
         "vztah": "zminena_v_usneseni"
+      }
+    },
+    {
+      "id": "retez:rada-2017-106/6__1539742",
+      "datum": "2017-03-28",
+      "datum_do": null,
+      "presnost": "den",
+      "razeni": "2017-03-28",
+      "rok": 2017,
+      "typ": "retez",
+      "nadpis": "Pronájem části ocelové haly, ul. Chebská, bez č.p., st.p.č. 251/4, k.ú. a obec Mariánské Lázně",
+      "popis": "Odhadované spojení smlouvy z 2017-03-28 s bodem 106/6 z 2017-03-14 (Pronájem části ocelové haly - Chebská, bez č.p., na st.p.č. 251/4). Jistota stredni.",
+      "castka_czk": 90750.0,
+      "jistota": "stredni",
+      "jistota_duvod": "IČO 03275400 je uvedeno v textu usnesení; v usnesení je i název protistrany; smlouva podepsána 14 dní po usnesení; název bodu a předmět smlouvy sdílí slova chebska, haly, ocelove, pronajem",
+      "url": "https://smlouvy.gov.cz/smlouva/1660898",
+      "zdroj": "retez",
+      "zdroj_soubor": "data/retez/retezy.json",
+      "role": {
+        "vztah": "odhadovane_spojeni"
+      }
+    },
+    {
+      "id": "smlouva:1539742",
+      "datum": "2017-03-28",
+      "datum_do": null,
+      "presnost": "den",
+      "razeni": "2017-03-28",
+      "rok": 2017,
+      "typ": "smlouva",
+      "nadpis": "Pronájem části ocelové haly, ul. Chebská, bez č.p., st.p.č. 251/4, k.ú. a obec Mariánské Lázně",
+      "popis": "Město Mariánské Lázně — výdaj, protistrana Šimánek s.r.o..",
+      "castka_czk": 90750.0,
+      "jistota": "fakt",
+      "jistota_duvod": null,
+      "url": "https://smlouvy.gov.cz/smlouva/1660898",
+      "zdroj": "penize",
+      "zdroj_soubor": "data/penize/smlouvy/00254061.json",
+      "role": {
+        "vztah": "protistrana"
       }
     },
     {
