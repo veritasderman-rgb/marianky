@@ -24,8 +24,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    env:
+      VETEV: ${{ github.ref_name }}
+
     steps:
+      # Bez `ref` stáhne checkout commit, na kterém běh vznikl. Běh ale může
+      # čekat na týdenní běh ve stejné concurrency skupině a mezitím main
+      # odjede (20. 12. 2026). S `ref` se stáhne vrchol větve při startu jobu.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -56,7 +64,7 @@ jobs:
             echo "Dnes nevyšla žádná nová zpráva."
           else
             git commit -m "Denní vydání $(date +%Y-%m-%d)"
-            git push
+            bash .github/pushnout.sh
           fi
 
       # Krok 2: až je zpráva na webu vidět, poslat ji dál. Modul si sám počká,
@@ -78,5 +86,5 @@ jobs:
           git add data/zpravy data/logy
           if ! git diff --staged --quiet; then
             git commit -m "Denní vydání $(date +%Y-%m-%d): kanály"
-            git push
+            bash .github/pushnout.sh
           fi

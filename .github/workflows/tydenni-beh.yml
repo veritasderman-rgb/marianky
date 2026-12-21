@@ -31,10 +31,14 @@ jobs:
     # na první běh po vypršení cache.
     timeout-minutes: 240
 
+    env:
+      VETEV: ${{ github.ref_name }}
+
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -133,7 +137,7 @@ jobs:
             echo "Za tento týden nepřibylo nic nového."
           else
             git commit -m "Týdenní běh $(date +%Y-%m-%d)"
-            git push
+            bash .github/pushnout.sh
           fi
 
       # Když běh spadne, ať se to nedozvíme až za měsíc z prázdného webu.

@@ -15,7 +15,7 @@ Hodnocení 4/5 obstojí. Jádro, tedy poctivá datová vrstva a slabší provoz,
 K tomu tři nová zjištění, která hodnocení nemá:
 
 - **Concurrency skupina `tydenni-beh` ruší čekající běhy.** GitHub drží ve skupině jen jeden čekající běh. Nový čekající ruší starší (Přijetí zpráv, běh 47661158574, 6. 12. skončil `cancelled`). PR otevřený během týdenního běhu tak může zrušit čekající denní vydání.
-- **Auto-merge obchází redakci.** PR, který mění jen `data/zpravy/` a sám nastaví `"korektura": "ok"`, se sloučí bez schválení v `/redakce`. `kontrola.py` stav korektury jen čte. Riziko je omezené tím, že auto-merge běží jen pro PR z vlastního repa.
+- **Auto-merge mohl obejít redakci u existujících zpráv.** PR, který mění jen `data/zpravy/`, mohl přepnout zprávu čekající na redakci z `ceka` na `ok`, nebo přepsat schválený text, a sloučil by se sám. Nové zprávy ve stavu `ok` jsou v pořádku, tak je zakládá denní rutina se svou korekturou. Riziko bylo omezené tím, že auto-merge běží jen pro PR z vlastního repa. Opraveno v bodě 1.2.
 - **`/api/odber-potvrdit` potvrzuje odběr požadavkem GET.** Poštovní skenery (Outlook Safe Links a podobné) odkaz otevřou a odběr potvrdí bez člověka. Dopad je malý, protože jde jen o adresu, která o odběr sama požádala.
 
 ## Jak spolu workflowy kolidují
@@ -48,7 +48,7 @@ flowchart LR
 | 4 | `/api/odber` bez rate limitu | **platí** | `api/odber.js` nemá limit ani CAPTCHA, honeypot na `:24`. |
 | 5 | `/api/redakce-schvalit` jen 800 ms zdržení | **platí, nízké riziko** | `:65`. Paralelní pokusy zdržení obejdou. Při dlouhém náhodném hesle je hádání nereálné. |
 | 6 | Žádné jednotkové testy | **platí** | Žádné `test_*.py`, `tests/`, `conftest.py`. V CI není lint, pytest ani `astro check` (skript `check` ve `web/package.json` existuje, CI ho nevolá). |
-| 7 | Auto-merge „Přijetí zpráv“ | **částečně** | Selhání 16. 12.: PR byl draft. Navíc obejití redakce přes `"korektura": "ok"` (viz výše). |
+| 7 | Auto-merge „Přijetí zpráv“ | **částečně** | Selhání 16. 12.: PR byl draft. Navíc šlo obejít redakci změnou existující zprávy (viz výše). |
 | 8 | Dvě `vercel.json`, chybí bezpečnostní hlavičky | **platí** | Podle `docs/PROVOZ.md` se čte kořenová (Root Directory = kořen; jinak by se nenasadilo `api/`). Nastavení projektu ve Vercelu jsem neověřoval. |
 | 9 | Pagefind bez stemmingu pro češtinu | **platí** | Pagefind 1.5.2 hlásí „doesn't support stemming for the language cs“. CLI nemá volbu pro stemming ani pro odstranění diakritiky. `--force-language` nepomůže. |
 | 10 | Růst repa | **platí** | `data/` 296 MB, `web/dist` 261 MB. `.git` má 123 MB, ne 135 MB. |
@@ -89,78 +89,23 @@ Hodnocení čísla převzalo z README. Skutečný stav podle `python3 prehled_ci
 
 ### Fáze 1: hned (malé zásahy, odstraní skutečné výpadky)
 
-**1.1 Push s rebase a checkout aktuálního `main`** (body 1 a 10 hodnocení, tj. `tydenni-beh.yml`). Týká se `denni-vydani.yml` (oba kroky s pushem) a `tydenni-beh.yml`.
+**Stav: hotovo** (body 1.1 až 1.5 jsou v tomto PR, bod 1.6 musí udělat správce repa).
 
-```yaml
-      - uses: actions/checkout@v4
-        with:
-          ref: main          # tip main v okamžiku startu jobu, ne github.sha ze spuštění
-```
+**1.1 Push s rebase a checkout aktuálního `main`.** Nový skript `.github/pushnout.sh` před každým pokusem o push udělá `git pull --rebase --autostash` a zkusí to nejvýš pětkrát. Volají ho oba pushe v `denni-vydani.yml` i push v `tydenni-beh.yml` místo holého `git push`. Checkout v obou workflowech má `ref: ${{ github.ref }}`, takže stáhne vrchol větve při startu jobu, ne commit, na kterém běh vznikl. Skript jsem ověřil na dvou lokálních klonech: holý push byl odmítnut, skript udělal rebase, zachoval neuložené změny a pushnul. Při skutečném konfliktu v datech po pěti pokusech skončí chybou, stejně jako dnes, jen s jasnou hláškou.
 
-```bash
-git commit -m "Denní vydání $(date +%Y-%m-%d)"
-for i in 1 2 3 4 5; do
-  git pull --rebase origin main && git push origin HEAD:main && exit 0
-  sleep $((i*5))
-done
-exit 1
-```
+**1.2 Přijetí zpráv** (`zpravy-prijeti.yml`):
 
-**1.2 Přijetí zpráv: drafty, vlastní zámek, ochrana redakce** (`zpravy-prijeti.yml`).
+- Rozpracovaný (draft) PR se přeskočí. Workflow se spustí znovu, až PR přejde do stavu „ready for review“.
+- Vlastní concurrency skupina pro každý PR místo sdílené `tydenni-beh`. PR tak už nemůže zrušit čekající denní vydání. Denní a týdenní běh zůstaly ve společné skupině.
+- Nový krok „Jen nové zprávy?“: automaticky se sloučí jen PR, který do `data/zpravy/clanky/` zprávy přidává. Když existující zprávu mění nebo maže, job nespadne, jen PR nechá člověku.
 
-```yaml
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-concurrency:
-  group: prijeti-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-jobs:
-  prijeti:
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
-```
+Oprava proti původnímu návrhu: nová zpráva s `"korektura": "ok"` není obejití redakce. Denní rutina si korekturu dělá sama (`docs/ZPRAVY.md`, `pipeline/zpravy.py:790–791`) a stav `ceka` mají jen ručně psané zprávy, které má někdo přečíst. Riziko tedy bylo jen u změny existující zprávy: přepnutí z `ceka` na `ok`, nebo přepis schváleného textu. To nový krok zachytí. Na historii to sedí: PR #65 a #81 (nové zprávy) by se sloučily samy, PR #80 (přepis čtyř existujících zpráv) by šel na člověka.
 
-Před sloučením přidat krok, který odmítne PR se zprávou ve stavu `ok`, pokud ji v tomto stavu neschválila redakce. Platí to ve dvou případech:
+**1.3 Potvrzení odběru** (`api/odber-potvrdit.js`): „potvrzeno“ se vrátí, jen když prošlo přidání do segmentu i zapnutí odběru (`&&` místo `||`). Před nasazením stojí za to zkusit na testovací adrese, co Resend vrací při přidání kontaktu, který už v segmentu je. Kdyby vracel chybu, potvrzení u takového kontaktu skončí hláškou „chyba“ a bude potřeba 409 brát jako úspěch.
 
-- PR mění `kontrola.korektura` na `ok`.
-- PR mění obsah už schválené zprávy. Stav `ok` by jinak zůstal i u textu, který redakce neviděla. Taková změna musí vrátit `korektura` na `ceka`.
+**1.4 Tolerance dne v týdnu** (`pipeline/vydavani.py`, nová funkce `_tyden_rozesilky`): týdenní souhrn smí odejít v určený den, nebo den po něm. Týden rozesílky se počítá z určeného dne, ne z dneška, takže úterní běh po pondělním nezaloží rozesílku podruhé. Ověřeno: 14. 12. i 15. 12. v 00:09 → týden 2026-T51, 16. 12. → nic.
 
-Schvalovat smí jen `/redakce`.
-
-```bash
-for f in $(git diff --name-only origin/main...HEAD -- 'data/zpravy/clanky/*.json'); do
-  nove=$(jq -r '.kontrola.korektura // empty' "$f")
-  [ "$nove" = "ok" ] || continue
-  stary=$(git show origin/main:"$f" 2>/dev/null) || { echo "::error::$f: nová zpráva nesmí přijít schválená"; exit 1; }
-  if [ "$(echo "$stary" | jq -r '.kontrola.korektura // empty')" != "ok" ]; then
-    echo "::error::$f: korekturu smí schválit jen redakce"; exit 1
-  fi
-  # obsah bez bloku kontrola se nesmí lišit, jinak schválení neplatí
-  if [ "$(echo "$stary" | jq -S 'del(.kontrola)')" != "$(jq -S 'del(.kontrola)' "$f")" ]; then
-    echo "::error::$f: změna schválené zprávy, vrať korekturu na \"ceka\""; exit 1
-  fi
-done
-```
-
-Pozor: pokud pipeline do schválených zpráv legitimně zapisuje i jiná pole než `kontrola` (třeba stav kanálů), je potřeba je vyjmout stejně jako `kontrola`. Před nasazením to ověřit na historii PR z denní rutiny.
-
-Denní a týdenní běh zůstanou ve společné skupině `tydenni-beh`.
-
-**1.3 Potvrzení odběru** (`api/odber-potvrdit.js:35`):
-
-```js
-if (doSeznamu.ok && zapnout.ok) return zpet(res, 'potvrzeno');
-```
-
-Před nasazením ověřit na testovací adrese, co Resend vrací při přidání kontaktu, který už v segmentu je. 409 je třeba brát jako úspěch.
-
-**1.4 Tolerance dne v týdnu** (`pipeline/vydavani.py:111` a `:140`). Souhrn se pošle v pondělí, nebo v úterý, když pondělní běh sklouzl přes půlnoc. Duplicitu dál hlídá klíč `tyden`.
-
-```python
-if not (0 <= ted.weekday() - b.get("den_v_tydnu", 0) <= 1) or any(...):
-```
-
-**1.5 Nepoužitá proměnná:** smazat `args` v `pipeline/dodatky.py:361`.
+**1.5 Nepoužitá proměnná** (`pipeline/dodatky.py`): `args` jsem nesmazal naslepo. Přepínač `--overit` totiž nedělá nic, protože ověření proti vzorku běží při každém běhu, jakmile `config/vzorek_dodatky.json` existuje (zatím neexistuje). Nápověda to teď říká. pyflakes je čistý.
 
 **1.6 Nastavení mimo kód** (musí udělat správce repa, kód to nevyřeší):
 

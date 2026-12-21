@@ -37,6 +37,23 @@ PRAHA = ZoneInfo("Europe/Prague")
 ZKOUSET_DNI = 3
 
 
+def _tyden_rozesilky(ted: datetime, den_v_tydnu: int) -> str | None:
+    """Týden, za který smí dnes odejít týdenní rozesílka, jinak None.
+
+    Rozesílka smí odejít v určený den, nebo den po něm. Cron `30 5 * * *` se
+    na GitHubu spouští o 5 až 18 hodin později: pondělní běh 14. 12. 2026
+    začal až v úterý 00:09 pražského času a při přesné shodě dne by souhrn
+    ten týden neodešel vůbec. Týden se počítá z určeného dne, ne z dneška,
+    takže zpožděný běh nezaloží rozesílku podruhé. Dvojí odeslání hlídá
+    záznam s klíčem `tyden`.
+    """
+    zpozdeni = (ted.weekday() - den_v_tydnu) % 7
+    if zpozdeni > 1:
+        return None
+    rok, tyden, _ = (ted - timedelta(days=zpozdeni)).isocalendar()
+    return f"{rok}-T{tyden:02d}"
+
+
 def _ted() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -107,8 +124,8 @@ def _facebook(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
 def _brevo(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
     b = cfg["brevo"]
     ted = datetime.now(PRAHA)
-    tyden = f"{ted.isocalendar().year}-T{ted.isocalendar().week:02d}"
-    if ted.weekday() != b.get("den_v_tydnu", 0) or any(s["tyden"] == tyden for s in v.get("souhrny") or []):
+    tyden = _tyden_rozesilky(ted, b.get("den_v_tydnu", 0))
+    if tyden is None or any(s["tyden"] == tyden for s in v.get("souhrny") or []):
         return False
     if not (b.get("zapnuto") and kanaly.brevo_nastaveno(cfg)):
         log.info("Brevo není nastaveno, souhrn se neposílá")
@@ -136,8 +153,8 @@ def _resend(v: dict, clanky: dict[str, dict], cfg: dict, log: Log) -> bool:
     """Týdenní e-mail odběratelům: zprávy týdne a odkaz na poslední týdenní přehled."""
     r = cfg.get("resend") or {}
     ted = datetime.now(PRAHA)
-    tyden = f"{ted.isocalendar().year}-T{ted.isocalendar().week:02d}"
-    if ted.weekday() != r.get("den_v_tydnu", 0) or any(s["tyden"] == tyden for s in v.get("emaily") or []):
+    tyden = _tyden_rozesilky(ted, r.get("den_v_tydnu", 0))
+    if tyden is None or any(s["tyden"] == tyden for s in v.get("emaily") or []):
         return False
     if not (r.get("zapnuto") and kanaly.resend_nastaveno(cfg)):
         log.info("Resend není nastaven, týdenní e-mail se neposílá")
