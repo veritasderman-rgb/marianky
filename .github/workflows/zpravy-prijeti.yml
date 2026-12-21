@@ -8,20 +8,28 @@ name: Přijetí zpráv
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened]
+    # ready_for_review: rozpracovaný (draft) PR se nesloučí, slučuje se, až
+    # ho rutina označí jako hotový. 16. 12. 2026 tu sloučení dvakrát padlo
+    # na „Pull Request is still a draft“.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: write
   pull-requests: write
 
+# Vlastní skupina pro každý PR, ne sdílená `tydenni-beh`. GitHub drží ve
+# skupině jen jeden čekající běh a nový čekající ten starší zruší: PR otevřený
+# během týdenního běhu tak mohl zrušit čekající denní vydání (6. 12. 2026
+# zrušil čekající Přijetí zpráv). Sloučení přes API je atomické a týdenní
+# i denní běh si před pushem dělají rebase (.github/pushnout.sh).
 concurrency:
-  group: tydenni-beh
-  cancel-in-progress: false
+  group: prijeti-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   prijeti:
     # Jen větve tohoto repozitáře; fork sem nesmí dostat zápis.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -43,6 +51,26 @@ jobs:
             echo "Pull request mění i jiné soubory — neslučuje se automaticky."
           fi
 
+      # Rutina smí přidávat NOVÉ zprávy, i se svou korekturou ("ok"). Změnu už
+      # existující zprávy ale slučuje člověk: jinak by šlo přepnout zprávu
+      # čekající na redakci z "ceka" na "ok", nebo přepsat text, který redakce
+      # schválila, a stav "ok" by mu zůstal. Job kvůli tomu nepadá, jen se
+      # PR nesloučí sám.
+      - name: Jen nové zprávy?
+        id: nove
+        if: steps.rozsah.outputs.jen_zpravy == 'ano'
+        env:
+          ZAKLAD: ${{ github.base_ref }}
+        run: |
+          zmenene=$(git diff --name-only --diff-filter=DMRTCU "origin/$ZAKLAD...HEAD" -- 'data/zpravy/clanky/')
+          if [ -z "$zmenene" ]; then
+            echo "slucit=ano" >> "$GITHUB_OUTPUT"
+          else
+            echo "slucit=ne" >> "$GITHUB_OUTPUT"
+            echo "Pull request mění nebo maže existující zprávy, sloučí ho člověk:"
+            echo "$zmenene"
+          fi
+
       - uses: actions/setup-python@v5
         if: steps.rozsah.outputs.jen_zpravy == 'ano'
         with:
@@ -55,7 +83,7 @@ jobs:
           python3 kontrola.py --bez-dom
 
       - name: Sloučit
-        if: steps.rozsah.outputs.jen_zpravy == 'ano'
+        if: steps.rozsah.outputs.jen_zpravy == 'ano' && steps.nove.outputs.slucit == 'ano'
         env:
           GH_TOKEN: ${{ github.token }}
           CISLO: ${{ github.event.pull_request.number }}

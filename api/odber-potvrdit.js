@@ -32,7 +32,9 @@ module.exports = async (req, res) => {
   // a odběr znovu zapnout. Kliknutí na potvrzovací odkaz je jeho souhlas.
   const doSeznamu = await resend(n, 'POST', `/contacts/${encodeURIComponent(email)}/segments/${n.segment}`);
   const zapnout = await resend(n, 'PATCH', `/contacts/${encodeURIComponent(email)}`, { unsubscribed: false });
-  if (doSeznamu.ok || zapnout.ok) return zpet(res, 'potvrzeno');
+  // Potvrdit jen tehdy, když prošlo obojí: kontakt v segmentu, který už odběr
+  // zapnutý nemá, by dostal „potvrzeno“ a žádný e-mail by mu nepřišel.
+  if (doSeznamu.ok && zapnout.ok) return zpet(res, 'potvrzeno');
 
   console.error('odber-potvrdit: Resend vrátil', novy.status, doSeznamu.status, zapnout.status);
   return zpet(res, 'chyba');

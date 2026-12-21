@@ -357,8 +357,9 @@ def overeni(retezy: list[dict]) -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Spojení dodatků s původní smlouvou")
     ap.add_argument("--overit", action="store_true",
-                    help="změřit přesnost proti config/vzorek_dodatky.json")
-    args = ap.parse_args()
+                    help="změřit přesnost proti config/vzorek_dodatky.json "
+                         "(měří se při každém běhu, jakmile vzorek existuje)")
+    ap.parse_args()
 
     log = Log("dodatky")
     smlouvy = nacti_smlouvy()
