@@ -120,17 +120,29 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
 ```
 
-Před sloučením přidat krok, který odmítne PR měnící `kontrola.korektura` na `ok`. Schvalovat smí jen `/redakce`:
+Před sloučením přidat krok, který odmítne PR se zprávou ve stavu `ok`, pokud ji v tomto stavu neschválila redakce. Platí to ve dvou případech:
+
+- PR mění `kontrola.korektura` na `ok`.
+- PR mění obsah už schválené zprávy. Stav `ok` by jinak zůstal i u textu, který redakce neviděla. Taková změna musí vrátit `korektura` na `ceka`.
+
+Schvalovat smí jen `/redakce`.
 
 ```bash
 for f in $(git diff --name-only origin/main...HEAD -- 'data/zpravy/clanky/*.json'); do
   nove=$(jq -r '.kontrola.korektura // empty' "$f")
-  stare=$(git show origin/main:"$f" 2>/dev/null | jq -r '.kontrola.korektura // empty')
-  if [ "$nove" = "ok" ] && [ "$stare" != "ok" ]; then
+  [ "$nove" = "ok" ] || continue
+  stary=$(git show origin/main:"$f" 2>/dev/null) || { echo "::error::$f: nová zpráva nesmí přijít schválená"; exit 1; }
+  if [ "$(echo "$stary" | jq -r '.kontrola.korektura // empty')" != "ok" ]; then
     echo "::error::$f: korekturu smí schválit jen redakce"; exit 1
+  fi
+  # obsah bez bloku kontrola se nesmí lišit, jinak schválení neplatí
+  if [ "$(echo "$stary" | jq -S 'del(.kontrola)')" != "$(jq -S 'del(.kontrola)' "$f")" ]; then
+    echo "::error::$f: změna schválené zprávy, vrať korekturu na \"ceka\""; exit 1
   fi
 done
 ```
+
+Pozor: pokud pipeline do schválených zpráv legitimně zapisuje i jiná pole než `kontrola` (třeba stav kanálů), je potřeba je vyjmout stejně jako `kontrola`. Před nasazením to ověřit na historii PR z denní rutiny.
 
 Denní a týdenní běh zůstanou ve společné skupině `tydenni-beh`.
 
