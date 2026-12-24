@@ -42,7 +42,7 @@ jobs:
         env:
           ZAKLAD: ${{ github.base_ref }}
         run: |
-          zmeny=$(git diff --name-only "origin/$ZAKLAD...HEAD")
+          zmeny=$(git diff --no-renames --name-only "origin/$ZAKLAD...HEAD")
           echo "$zmeny"
           if [ -n "$zmeny" ] && ! echo "$zmeny" | grep -qv '^data/zpravy/'; then
             echo "jen_zpravy=ano" >> "$GITHUB_OUTPUT"
@@ -62,7 +62,7 @@ jobs:
         env:
           ZAKLAD: ${{ github.base_ref }}
         run: |
-          zmenene=$(git diff --name-only --diff-filter=DMRTCU "origin/$ZAKLAD...HEAD" -- 'data/zpravy/clanky/')
+          zmenene=$(git diff --no-renames --name-only --diff-filter=DMRTCU "origin/$ZAKLAD...HEAD" -- 'data/zpravy/clanky/')
           if [ -z "$zmenene" ]; then
             echo "slucit=ano" >> "$GITHUB_OUTPUT"
           else

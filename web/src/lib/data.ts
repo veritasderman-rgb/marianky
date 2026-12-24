@@ -25,7 +25,15 @@ export interface Nacteno<T> {
   poznamka: string | null;
 }
 
-const KOREN_WEBU = fileURLToPath(new URL('../../', import.meta.url));
+/* Kořen webu se hledá nahoru k `astro.config.mjs`: umístění sestaveného modulu
+   se mezi verzemi Astra mění, takže se na pevný počet `../` spoléhat nedá. */
+function najdiKorenWebu(): string {
+  let d = path.dirname(fileURLToPath(import.meta.url));
+  while (!fs.existsSync(path.join(d, 'astro.config.mjs')) && path.dirname(d) !== d) d = path.dirname(d);
+  return d;
+}
+
+const KOREN_WEBU = najdiKorenWebu() + path.sep;
 const KOREN_REPO = path.resolve(KOREN_WEBU, '..');
 
 /**

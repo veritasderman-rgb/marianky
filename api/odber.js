@@ -10,6 +10,22 @@
  */
 const { WEB, nastaveni, platnyEmail, odkazPotvrzeni, resend, PLATNOST_ODKAZU_H } = require('./_odber');
 
+/* Strop požadavků z jedné adresy. Drží se jen v paměti běžící instance. */
+const STROP = 5;
+const OKNO_MS = 10 * 60 * 1000;
+const pokusy = new Map();
+
+function prilisCasto(req, ted = Date.now()) {
+  const ip = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
+  if (!ip) return false;
+  const nedavne = (pokusy.get(ip) || []).filter((t) => ted - t < OKNO_MS);
+  if (nedavne.length >= STROP) return true;
+  nedavne.push(ted);
+  if (pokusy.size > 5000) pokusy.clear();
+  pokusy.set(ip, nedavne);
+  return false;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -26,6 +42,10 @@ module.exports = async (req, res) => {
   const email = String(telo.email || '').trim().toLowerCase();
   if (!platnyEmail(email)) {
     return res.status(400).json({ stav: 'chyba', zprava: 'Tohle nevypadá jako e-mailová adresa.' });
+  }
+
+  if (prilisCasto(req)) {
+    return res.status(429).json({ stav: 'chyba', zprava: 'Příliš mnoho pokusů. Zkuste to prosím za pár minut.' });
   }
 
   const odkaz = odkazPotvrzeni(email, n.tajemstvi);
